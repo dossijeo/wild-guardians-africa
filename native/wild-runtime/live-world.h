@@ -14,6 +14,7 @@
 #include "session-sound.h"
 #include "paused-campaign.h"
 #include "session-clock-selection.h"
+#include "field-speed.h"
 #include "field-audio-dispatch.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
@@ -107,6 +108,15 @@ class LiveWorld {
     bool animalClockReady_ = false;
 #endif
     bool tutorialEnabled = false, authorityPaused = false, guidePaused = false;
+    wild::FieldSpeed fieldSpeed;
+    void updateSpeed(LiveHud &h, bool suspended) {
+        const int next = fieldSpeed.resolve(h.speed, suspended);
+        if (next == h.speed) return;
+        h.speed = next;
+        if (SDL_getenv("WG_FRAME_TRACE"))
+            SDL_Log("WG_SPEED speed=%d at_ns=%llu automatic=1", next,
+                    static_cast<unsigned long long>(SDL_GetTicksNS()));
+    }
     TutorialFlow tutorialFlow;
     GuideQuery guide;
     std::optional<GuideRequest> issuedGuide;
@@ -303,6 +313,7 @@ class LiveWorld {
         h.extra = j.at("extra");
         const bool previousRaid = h.raid;
         h.raid = j.at("raid");
+        fieldSpeed.observe(j);
         const auto &defense = j.at("defense");
         const auto heightAt = [&](float x, float z) { return frame.heightAt(x, z); };
         wild::readHudDefense(h, defense, heightAt);
@@ -602,9 +613,10 @@ class LiveWorld {
                 s.dispatch();
         }
         // Narration can continue over gameplay. Only actual pause reasons block the clock.
-        s.syncClock(applicationSuspended || !h.active || stopped || pendingMovie || h.paused || info || h.hiring ||
-                        authorityPaused || controls.bloqueaReloj(),
-                    h.speed);
+        const bool suspended = applicationSuspended || !h.active || stopped || pendingMovie || h.paused ||
+                               info || h.hiring || authorityPaused || controls.bloqueaReloj();
+        if (s.clockEnabled()) updateSpeed(h, suspended);
+        s.syncClock(suspended, h.speed, fieldSpeed.automatic() && h.speed == 5);
         interpolatePublished(frame, info || h.paused || authorityPaused ? 0 : dt);
         return changed;
     }
@@ -694,6 +706,7 @@ class LiveWorld {
             animalBefore_ = 0;
             animalClockReady_ = false;
 #endif
+            fieldSpeed = {};
             elapsed = 0;
             workerSpan = 0;
             countVillageUnits(frame);
@@ -816,6 +829,7 @@ class LiveWorld {
         pendingDismiss.reset();
         profileAvailable = true;
         tutorialEnabled = authorityPaused = guidePaused = false;
+        fieldSpeed = {};
         elapsed = accumulated = 0;
         workerSpan = 0;
         blend = 1;
@@ -1007,6 +1021,7 @@ class LiveWorld {
                     return;
                 }
                 if (action == "speed") {
+                    fieldSpeed.selectManual();
                     h.speed = h.speed == 1 ? 2 : h.speed == 2 ? 5 : 1;
                     if (SDL_getenv("WG_FRAME_TRACE"))
                         SDL_Log("WG_SPEED speed=%d at_ns=%llu day=%d time=%.3f", h.speed,
@@ -1103,8 +1118,10 @@ class LiveWorld {
                 }
             }
             if (pipe->running() && !stopped && !pendingMovie) {
-                if (h.active && !h.paused && !info && !h.hiring && !authorityPaused &&
-                    !controls.bloqueaReloj())
+                const bool suspended = applicationSuspended || !h.active || h.paused || info || h.hiring ||
+                                       authorityPaused || controls.bloqueaReloj();
+                updateSpeed(h, suspended);
+                if (!suspended)
                     accumulated = std::min(.2, accumulated + dt);
                 else
                     accumulated = 0;

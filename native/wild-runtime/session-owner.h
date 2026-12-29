@@ -2,6 +2,7 @@
 #include "session-clock.h"
 #include "campaign/micro-input.h"
 #include "attack-view.h"
+#include "field-speed.h"
 #include "visual-publication.h"
 #include "response-effects.h"
 #include <cmath>
@@ -133,6 +134,12 @@ template <class Transport> class SessionOwner {
     void speed(int n) {
         checkThread();
         clock_.setSpeed(n);
+        automatic_ = false;
+    }
+    void automaticSpeed() {
+        checkThread();
+        automatic_ = true;
+        clock_.setSpeed(fastForwardAllowed_ ? 5 : 1);
     }
     void paused(bool p) {
         checkThread();
@@ -245,6 +252,8 @@ template <class Transport> class SessionOwner {
                 request["micros"] = sentMicros_;
                 request["requestId"] = requestId_;
                 if (field_) {
+                    // The last camera sample may predate a ticket or raid.
+                    if (automatic_ && field_->contains("speed")) field_->at("speed") = clock_.speed();
                     request["microView"]=std::move(*field_);
                     field_.reset();
                 }
@@ -547,6 +556,12 @@ template <class Transport> class SessionOwner {
         // this gate. Manual pauses and unconfirmed advances remain independent.
         if (auto p = view.find("pauses"); p != view.end() && p->is_array())
             authorityWaiting_ = !p->empty();
+        // A raid (including a zero-time entry) or ticket can start while the
+        // renderer still has the last idle view. Do not charge another frame
+        // at automatic 5x. The already confirmed debt keeps its original units.
+        const bool allowed = wild::FieldSpeed::allowed(view);
+        if (automatic_ && allowed != fastForwardAllowed_) clock_.setSpeed(allowed ? 5 : 1);
+        fastForwardAllowed_ = allowed;
         peacefulElapsed_.reset();
         if (view.contains("raid") && view.at("raid") == false &&
             view.contains("elapsed") && view.at("elapsed").is_number())
@@ -714,6 +729,7 @@ template <class Transport> class SessionOwner {
     uint64_t lastCommandId_ = 0;
     std::optional<int64_t> hiringBoundaryDay_, victoryBoundaryDay_;
     bool authorityWaiting_ = false;
+    bool automatic_ = false, fastForwardAllowed_ = false;
     std::optional<double> peacefulElapsed_;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;
 };

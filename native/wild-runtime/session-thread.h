@@ -56,6 +56,7 @@ template <class Transport> class SessionThread {
         worker_.join();
     }
     bool pause(bool value) { return enqueue({Kind::Pause, value ? 1 : 0}); }
+    bool automaticSpeed() { return enqueue({Kind::AutomaticSpeed, 0}); }
     bool speed(int value) {
         if (value != 1 && value != 2 && value != 5)
             return false;
@@ -111,7 +112,7 @@ template <class Transport> class SessionThread {
             throw std::invalid_argument("invalid speed");
         return n;
     }
-    enum class Kind { Pause, Speed, Save, Resume };
+    enum class Kind { Pause, Speed, AutomaticSpeed, Save, Resume };
     struct Control {
         Kind kind;
         int value;
@@ -304,6 +305,9 @@ template <class Transport> class SessionThread {
                         break;
                     case Kind::Speed:
                         owner.speed(c.value);
+                        break;
+                    case Kind::AutomaticSpeed:
+                        owner.automaticSpeed();
                         break;
                     case Kind::Save:
                         accepted = owner.save();

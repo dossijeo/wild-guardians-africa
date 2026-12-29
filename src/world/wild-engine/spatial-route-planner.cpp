@@ -156,16 +156,45 @@ Point last(Point fallback){
   const auto& points=result().points;
   return points.empty()?fallback:Point{points[points.size()-2],points.back()};
 }
-bool appendSectorRoute(int count){
+bool appendSectorRoute(int count,bool& usesPortal){
   const int32_t* route=lazy_route_ptr();
   for(int k=0;k<count;k++){
     if(route[k*2]==std::numeric_limits<int32_t>::min()){
       float crossing[4];
+      usesPortal=true;
       if(!lazy_portal_world_points(route[k*2+1],crossing))return false;
       append({crossing[0],crossing[1]});append({crossing[2],crossing[3]});
     }else append({float(route[k*2]),float(route[k*2+1])});
   }
   return true;
+}
+// Replace a pair of ordinary worker legs by a clear diagonal. Longer
+// shortcuts can change the order in which the crew reaches a crop.
+void straightenWorkerSteps(){
+  auto& path=result().points;
+  if(path.size()<8)return;
+  // Keep the approach to each endpoint unchanged for local reservations.
+  const size_t size=path.size()-2;
+  const Point end{path[size],path[size+1]};
+  size_t write=2;
+  Point from{path[0],path[1]};
+  for(size_t at=2;at<size;){
+    size_t chosen=at;
+    const Point first{path[at],path[at+1]};
+    const float dx=first.x-from.x,dz=first.z-from.z;
+    if(at+2<size){
+      const Point goal{path[at+2],path[at+3]};
+      const float x=goal.x-from.x,z=goal.z-from.z;
+      const float length2=x*x+z*z;
+      if(length2<=64.f && length2>=1e-6f && std::abs(dx*z-dz*x)>=1e-4f &&
+         clearWorld(from,goal))chosen=at+2;
+    }
+    from={path[chosen],path[chosen+1]};
+    path[write++]=from.x;path[write++]=from.z;
+    at=chosen+2;
+  }
+  path[write++]=end.x;path[write++]=end.z;
+  path.resize(write);
 }
 // A sector path can wrap a building through many grid cells even when one
 // validated corner joins the continuous endpoints. Test only the points on
@@ -268,6 +297,7 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
   const auto starts=anchors(start,startCount),ends=anchors(end,endCount);
   bool unknown=false,startReachable=false,endReachable=false;
   std::vector<float> bestRoute;
+  bool bestCanStraighten=false;
   float bestLength=std::numeric_limits<float>::infinity();
   // A detour can cost a worker a delivery before the shift ends. Only
   // workers compare alternate connectors once a valid path exists.
@@ -303,7 +333,8 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
           }
           if(connect)append(anchor);
         }
-        if(!appendSectorRoute(count)){out.points.clear();unknown=true;out.graphReason=11;break;}
+        bool usesPortal=false;
+        if(!appendSectorRoute(count,usesPortal)){out.points.clear();unknown=true;out.graphReason=11;break;}
         if(distance(last({float(from.x),float(from.z)}),end)>1e-6f)append(end);
         if(animalRadius==0)shortenOneCorner(start,end);
         float length=0;Point previous=start;
@@ -314,11 +345,16 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
           length+=distance(previous,next);previous=next;
         }
         if(valid){
+          // Choose the anchors at the original costs before pulling any
+          // diagonals. Otherwise a longer detour can meet the early cutoff.
+          const bool canStraighten=animalRadius==0 && workRoute && !extra &&
+                                   !usesPortal && distance(start,end)>=6.f;
           if(!workRoute||length<=acceptable){
+            if(canStraighten)straightenWorkerSteps();
             out.view=out.points.data();
             return int(out.points.size()/2);
           }
-          if(length<bestLength){bestLength=length;bestRoute=out.points;}
+          if(length<bestLength){bestLength=length;bestRoute=out.points;bestCanStraighten=canStraighten;}
         }
         out.points.clear();
         if(valid||attempt)break;
@@ -329,7 +365,9 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
     }
   }
   if(!bestRoute.empty()){
-    out.points=std::move(bestRoute);out.view=out.points.data();
+    out.points=std::move(bestRoute);
+    if(bestCanStraighten)straightenWorkerSteps();
+    out.view=out.points.data();
     return int(out.points.size()/2);
   }
   // A saved body can resume from between a portal's original waypoints.

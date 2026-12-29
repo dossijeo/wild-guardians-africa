@@ -361,6 +361,34 @@ inline void turnFromCrop(WorldActor &a,const WorldActor &p,float span,float trav
     a.load.lastPhase=left-span;
 }
 
+// During an empty Run only, lastPhase can hold seconds left in a
+// delivery pivot. The Carry sample already lives in step.phase. Never
+// borrow the lift/release clocks of an alarm or a crop pickup.
+inline constexpr float deliveryTurn = .20f;
+inline bool inDeliveryTurn(const WorldActor &p) noexcept {
+    return p.clip=="run" && !p.step.pickupDash && !p.load.carry && !p.load.release &&
+           p.load.lastPhase>0 && p.load.lastPhase<=deliveryTurn;
+}
+inline void turnAfterDrop(WorldActor &a,const WorldActor &p,float span,float travel) noexcept {
+    if (a.clip!="run" || a.step.from!=Step::box || a.step.pickupDash ||
+        !(span>0 && span<=.125f) || !(travel>1.e-8f)) return;
+    const bool active=inDeliveryTurn(p);
+    if (!active) {
+        const bool direct=p.clip=="carry" && p.load.carry && p.step.from!=Step::box;
+        const bool stopped=p.clip=="idle" && p.load.release>0 && p.load.release<=.36f;
+        if ((!direct && !stopped) || p.load.planted!=0 || p.load.rise<1 ||
+            p.step.halt==Step::box || p.step.pickupDash) return;
+    }
+    const float left=active?p.load.lastPhase:deliveryTurn;
+    if (span+.000001f>=left) return;
+    float arc=std::remainder(a.yaw-p.yaw,6.2831853f);
+    if (!std::isfinite(arc) || (!active && std::abs(arc)<2.6f)) return;
+    // At an exact half turn the sign of remainder depends on rounding.
+    if (!active && std::abs(arc)>3.14158f) arc=-3.14159265f;
+    a.yaw=p.yaw+arc*(span/left);
+    a.load.lastPhase=left-span;
+}
+
 // A late join or ambiguous interval leaves the normal Harvest untouched.
 inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span,
                                     bool pathLook=true, bool escapeOnly=false, bool resumeOnly=false) noexcept {
@@ -453,7 +481,8 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         if (resume && p.load.release>0) a.load=p.load;
     }
     projectStep(a,p,span);
-    if (pathLook) followPath(a,p,span,dx*dx+dz*dz);
+    if (pathLook && !inDeliveryTurn(p)) followPath(a,p,span,dx*dx+dz*dz);
+    if (pathLook && !escapeOnly) turnAfterDrop(a,p,span,travel);
     // A delivery can interrupt the first stride out of a queue. The box
     // route has no stop redirect, so retain its interrupted clocks here.
     if (a.clip=="idle" || (a.clip!="carry" && a.step.from==Step::box)) {
@@ -477,6 +506,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     if(span==0){
         if(p.clip==a.clip&&p.time==a.time&&dx==0&&dz==0) {
             a.load=p.load;
+            if (inDeliveryTurn(p)) a.yaw=p.yaw;
             if (a.clip=="carry") {
                 if (p.step.from==Step::box) a.step=p.step;
                 if (inCropPivot(p)) a.yaw=p.yaw;
@@ -591,6 +621,10 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
     }
     // A new publication may arrive before the first or final arc has
     // finished. Resume from the displayed angle and its matching clock.
+    if (a.clip=="run" && !a.step.pickupDash && (inDeliveryTurn(a) || inDeliveryTurn(p))) {
+        const float left=inDeliveryTurn(p)?p.load.lastPhase:deliveryTurn;
+        a.load.lastPhase+=(left-a.load.lastPhase)*tail;
+    }
     if (a.load.carry && (a.load.lastPhase>0 || inCropPivot(p)) && a.clip=="carry") {
         const float left=p.clip=="carry" ? p.load.lastPhase : cropPivot;
         a.load.lastPhase+=(left-a.load.lastPhase)*tail;

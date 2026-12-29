@@ -8,6 +8,9 @@
 
 extern "C" {
 int spatial_generate_biome(uint32_t,int,int,int);
+int spatial_world_route(float,float,float,float);
+const float *spatial_world_route_ptr();
+int spatial_world_segment_clear(float,float,float,float);
 int spatial_add_chunk(int,int);
 int spatial_build_nav_profile(int,float,int);
 int spatial_prepare_nav_chunk(int,float,int,int);
@@ -28,6 +31,28 @@ namespace wild::campaign::test {
 // preparation must never change which edges the route planner may use.
 inline void navigationDraft() {
 #ifndef WILD_PROFILE_TWO_PASS
+    // A diagonal can make the first detour look acceptable even though
+    // another anchor gives a shorter path. Always compare original costs.
+    {
+        if (spatial_generate_biome(712,0,0,0)<0 || spatial_build_nav_profile(1,.28f,1)<=0)
+            throw std::runtime_error("Worker diagonal setup");
+        float x=12.18f,z=-9.77f;
+        const float tx=x+2.f,tz=z+6.f;
+        const int n=spatial_world_route(x,z,tx,tz);
+        const float *path=spatial_world_route_ptr();
+        bool diagonal=false;
+        float length=0;
+        for (int i=0;i<n;++i) {
+            const float u=path[i*2],v=path[i*2+1];
+            if (!spatial_world_segment_clear(x,z,u,v))
+                throw std::runtime_error("Unclear worker shortcut");
+            if (i>0 && i+1<n && std::abs(u-x)>.5f && std::abs(v-z)>.5f) diagonal=true;
+            length+=std::hypot(u-x,v-z);
+            x=u;z=v;
+        }
+        if (!diagonal || !(length<9.4f) || std::hypot(x-tx,z-tz)>.0001f)
+            throw std::runtime_error("Worker corner or endpoint regression");
+    }
     enum Change { none, barrier, terrain, resident, radius };
     auto build=[](int biome,int steps,Change change,int parts=1) {
         if (spatial_generate_biome(813,biome,0,0)<0 || spatial_add_chunk(1,0)<0 ||

@@ -21,6 +21,7 @@ class PausedCampaign {
     bool savePending_ = false;
     bool clockEnabled_ = false, pauseSent_ = true;
     int speedSent_ = 1;
+    bool automaticSent_ = false;
     uint64_t lastUserReply_ = 0;
     SessionResults results_;
     bool drainedHeld_ = false;
@@ -115,7 +116,7 @@ class PausedCampaign {
     Thread::Status validationStatus() const { return thread_->status(); }
 #endif
     // Inputs describe confirmed authority/UI state only; no render delta grants time.
-    void syncClock(bool blocked, int speed) {
+    void syncClock(bool blocked, int speed, bool automatic = false) {
         if (!clockEnabled_ || retired_)
             return;
         auto state = thread_->status();
@@ -127,9 +128,12 @@ class PausedCampaign {
             throw std::invalid_argument("clock speed");
         if (blocked)
             requestPause();
-        if (speed != speedSent_ && thread_->speed(speed))
+        if ((speed != speedSent_ || automatic != automaticSent_) &&
+            (automatic ? thread_->automaticSpeed() : thread_->speed(speed))) {
             speedSent_ = speed;
-        if (!blocked && pauseSent_ && speed == speedSent_ && thread_->pause(false))
+            automaticSent_ = automatic;
+        }
+        if (!blocked && pauseSent_ && speed == speedSent_ && automatic == automaticSent_ && thread_->pause(false))
             pauseSent_ = false;
         // Unknown partial-boundary provenance stays blocked: no speculative resume.
     }

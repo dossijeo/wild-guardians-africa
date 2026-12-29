@@ -37,7 +37,7 @@ bool divertWorkerReturn(std::uint64_t actor,double lateral);
 
 bool proposeDelivery(std::uint64_t actor,double x,double z);
 
-enum class WorkerPace { walk, urgent, flight };
+enum class WorkerPace { walk, urgent, flight, commute };
 
 // Bind a planned worker to its physical body using the selected biome's
 // clearance policy. A declined plan is still owned by the caller.

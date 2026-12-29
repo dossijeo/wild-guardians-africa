@@ -100,6 +100,23 @@ function click(c) {
   c.canvas.emit('pointerdown', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}});
   c.canvas.emit('pointerup', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}})
 }
+test('a confirmed WGP1 field reaches the clock and HUD once, without an extra worker request', async () => {
+  const updates = [];
+  const c = context({tutorial:false,hud:{player:(active,paused,speed)=>updates.push([active,paused,speed])}});
+  try {
+    c.worker.reply({...base,elapsed:420,raid:false,actors:[],idleField:true,holdFastForward:false},[],ground);
+    await c.session.ready;
+    assert.equal(c.session.playback.speed,1);
+    document.hidden=false;
+    document.emit('visibilitychange');
+    assert.equal(c.session.playback.speed,5);
+    assert.deepEqual(updates.at(-1),[true,false,5]);
+    assert.equal(c.worker.sent.length,1);
+  } finally {
+    document.hidden=true;
+    c.session.close();
+  }
+});
 test('a native guide query keeps the placement tool and clock stopped until planting', async () => {
   const c = context({tutorial: true});
   const site = {...base, workers: 0, day: 1, center: true};

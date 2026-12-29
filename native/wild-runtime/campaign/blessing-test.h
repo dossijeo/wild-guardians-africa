@@ -136,10 +136,16 @@ template<class Replay> auto chargeAtDawn(nlohmann::json before) {
         q.at("structures").back()["status"]="ruined";
         if (!dawn::reservedCrop(q)) throw std::runtime_error("Counted ruined wall");
     }
+    // The first delivery pays 11 or 14 depending on who picked it. Fund
+    // only this payroll fixture, leaving the actual dawn and exports intact.
+    auto payroll=ready;
+    const auto balance=workforce::coins(payroll.at("ledger"));
+    if (balance!=521 && balance!=524) throw std::runtime_error("Unexpected day two seed balance");
+    if (balance==521) workforce::post(payroll.at("ledger"),"test-payroll-funding",3);
     // Spend down to four or fourteen coins in the same live day. Neither
     // order of actions may consume the last means of planting again.
     for (bool tight:{true,false}) for (bool blessFirst:{true,false}) {
-        replay.start(ready);
+        replay.start(payroll);
         const Json extra={{"action","extra"},{"targetId",ready.at("structures").front().at("id")},
                           {"crew",tight?Json{4,3,4,4}:Json{4,2,5,4}}};
         const auto first=replay.send(blessFirst?cast:extra);
@@ -218,7 +224,11 @@ template<class Replay> void blessingControl(nlohmann::json scene,const nlohmann:
             for (size_t i=0;i<actors.size();++i) {
                 const auto *start=origin(actors[i]);
                 const auto to=position(actors[i]),from=start?position(*start):to;
-                if (std::hypot(to[0]-from[0],to[1]-from[1])>.06)
+                // An incoming worker can run at 2.4 m/s for all 33.5 ms,
+                // including a step that starts or ends at a clip transition.
+                const bool running=actors[i][2]=="run" || (start && (*start)[2]=="run");
+                const double limit=running ? 2.4*.0335+1e-4 : .06;
+                if (std::hypot(to[0]-from[0],to[1]-from[1])>limit)
                     throw std::runtime_error("Teleported after awakening");
                 for (size_t j=0;j<i;++j) {
                     const auto *other=origin(actors[j]);

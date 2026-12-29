@@ -317,6 +317,133 @@ test('camera moves never place a building, including a return to the start', () 
   assert.equal(moves.length, 7);
 });
 
+test('auto speed follows confirmed field intervals, not repeated views, panel changes or elapsed hours', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document;
+  const doc = globalThis.document = new Surface();
+  doc.hidden = false;
+  const frames = [], hud = [], requests = [];
+  let resumes = 0;
+  const module = {
+    _wildClockOpen:()=>1, _wildClockFrame:(_, dt, pause, speed)=>frames.push([pause,speed]),
+    _wildClockResume:()=>resumes++, _wildClockClose(){}, _wildClockTake:()=>0
+  };
+  const open = () => campaignPlayback(module, command => requests.push(command), () => {},
+    assert.fail, (active, paused, speed) => hud.push([active,paused,speed]));
+  const clear = {elapsed:42,raid:false,actors:[],hiring:false,result:null,pauses:[],idleField:true,holdFastForward:false};
+  let player = open();
+  const expect = (speed, paused=false, suspended=paused, active=true) => {
+    assert.equal(player.speed,speed);
+    assert.deepEqual(frames.at(-1),[+suspended,speed]);
+    assert.deepEqual(hud.at(-1),[active,paused,speed]);
+  };
+  try {
+    player.update({...clear,initialPreparation:true,holdFastForward:true});
+    expect(1);
+    player.update(clear);
+    expect(5);
+    const calls = hud.length;
+    player.update({...clear,elapsed:100});
+    assert.equal(hud.length,calls);
+    for (const actor of [['worker-1','young','run'],{species:'lion',status:'retreating'}]) {
+      player.update({...clear,actors:[actor]});
+      expect(1);
+      player.update(clear);
+      expect(5);
+    }
+    player.update({...clear,raid:true});
+    expect(1);
+    player.update(clear);
+    expect(5);
+    player.update({...clear,microevent:{id:'micro:8'},holdFastForward:true});
+    expect(1);
+    player.update(clear);
+    expect(5);
+    assert.equal(resumes,1);
+    assert.equal(player.control(12),true);
+    expect(1);
+    player.update(clear);
+    player.setPanel(true);
+    player.setPanel(false);
+    player.update({...clear,holdFastForward:true});
+    player.update(clear);
+    expect(1);
+    player.update({...clear,idleField:false});
+    player.control(12);
+    expect(2);
+    player.update({...clear,idleField:false});
+    expect(2);
+    player.control(11);
+    player.update(clear);
+    expect(1,true);
+    player.control(11);
+    expect(5);
+    player.update({...clear,idleField:false,raid:true});
+    expect(1);
+    player.setPanel(true);
+    player.update(clear);
+    expect(1,false,true);
+    player.setPanel(false);
+    expect(5);
+    player.update({...clear,hiring:true,holdFastForward:true});
+    expect(1,false,true,false);
+    player.update({...clear,tutorial:{presentation:{id:'basic.work'}},holdFastForward:true});
+    expect(1,false,true,false);
+    player.update(clear);
+    expect(5);
+    player.control(12);
+    player.close();
+    player = open();
+    doc.hidden = true;
+    player.update({...clear,elapsed:420});
+    expect(1,false,true);
+    doc.hidden = false;
+    doc.emit('visibilitychange');
+    expect(5);
+    assert.deepEqual(requests,[]);
+  } finally {
+    player.close();
+    globalThis.document = previous;
+  }
+});
+
+test('a restored empty night enters a raid once, before the next packet and without an extra command', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document;
+  const doc = globalThis.document = new Surface();
+  doc.hidden = false;
+  const frames = [], hud = [], requests = [], confirmed = [];
+  let resumes=0, finish;
+  const finished = new Promise(resolve => { finish=resolve; });
+  const module = {
+    _wildClockOpen:()=>1, _wildClockFrame:(_, dt, pause, speed)=>frames.push(speed),
+    _wildClockResume:()=>resumes++, _wildClockClose(){}, _wildClockTake:()=>.05,
+    _wildClockConfirm:(_, seconds)=>confirmed.push(seconds),
+    _wildFieldObservation:()=>1,
+    UTF8ToString:()=>JSON.stringify({speed:1,blocked:false,moving:false,visible:[]})
+  };
+  const initial={elapsed:420,raid:false,actors:[],hiring:false,result:null,pauses:[],idleField:true,holdFastForward:false};
+  const player=campaignPlayback(module, async request => {
+    requests.push(request);
+    return {...initial,raid:true,idleField:false,advanceAck:{requestId:request.requestId,
+      inputMicrosConsumed:0,inputSecondsConsumed:0,inputStopReason:'raid-entry'}};
+  },()=>finish(null),finish,(_,__,speed)=>hud.push(speed));
+  try {
+    player.update(initial);
+    assert.equal(await finished,null);
+    assert.deepEqual(confirmed,[0]);
+    assert.equal(resumes,2);
+    assert.deepEqual(hud,[5,1]);
+    assert.equal(frames.at(-1),1);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].action,'advance');
+    assert.equal(requests[0].microView.speed,5);
+  } finally {
+    player.close();
+    globalThis.document=previous;
+  }
+});
+
 test('campaign receipts preserve pauses and resume only certified fractional remainders', async () => {
   const {campaignPlayback} = await import('./campaign-playback.mjs');
   const previous = globalThis.document;

@@ -5,6 +5,7 @@
 #include "repair.h"
 #include "manual-harvest.h"
 #include "microevents.h"
+#include "field-pace.h"
 #include "farm-power.h"
 #include "shield.h"
 #include "../simulation-time.h"
@@ -19,6 +20,7 @@
 #include "tutorial.h"
 #include "farm-contacts.h"
 #include "field-effects.h"
+#include "../village-signals.h"
 #include "placement.h"
 #include "expansion.h"
 #include "receiver-effects.h"
@@ -87,6 +89,7 @@ struct NativeSession::State {
     workforce::Arrivals arrivals;
     presentation::FarmContacts fieldAudio;
     presentation::FieldEffects fieldEffects;
+    social::VillageSignals villageSignals;
     presentation::HudEvents hudEvents;
     workforce::WorkRoutes routes;
     raids::Wave wave;
@@ -421,7 +424,8 @@ struct NativeSession::State {
         }
         auto actors=action=="tutorialGuide"?arrivals.visibleRows(game):fieldAudio.project(game,arrivals,extra);
         wave.project(game,actors);
-        if (action!="save" && action!="tutorialGuide" && action!="previewVillage")
+        const bool query=action=="save" || action=="tutorialGuide" || action=="previewVillage";
+        if (!query)
             director.reconcile(game,note.empty() && action!="start" && action!="advance" &&
                 action!="tutorialUpdate" && action!="microSchedule" && action!="microSettle" && action!="microDisable");
         auto reply=workdayView(game,std::move(actors));
@@ -476,6 +480,7 @@ struct NativeSession::State {
             defense["microevent"]=reply.at("microevent");
         }
         reply.update(extra);
+        publishFieldPace(reply,game,tutorial.has_value());
         reply["note"] = note;
         reply["nativeAnimals"] = 1;
         reply["palettes"] = Json::array();
@@ -490,6 +495,9 @@ struct NativeSession::State {
                               music && action!="tutorialGuide");
         director.publish(reply);
         fieldEffects.project(reply,game,events,spatial_fluid_level_anywhere);
+        // Consume this command's confirmed events once. FieldEffects owns
+        // arrival and repair notices, including their expiry times.
+        villageSignals.publish(game,events,gesture,reply,!query && note.empty(),workforce::model::temperament);
         if (!events.empty() && input.value("observeEvents",false)) reply["observedEvents"]=events;
         receivers.publish(reply,game,events,workforce::model::pressure::collapseSeconds);
         if (action!="start") hudEvents.publish(reply,game,events,spatial_surface_anywhere);

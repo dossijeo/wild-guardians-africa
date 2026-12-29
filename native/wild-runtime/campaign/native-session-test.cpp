@@ -7,6 +7,8 @@
 #include "../simulation-time.h"
 #include "shield-test.h"
 #include "manual-harvest.h"
+#include "field-pace.h"
+#include "../field-speed.h"
 #include "blessing-test.h"
 #include "wall-test.h"
 #include "leisure-test.h"
@@ -78,7 +80,8 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     double carried=0,paid=0,carryTravel=0;
     double firstSecond=0,firstGrowth=0,firstTravel=0,interpolated=1e9;
     Json previous=first.at("actors"),departed=Json::object();
-    bool walked=false,planted=false,watered=false;
+    bool ran=false,planted=false,watered=false;
+    constexpr double runStep=2.4*.25+1e-4;
     std::map<std::string,int> contacts;
     std::set<std::string> visual;
     double nearest=1e9,travel=0,x=door.at(3),z=door.at(4);
@@ -110,7 +113,7 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
         for (const auto &p:previous) if (!actor(people,p[0])) {
             const bool male=p[1]=="olderMale" || p[1]=="youngMale";
             // The final sample is at most one quarter-second from the door.
-            if (now<=(male?250:300) || distance(door,p)>.41 || !home.insert(p[0].get<std::string>()).second)
+            if (now<=(male?250:300) || distance(door,p)>runStep || !home.insert(p[0].get<std::string>()).second)
                 throw std::runtime_error("Unexpected disappearance: "+label+" t="+std::to_string(now)+" "+p.dump());
         }
         for (size_t j=0;j<people.size();++j) {
@@ -119,7 +122,7 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
             if (home.count(id)) throw std::runtime_error("Duplicate departure: "+label);
             if (!departed.contains(id) && distance(door,p)>.56) departed[id]=now;
             const auto *before=actor(previous,id);
-            if (before && distance(*before,p)>.41) throw std::runtime_error("Worker jump: "+label+" "+id);
+            if (before && distance(*before,p)>runStep) throw std::runtime_error("Worker jump: "+label+" "+id);
             for (size_t k=0;k<j;++k) {
                 const auto &q=people[k];
                 nearest=std::min(nearest,distance(p,q));
@@ -142,11 +145,11 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
             if (people.empty() || people[0][0]!=door[0]) throw std::runtime_error("Unstable planting roster: "+label);
             const auto &a=people[0];
             const double nx=a[3],nz=a[4],moved=std::hypot(nx-x,nz-z);
-            if (moved>.41) throw std::runtime_error("Worker jump: "+label);
+            if (moved>runStep) throw std::runtime_error("Worker jump: "+label);
             travel+=moved; x=nx; z=nz;
             if (i==4) firstSecond=std::hypot(nx-door.at(3).get<double>(),nz-door.at(4).get<double>());
-            walked|=a[2]=="walk" && moved>0;
-            planted|=walked && a[2]=="plant";
+            ran|=a[2]=="run" && moved>0;
+            planted|=ran && a[2]=="plant";
             watered|=planted && a[2]=="water";
             if (!firstGrowth && view.at("placed").at("plants").at(0).at("growth")>0) {
                 if (!watered || people.size()<2) throw std::runtime_error("Missing field work: "+label);
@@ -239,7 +242,7 @@ static void recoverCrate(Json scene) {
             const auto &pose=view.at("actors").at(0);
             if (pose.at(1)!="youngFemale") throw std::logic_error("Unexpected crate collector");
             if (start+i*.25==299.875) {
-                if (pose[2]!=(mode=="walking"?"walk":mode=="acting"?"harvest":"carry"))
+                if (pose[2]!=(mode=="walking"?"run":mode=="acting"?"harvest":"carry"))
                     throw std::runtime_error("Missed end of shift: "+mode);
                 boundary=true;
             }
@@ -716,8 +719,103 @@ static void exportGate(const std::filesystem::path &dir) {
     throw std::runtime_error("No night encounter after building");
 }
 
+// This farm's first four metres run due east. At (64,0) the clear
+// diagonal starts, so each axis gets 1/sqrt(2) of the remaining stride.
+static bool onFirstFarmLeg(const Json &worker,double x,double z,double distance) {
+    const double diagonal=std::max(0.,distance-4.)/std::sqrt(2.);
+    return std::abs(worker.at("x").get<double>()-(x+std::min(distance,4.)+diagonal))<=1.e-4 &&
+           std::abs(worker.at("z").get<double>()-(z+diagonal))<=1.e-4;
+}
+
+static void commute(const Json &scene) {
+    // Same playable snapshot as urgentWork. A new hire can own the first
+    // task immediately at the gate. Check real reservations and animation.
+    FarmReplay replay;
+    auto advance=[&](double dt){return replay.send({{"action","advance"},{"seconds",dt}});};
+    auto worker=[](const Json &game)->const Json &{return game.at("workers").front();};
+    auto checkRun=[&](const Json &view,const Json &slot,double budget,double expected) {
+        const auto &w=worker(slot),&a=view.at("actors").front();
+        const auto &profile=workforce::model::library(w.at("profile").get<std::string>());
+        const auto duration=profile.clips[workforce::model::run].duration;
+        if (w.at("running")!=true || w.at("runRemaining")!=budget || a[2]!="run" ||
+            std::abs(w.at("runPhase").get<double>()-expected)>1e-5 ||
+            std::abs(a[6].get<double>()-std::fmod(expected,duration))>1e-5)
+            throw std::runtime_error("Commute phase, stride or budget");
+    };
+    replay.start(scene);
+    replay.send({{"action","hire"},{"crew",{0,0,1,0}}});
+    auto hired=replay.save();
+    hired["dayPlan"]=nullptr;
+    const auto &start=worker(hired);
+    const double x=start.at("x"),z=start.at("z"),budget=start.at("runRemaining");
+    if (start.contains("toWorkCenter") || start.at("status")!="arriving")
+        throw std::runtime_error("Unexpected admission state");
+    replay.start(hired);
+    for (int i=1;i<=2;++i) {
+        const auto view=advance(1.),slot=replay.save();
+        const auto &w=worker(slot);
+        checkRun(view,slot,budget,i);
+        if (w.at("status")!="walking" || w.at("toWorkCenter")!=true ||
+            !onFirstFarmLeg(w,x,z,2.4*i) ||
+            w.at("walkPhase")!=0 || w.at("carryPhase")!=0)
+            throw std::runtime_error("Missed gate-to-field run");
+        if (i==1) replay.start(slot);
+    }
+    bool working=false;
+    for (int i=0;i<500;++i) {
+        const auto view=advance(.1);
+        if (view.at("actors").front()[2]!="plant") continue;
+        const auto slot=replay.save();
+        const auto &w=worker(slot);
+        const double seconds=workforce::model::job("initial").seconds/
+            workforce::model::library(w.at("profile").get<std::string>()).speed;
+        if (w.at("status")!="acting" || w.contains("toWorkCenter") || w.at("running")!=false ||
+            w.at("runRemaining")!=budget || std::abs(w.at("actionRemaining").get<double>()-seconds)>1e-6)
+            throw std::runtime_error("First job changed by commute");
+        // Let this same shift work until its natural closing time.
+        advance(workforce::model::terms.ends[0]-slot.at("time").get<double>());
+        working=true;
+        break;
+    }
+    if (!working) throw std::runtime_error("No first job after commute");
+    bool returned=false;
+    for (int i=0;i<160;++i) {
+        const auto view=advance(.25);
+        if (view.at("actors").empty()) break;
+        const auto slot=replay.save();
+        const auto &w=worker(slot);
+        if (w.at("status")!="returning" || w.at("running")!=true) continue;
+        const double phase=w.at("runPhase"),left=w.at("runRemaining");
+        checkRun(view,slot,left,phase);
+        replay.start(slot);
+        const auto next=advance(.25);
+        checkRun(next,replay.save(),left,phase+.25);
+        returned=true;
+        break;
+    }
+    if (!returned) throw std::runtime_error("Missing return run");
+    advance(35.);
+    if (worker(replay.save()).at("status")!="home" || nav_intent_route_reservation_count())
+        throw std::runtime_error("Commute did not release its lease");
+    // With no work the worker still travels to the gathering area.
+    auto quiet=hired;
+    quiet["tasks"]=Json::array();
+    quiet["plants"]=Json::array();
+    quiet["workers"].front()["runRemaining"]=0.;
+    replay.start(quiet);
+    const auto gathering=advance(.5);
+    const auto slot=replay.save();
+    checkRun(gathering,slot,0.,.5);
+    if (worker(slot).at("status")!="arriving") throw std::runtime_error("Wrong gathering route");
+    hired["workers"].front()["recovering"]=true;
+    replay.start(hired);
+    if (advance(1.).at("actors").front()[2]!="walk" || worker(replay.save()).at("runPhase")!=0)
+        throw std::runtime_error("Forced a recovering worker to run");
+    std::cout<<"Commute: direct job, shift, home, reload, gathering and recovery passed\n";
+}
+
 static void urgentWork(const Json &scene) {
-    // Solo shift, same door and parcel. Two jobs is the threshold, not
+    // Start the field-work control already on duty. Two jobs is the threshold, not
     // above it. A third job should hurry the worker, even after a save.
     FarmReplay run;
     enum Case { threshold, overload, recovering, exhausted, shortRun };
@@ -731,8 +829,9 @@ static void urgentWork(const Json &scene) {
                 throw std::runtime_error("Urgency planting");
         auto slot=run.save();
         if (slot.at("tasks").size()!=size_t(count)) throw std::runtime_error("Urgency tasks");
-        if (mode>overload) {
+        {
             auto &w=slot.at("workers").front();
+            w["status"]="idle";
             if (mode==recovering) w["recovering"]=true;
             if (mode==exhausted) w["runRemaining"]=0.;
             if (mode==shortRun) w["runRemaining"]=.6;
@@ -746,8 +845,7 @@ static void urgentWork(const Json &scene) {
         for (int i=0;i<2;++i) {
             if (i && (mode==threshold || rush)) {
                 run.send({{"action","advance"},{"seconds",.1}});
-                const double x=run.save().at("workers").front().at("x");
-                if (std::abs(x-x0-1.1*stride)>1.e-4)
+                if (!onFirstFarmLeg(run.save().at("workers").front(),x0,z0,1.1*stride))
                     throw std::runtime_error("First step turned back after restore");
                 run.send({{"action","advance"},{"seconds",.9}});
             } else run.send({{"action","advance"},{"seconds",1.}});
@@ -758,13 +856,12 @@ static void urgentWork(const Json &scene) {
                                              w.at("z").get<double>()-start.at("z").get<double>());
             if (w.at("running")!=rush || distance<=0 || (rush?(spent<=0 || distance>spent+1e-4):std::abs(spent-(mode==shortRun?.6:0.))>1.e-6))
                 throw std::runtime_error("Wrong shift speed or budget");
-            // The first stretch is straight and clear. Check progress too:
+            // Check progress along the first two clear segments:
             // a step backwards also consumes the worker's running budget.
             if ((mode==threshold || rush) &&
-                (std::abs(w.at("x").get<double>()-x0-(i+1)*stride)>1.e-4 ||
-                 std::abs(w.at("z").get<double>()-z0)>1.e-4 ||
+                (!onFirstFarmLeg(w,x0,z0,(i+1)*stride) ||
                  (rush && std::abs(spent-(i+1)*stride)>1.e-4)))
-                throw std::runtime_error("Lost ground on a straight route");
+                throw std::runtime_error("Lost ground on the first farm route");
             if (i==0) run.start(slot);
         }
     }
@@ -788,6 +885,7 @@ static void urgentWork(const Json &scene) {
         throw std::runtime_error("Urgency owners");
     for (const auto &t:hired.at("tasks")) if (t.at("centerId")==far)
         throw std::runtime_error("Urgency plot reallocated");
+    hired.at("workers").front()["status"]="idle";
     run.start(hired);
     run.send({{"action","advance"},{"seconds",2.}});
     const auto check=run.save();
@@ -834,24 +932,144 @@ static void shiftBoundary(Json game) {
     }
 }
 
-static void restoredEncounter(Json scene) {
+static void fieldPace() {
+    Json game={{"day",1},{"workers",Json::array()},
+        {"tutorial",{{"step","done"},{"basicSkipped",false},{"reading",nullptr}}}};
+    Json reply={{"raid",false},{"actors",Json::array()},
+        {"hiring",false},{"pauses",Json::array()},{"result",nullptr}};
+    wild::FieldSpeed policy;
+    int speed = 1;
+    auto expect = [&](int expected, bool suspended=false) {
+        publishFieldPace(reply,game,true);
+        policy.observe(reply);
+        speed = policy.resolve(speed,suspended);
+        if (speed != expected) throw std::runtime_error("Wrong field speed "+reply.dump());
+    };
+    expect(1); // No positive clock decision without campaign preparation state.
+    game["initialPreparation"]=true;
+    expect(1);
+    game["initialPreparation"]=false;
+    game["tutorial"]["step"]="observe";
+    expect(1);
+    game["tutorial"]["step"]="done";
+    expect(1,true);
+    expect(5);
+    reply["microevent"]={{"id","micro:1"}};
+    expect(1);
+    reply.erase("microevent");
+    expect(5);
+    game["workers"]=Json::array({Json{{"status","home"}},Json{{"status","gone"}},
+                                Json{{"status","waiting"},{"centerId",nullptr}}});
+    expect(5);
+    policy.selectManual();
+    speed=1;
+    expect(1);
+    expect(1,true);
+    expect(1);
+    auto &worker=game.at("workers").back();
+    worker["centerId"]="center-1";
+    for (const char *state : {"waiting","arriving","idle","resting","working","returning"}) {
+        worker["status"]=state;
+        expect(1);
+        worker["status"]="home";
+        expect(5);
+    }
+    reply["raid"]=true;
+    expect(1);
+    reply["actors"]=Json::array({Json{{"species","warthog"},{"status","waiting"},{"magicStunUntil",420.8}}});
+    expect(1);
+    reply["actors"].front()["status"]="retreating";
+    expect(1);
+    reply["actors"]=Json::array();
+    expect(1);
+    reply["raid"]=false;
+    expect(5);
+    for (const char *reason : {"tutorial-action","campaign-cinematic","hiring"}) {
+        reply["pauses"]=Json::array({reason});
+        expect(1);
+        reply["pauses"]=Json::array();
+        expect(5);
+    }
+    reply["result"]="victory";
+    expect(1);
+}
+
+static void restoredEncounter(Json scene, const std::string &species="warthog") {
+    fieldPace();
     scene.update(Json{{"time",420.0312499},{"elapsed",420.0312499},{"initialPreparation",false},
         {"hiringPaidDay",1},{"dayPlan",nullptr},{"pauses",Json::array()},
-        {"nightPlan",{{"done",false},{"at",420.03125},{"group",Json::array({"warthog"})},
-                      {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}}}});
+        {"nightPlan",{{"done",false},{"at",420.03125},{"group",Json::array({species})},
+                      {"actors",Json::array({Json{{"species",species},{"hits",1}}})}}}});
     FarmReplay replay;
     const auto restored=replay.start(scene);
     if (restored.at("elapsed")!=420.03125) throw std::runtime_error("Missed migration to entry tick");
+    if (!wild::FieldSpeed::allowed(restored)) throw std::runtime_error("Restored peaceful interval not recognized");
+    wild::FieldSpeed policy;
+    policy.observe(restored);
+    if (policy.resolve(1,false)!=5) throw std::runtime_error("Missed empty night");
     for (int i=0;i<=2;++i) {
         const auto v=replay.send({{"action","advance"},{"requestId",i+1},{"seconds",.032},{"micros",32000}});
         const auto &ack=v.at("advanceAck");
+        policy.observe(v);
+        if (policy.resolve(5,false)!=1) throw std::runtime_error("Raid did not cancel acceleration");
         if (ack.at("inputMicrosConsumed")!=(i?32000:0) ||
             ack.value("inputStopReason","")!=(i?"":"raid-entry") ||
-            v.at("raid")!=true || v.at("actors").size()!=1 ||
+            v.at("raid")!=true || v.at("actors").size()!=1 || wild::FieldSpeed::allowed(v) ||
             v.at("elapsed")!=wild::simtime::seconds(420031250+32000*i))
             throw std::runtime_error("Restored raid consumed a packet twice or stopped at entry");
     }
-    std::cout<<"Restored raid: 420031250 + 32000 + 32000 us, one actor\n";
+    const auto saved=replay.save();
+    const auto active=replay.start(saved);
+    wild::FieldSpeed fresh;
+    fresh.observe(active);
+    if (active.at("raid")!=true || active.at("actors").size()!=1 ||
+        active.at("actors").front().at("species")!=species || fresh.resolve(5,false)!=1)
+        throw std::runtime_error("Restored raid allowed fast forward");
+    std::cout<<"Restored raid: 420031250 + 32000 + 32000 us, one "<<species<<", 5x -> 1x -> reload 1x\n";
+}
+
+// Use the same hiring fixture as --urgency. Accept walking or running, but
+// never infer field occupancy from a clip, speed, task or reservation.
+static void restoredCommute(const Json &scene) {
+    FarmReplay replay;
+    auto active=[](const Json &view) {
+        wild::FieldSpeed policy;
+        policy.observe(view);
+        if (view.at("idleField")!=false || view.at("raid")!=false || policy.resolve(5,false)!=1)
+            throw std::runtime_error("Worker in transit did not stop automatic 5x");
+    };
+    auto advance=[&](double dt) { return replay.send({{"action","advance"},{"seconds",dt}}); };
+    if (wild::FieldSpeed::allowed(replay.start(scene))) throw std::runtime_error("Accelerated setup");
+    active(replay.send({{"action","hire"},{"crew",{0,0,1,0}}}));
+    auto admitted=replay.save();
+    admitted["dayPlan"]=nullptr;
+    active(replay.start(admitted));
+    active(advance(1.));
+    const auto outbound=replay.save();
+    const auto &worker=outbound.at("workers").front();
+    if (worker.at("status")!="walking" && worker.at("status")!="arriving")
+        throw std::runtime_error("Expected an outbound worker");
+    active(replay.start(outbound));
+    active(advance(workforce::model::terms.ends[0]-outbound.at("time").get<double>()));
+    bool restored=false;
+    for (int i=0;i<320;++i) {
+        const auto view=advance(.25);
+        const auto saved=replay.save();
+        const auto &status=saved.at("workers").front().at("status");
+        if (status=="home") {
+            if (!restored || !wild::FieldSpeed::allowed(view) || !wild::FieldSpeed::allowed(replay.start(saved)))
+                throw std::runtime_error("Did not resume automatic speed at home");
+            std::cout<<"Restored commute: arrival, outbound, return 1x; home 5x; toWorkCenter="
+                     <<worker.value("toWorkCenter",false)<<"\n";
+            return;
+        }
+        active(view);
+        if (!restored && status=="returning") {
+            active(replay.start(saved));
+            restored=true;
+        }
+    }
+    throw std::runtime_error("Worker did not reach home");
 }
 
 // Start from a real hiring checkpoint. Only the roster and attack time are
@@ -1341,11 +1559,16 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
     auto hire=send(order);
     auto state=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
     engine.reset();
-    state["dayPlan"]={{"at",alarm},{"done",false},{"group",Json::array({"warthog"})}};
+    const bool carryingAlarm=alarm==test::duringDelivery;
     if (ruin) {
         state.at("structures").front()["hp"]=127;
         state["ledger"]["balance"]["n"]="1200";
     }
+    if (carryingAlarm) {
+        FarmReplay probe;
+        alarm=test::deliveryAlarm(probe,state);
+    }
+    state["dayPlan"]={{"at",alarm},{"done",false},{"group",Json::array({"warthog"})}};
     start(state);
     auto saved=[&] { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); };
     auto balance=[](const Json &ledger) { return std::stoll(ledger.at("balance").at("n").get<std::string>()); };
@@ -1392,13 +1615,13 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
             engine.reset();
             start(checkpoint);
         }
-        if (alarm==178.5 && std::abs(at-178.25)<1e-8) {
+        if (carryingAlarm && std::abs(at+.25-alarm)<1e-8) {
             const auto prior=saved();
             for (const auto &w:prior.at("workers"))
                 if (w.at("status")=="carrying") carrier=w;
         }
         if (frame.at("raid")==true) {
-            if (alarm==178.5) {
+            if (carryingAlarm) {
                 const auto &loose=frame.at("placed").at("crates");
                 if (loose.size()!=1 || carrier.is_null() || loose[0].at("id")!=carrier.at("crateId"))
                     throw std::runtime_error("Missing loose crate at alarm");
@@ -1505,7 +1728,7 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
             throw std::runtime_error("Original crate not recovered exactly once");
     }
     if (paid!=1 || entries.size()!=original.at("entries").size()+1) throw std::runtime_error("Unexpected sale count");
-    if (!ran || !moved || (alarm==178.5 && (wrongWay<.75 || fled.size()!=4)) || std::abs(birth-alarm)>1e-8 || birth>=300 || ended<=birth || seen!=returned || seen.size()!=4 || gap<.55999 || beastGap<-.00001 || delivered!=1)
+    if (!ran || !moved || (carryingAlarm && (wrongWay<.75 || fled.size()!=4)) || std::abs(birth-alarm)>1e-8 || birth>=300 || ended<=birth || seen!=returned || seen.size()!=4 || gap<.55999 || beastGap<-.00001 || delivered!=1)
         throw std::runtime_error("Incomplete refuge at "+std::to_string(alarm)+" entry="+std::to_string(birth)+
             " exit="+std::to_string(ended)+" roster="+std::to_string(returned.size())+" gap="+std::to_string(gap)+
             " fled="+std::to_string(fled.size())+" detour="+std::to_string(wrongWay)+" paid="+std::to_string(delivered));
@@ -1744,6 +1967,14 @@ int main(int argc,char **argv) try {
         test::workerContact<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
         return 0;
     }
+    if (argc==3 && std::string(argv[2])=="--autospeed") {
+        std::ifstream input(argv[1]);
+        const auto scene=Json::parse(input).at(0).at("snapshot");
+        restoredCommute(scene);
+        for (const char *species : {"warthog","hyena","lion","buffalo","rhino"})
+            restoredEncounter(scene,species);
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--centers") {
         std::ifstream input(argv[1]);
         test::alternateCenter<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
@@ -1751,7 +1982,9 @@ int main(int argc,char **argv) try {
     }
     if (argc==3 && std::string(argv[2])=="--urgency") {
         std::ifstream input(argv[1]);
-        urgentWork(Json::parse(input).at(0).at("snapshot"));
+        const auto farm=Json::parse(input).at(0).at("snapshot");
+        commute(farm);
+        urgentWork(farm);
         return 0;
     }
     if (argc==3 && std::string(argv[2])=="--crop") {
@@ -1795,9 +2028,9 @@ int main(int argc,char **argv) try {
         test::blessingControl<FarmReplay>(row.at("snapshot"),row.at("command"));
         test::shieldControl<FarmReplay>(row.at("snapshot"));
         guardianAttacks(row.at("snapshot"));
-        for (double at:{178.5,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
+        for (double at:{test::duringDelivery,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
         repairAlarm(row.at("snapshot"),row.at("command"));
-        dayAlarm(row.at("snapshot"),row.at("command"),178.5,false,true);
+        dayAlarm(row.at("snapshot"),row.at("command"),test::duringDelivery,false,true);
         return 0;
     }
     test::occupiedBoundary(Json::parse(worldSites[0][0]));
@@ -1894,7 +2127,7 @@ int main(int argc,char **argv) try {
             if (biome==0 && culture==0) {
                 session.send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
                 auto moving=session.playUntil(.5);
-                if (moving.at("actors").at(0).at(2)!="walk" || moving.at("money")!=first.at("money"))
+                if (moving.at("actors").at(0).at(2)!="run" || moving.at("money")!=first.at("money"))
                     throw std::runtime_error("Session owner did not drive the first worker");
             }
         }
@@ -1925,9 +2158,9 @@ int main(int argc,char **argv) try {
         ending(cases.front().at("snapshot"));
         test::expansionControl<FarmReplay>(cases.front().at("snapshot"));
         test::expansionTerrain<FarmReplay>();
-        for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
+        for (double alarm:{55.,test::duringDelivery}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
-        dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
+        dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),test::duringDelivery,false,true);
         test::combatChecks<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::lessonControl(cases.front().at("snapshot"));
         test::lessonSession<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
@@ -1935,6 +2168,7 @@ int main(int argc,char **argv) try {
         test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        commute(cases.front().at("snapshot"));
         urgentWork(cases.front().at("snapshot"));
         shiftBoundary(cases.front().at("snapshot"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));

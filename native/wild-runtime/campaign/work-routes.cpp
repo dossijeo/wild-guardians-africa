@@ -45,6 +45,7 @@ void enterVillage(Json &w,Arrivals &arrivals,spatial::WorkerPlan &changes) {
     // first would leave a stationary obstacle in the following worker's way.
     arrivals.release(id);
     w["status"]="home";
+    w.erase("toWorkCenter");
     w.erase("injury");
     w["gateWaiting"]=false;
     w["running"]=false;
@@ -167,17 +168,23 @@ void WorkRoutes::moveGates(Json &game,simtime::Tick dt) {
     }
 }
 
-bool WorkRoutes::reserve(Json &w,std::uint64_t body,bool urgent) {
+bool WorkRoutes::reserve(Json &w,std::uint64_t body,bool urgent,std::uint64_t *deniedBy) {
     const bool escaping=present(w,"seekingShelter") && w.at("status")=="returning";
-    const auto pace=escaping?spatial::WorkerPace::flight:urgent?spatial::WorkerPace::urgent:spatial::WorkerPace::walk;
+    const bool restricted=present(w,"recovering") || present(w,"incapacitated");
+    const bool outbound=w.at("status")=="arriving" || w.at("status")=="walking";
+    const bool commute=!restricted && !present(w,"crateId") && !present(w,"raidReturn") &&
+        (w.at("status")=="returning" || (outbound && w.value("toWorkCenter",false)));
+    using spatial::WorkerPace;
+    const auto pace=escaping?WorkerPace::flight:commute?WorkerPace::commute:urgent?WorkerPace::urgent:WorkerPace::walk;
     const auto &id=name(w.at("id"));
     spatial::WorkerRoute route{};
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
-                                                 present(w,"recovering") || present(w,"incapacitated"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
+                                                 restricted,present(w,"crateId"),w.at("runRemaining"),route,blocker,
                                                  pace,gates,!leisure::strolling(w));
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
+        if (deniedBy) *deniedBy=blocker;
         if (blocker) wakeAfter.try_emplace(blocker,-1.);
         if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost worker proposal");
         return false;
@@ -249,6 +256,10 @@ void WorkRoutes::resume(Json &game) {
     for (auto &w:game.at("workers")) {
         leisure::validate(w);
         const auto &status=w.at("status");
+        if (w.contains("toWorkCenter") && (w.at("toWorkCenter")!=true ||
+            (status!="arriving" && status!="walking") || !present(w,"centerId") ||
+            present(w,"crateId") || present(w,"seekingShelter") || present(w,"raidReturn")))
+            w.erase("toWorkCenter");
         if (status=="home" || status=="gone") continue;
         if (status=="waiting" && !present(w,"centerId")) {
             const auto &door=entrance(game,w);
@@ -423,6 +434,7 @@ void WorkRoutes::seekShelter(Json &game,Arrivals &arrivals) {
         for (auto field:{"taskApproach","deliveryApproach","idleState","path","destinationId"}) w[field]=nullptr;
         w["actionRemaining"]=0.;
         w["seekingShelter"]=true;
+        w.erase("toWorkCenter");
         const auto &door=entrance(game,w);
         if (arrivals.pending(id) || (w.at("x")==door.at("x") && w.at("z")==door.at("z"))) {
             enterVillage(w,arrivals,plan);
@@ -621,6 +633,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
             }
             if (!arrivals.body(id)) throw std::logic_error("Missing returning body");
             w["status"]="returning";
+            w.erase("toWorkCenter");
             w["running"]=false;
             plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor),false);
             returning.push_back(&w);
@@ -633,6 +646,14 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
             continue;
         }
         if (status!="walking" && !available(w)) continue;
+        // A task can be claimed at the village gate, switching the worker
+        // to "walking" immediately. Keep the first trip across replans and
+        // saves, without treating a cancelled field job as a new departure.
+        if (status=="arriving" && !present(w,"raidReturn")) {
+            const auto &door=entrance(game,w);
+            if (w.at("x")==door.at("x") && w.at("z")==door.at("z"))
+                w["toWorkCenter"]=true;
+        }
         people.emplace(actor,&w);
         plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor));
     }
@@ -647,11 +668,24 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     if (!plan.commit(selected,owners,gates,model::workerRadius)) throw std::runtime_error("Invalid worker plan");
 
     for (auto *w:carriers) carry(game,*w,arrivals.body(name(w->at("id"))));
+    std::unordered_set<Key> waitingForPassage;
     for (auto [task,actor]:selected) {
         auto &w=*people.at(actor);
         auto &t=*jobs.at(task);
         const auto &id=name(w.at("id"));
-        if (!reserve(w,arrivals.body(id),urgent(w))) continue;
+        Key blocker=0;
+        if (!reserve(w,arrivals.body(id),urgent(w),&blocker)) {
+            // A colleague already in transit can clear this assignment.
+            // wakeAfter retries after one diameter. Avoid committing a
+            // long idle approach that would hide the worker until arrival.
+            if (blocker && w.at("status")=="arriving") {
+                for (const auto &other:trips) if (arrivals.body(other.first)==blocker) {
+                    waitingForPassage.insert(actor);
+                    break;
+                }
+            }
+            continue;
+        }
         w["status"]="walking";
         w["idleState"]=nullptr;
         w["taskId"]=t.at("id");
@@ -665,6 +699,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
         if (trips.count(name(w.at("id")))) continue;
         jobs.at(task)->at("workerId")=nullptr;
         w["status"]="idle";
+        w.erase("toWorkCenter");
         w["taskId"]=nullptr;
         w["running"]=false;
         changed();
@@ -679,7 +714,8 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     // reserve space by the work center, in the same order as their contracts.
     for (auto &w:game.at("workers")) {
         const auto &id=name(w.at("id"));
-        if (w.at("status")=="arriving" && people.count(key(w.at("id"))) && !trips.count(id))
+        if (w.at("status")=="arriving" && people.count(key(w.at("id"))) && !trips.count(id) &&
+            !waitingForPassage.count(key(w.at("id"))))
             approach(game,w,arrivals.body(id),!present(w,"raidReturn") && urgent(w));
     }
     for (auto &w:game.at("workers")) {
@@ -773,6 +809,7 @@ void WorkRoutes::observe(Json &game,Arrivals &arrivals,double seconds) {
             crate["x"]=pose.x; crate["z"]=pose.z;
         }
         if (pose.arrived) {
+            w.erase("toWorkCenter");
             if (present(w,"crateId")) {
                 const auto &target=w.at("deliveryApproach");
                 if (!destination(game,w) || target.at("crateId")!=w.at("crateId") ||

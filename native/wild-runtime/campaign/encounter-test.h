@@ -1,12 +1,34 @@
 #pragma once
 #include "native-slot.h"
 #include "../animal-strike.h"
+#include <algorithm>
 #include <iostream>
 
 extern "C" int spatial_body_count();
 extern "C" int nav_intent_route_reservation_count();
 
 namespace wild::campaign::test {
+// Travel speed changes when a shift reaches the first crop. Use the same
+// gameplay trace to locate a real carriage interval before scheduling the
+// alarm, then replay from the original hiring checkpoint.
+inline constexpr double duringDelivery=-1.;
+template<class Replay> double deliveryAlarm(Replay &probe,nlohmann::json setup) {
+    using Json=nlohmann::json;
+    setup["dayPlan"]={{"at",290.},{"done",false},{"group",Json::array({"warthog"})}};
+    probe.start(setup);
+    int carrying=0;
+    for (int i=1;i<=800;++i) {
+        const Json frame=probe.send({{"action","advance"},{"seconds",.25},{"requestId",i}});
+        const auto &actors=frame.at("actors");
+        const bool active=std::any_of(actors.begin(),actors.end(),[](const Json &a) {
+            return a.is_array() && a.at(2)=="carry";
+        });
+        if (active && ++carrying==7) return frame.at("time").get<double>();
+        if (!active) carrying=0;
+    }
+    throw std::runtime_error("No sustained crate transport for alarm");
+}
+
 template<class Replay> void combatChecks(nlohmann::json scene,const nlohmann::json &order) {
     using Json=nlohmann::json;
     Replay run;
@@ -28,7 +50,7 @@ template<class Replay> void combatChecks(nlohmann::json scene,const nlohmann::js
             run.start(scene);
             run.send(order);
             setup=run.save();
-            setup["dayPlan"]={{"at",178.5},{"done",false},{"group",Json::array({"warthog"})}};
+            setup["dayPlan"]={{"at",deliveryAlarm(run,setup)},{"done",false},{"group",Json::array({"warthog"})}};
         } else {
             setup["pauses"]=Json::array();
             setup["time"]=setup["elapsed"]=322.875;

@@ -6112,10 +6112,14 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
   if(current==s.activeIntents.end()||current->second.animal||current->second.requiresResources||
      current->second.state!=PlanningState::RouteActive)return Reservation::invalid;
   if(pace==WorkerPace::flight&&(!current->second.home||carrying))return Reservation::invalid;
+  if(pace==WorkerPace::commute&&(recovering||carrying))return Reservation::invalid;
+  // Bit 2 in route timing means full-distance running without spending
+  // the urgent-work budget. Only flight requires an evacuation intent.
+  const bool fullRun=pace==WorkerPace::flight||pace==WorkerPace::commute;
   const auto slot=current->second.slot;
   const auto prepare=[&](){
     return prepareActiveMotion(double(s.session),slot,s.activeIntents.at(actor).generation,
-        radius,(recovering?16:0)|(carrying?8:0)|(pace==WorkerPace::flight?2:pace==WorkerPace::urgent?1:0),remaining,usesInlandWorkerProof());
+        radius,(recovering?16:0)|(carrying?8:0)|(fullRun?2:pace==WorkerPace::urgent?1:0),remaining,usesInlandWorkerProof());
   };
   const auto reserve=[&](){
     if(!prepareWorkerPassages(s,s.routeSlots[slot],gates))return -1;

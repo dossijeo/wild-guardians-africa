@@ -7,6 +7,14 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   if (!clock) throw Error('Campaign clock unavailable');
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
   let musicBlocked = true;
+  // Match wild::FieldSpeed. A save, panel or repeated view is not a new
+  // interval in which the player's explicit speed choice can be overwritten.
+  let idleField = false, fastForwardAllowed = false, manualSpeed = false;
+  function resolveSpeed() {
+    if (manualSpeed) return;
+    const suspended = blocked || paused || panel || document.hidden;
+    speed = fastForwardAllowed && (!suspended || speed === 5) ? 5 : 1;
+  }
   let panel = false, issuing = false, onIdle;
   let previous = performance.now(), peacefulElapsed, inRaid = false;
   // Start suspended. Reading the tutorial must not accumulate simulation time.
@@ -21,14 +29,17 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     if (clock && !busy && !issuing && !panel && !blocked && !paused && !document.hidden && timer === null)
       timer = setTimeout(step, delay);
   }
-  function changed() {
+  function changed(notify = false) {
     if (!clock) return;
+    const previousSpeed = speed;
+    resolveSpeed();
     const suspended = paused || panel || document.hidden;
     pauseField?.(blocked || suspended, musicBlocked || suspended);
     frame();
     clearTimeout(timer);
     timer = null;
     schedule();
+    if (notify === true || previousSpeed !== speed) player(!blocked, paused, speed);
   }
   function update(state) {
     if (!clock) return;
@@ -41,14 +52,27 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     const wasBlocked = blocked;
     blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
               !!state.tutorial?.presentation || !!guidedTool(state);
+    const idle = state.idleField === true && state.raid === false &&
+                 Array.isArray(state.actors) && state.actors.length === 0;
+    if (idle !== idleField) manualSpeed = false;
+    idleField = idle;
+    fastForwardAllowed = idle && state.holdFastForward === false;
     // Dawn and result phrases can play while the simulation awaits input.
     const wasMuted = musicBlocked;
     musicBlocked = blocked && !state.hiring && state.result === null;
     if (blocked !== wasBlocked || wasMuted !== musicBlocked) {
       if (blocked) panel = false;
       else module._wildClockResume(clock);
-      changed();
-      player(!blocked, paused, speed);
+      changed(true);
+    } else {
+      // Do not resume a clock boundary, reset scheduling or resend an input
+      // just because a confirmed view changed the speed.
+      const previousSpeed = speed;
+      resolveSpeed();
+      if (speed !== previousSpeed) {
+        frame();
+        player(!blocked, paused, speed);
+      }
     }
   }
   async function step() {
@@ -65,7 +89,10 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       if (micros / 1e6 !== seconds) throw Error('Non-integral clock packet');
       const request = {action: 'advance', requestId, seconds, micros};
       const field = module._wildFieldObservation?.(seconds / speed);
-      if (field) request.microView = JSON.parse(module.UTF8ToString(field));
+      if (field) {
+        request.microView = JSON.parse(module.UTF8ToString(field));
+        if (!manualSpeed && 'speed' in request.microView) request.microView.speed = speed;
+      }
       state = await send(request);
       if (!clock) return;
       const ack = state.advanceAck, applied = ack?.inputSecondsConsumed;
@@ -144,9 +171,11 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   function control(kind) {
     if (!clock || blocked || panel || (kind !== 11 && kind !== 12)) return false;
     if (kind === 11) paused = !paused;
-    else speed = speed === 1 ? 2 : speed === 2 ? 5 : 1;
-    changed();
-    player(true, paused, speed);
+    else {
+      manualSpeed = true;
+      speed = speed === 1 ? 2 : speed === 2 ? 5 : 1;
+    }
+    changed(true);
     return true;
   }
   function close() {

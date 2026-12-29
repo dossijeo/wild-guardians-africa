@@ -129,6 +129,37 @@ static void initialHiring(bool manual) {
           std::abs(t.command.at("seconds").get<double>() - .08) < 1e-12,
           "hiring did not resume once with the original debt");
 }
+static void automaticSpeed() {
+    Fake t;
+    VisualPublication v;
+    ResponseEffects q;
+    SessionOwner<Fake> o(t, v, q, 1);
+    auto publish = [&](bool idle, bool hold, int expected) {
+        t.extra = {{"idleField", idle}, {"holdFastForward", hold}, {"raid",false}, {"actors",J::array()}};
+        const auto sends = t.sends;
+        const int before = o.clockStatus().speed;
+        if (before == 5)
+            o.observeField({{"speed",1},{"blocked",false},{"moving",false},{"visible",J::array()}});
+        const int interval = before == 5 ? 20000 : 40000;
+        o.step(interval / 1e6);
+        check(t.sends == sends + 1 && t.command.at("micros") == interval * before, "wrong wall interval");
+        if (before == 5) check(t.command.at("microView").at("speed") == 5, "stale field sample");
+        o.step(0, false);
+        check(!o.pending() && t.sends == sends + 1 && o.clockStatus().speed == expected,
+              "extra input or stale clock speed");
+        drain(q);
+    };
+    o.automaticSpeed();
+    publish(true, false, 5);
+    publish(true, true, 1);   // Ticket before the UI can consume this view.
+    publish(true, false, 5);
+    publish(false, false, 1); // Arrival/raid; stale speed control cannot override it.
+    o.automaticSpeed();
+    check(o.clockStatus().speed == 1, "stale automatic speed");
+    o.speed(2);
+    publish(true, false, 2);
+    o.close();
+}
 static void authorityPause() {
     Fake t;
     VisualPublication v;
@@ -186,6 +217,7 @@ int main() {
             check(t.sends==1 && o.faulted()==(count!=140000),"integer receipt validation");
             o.close();
         }
+        automaticSpeed();
         authorityPause();
         initialHiring(false);
         initialHiring(true);

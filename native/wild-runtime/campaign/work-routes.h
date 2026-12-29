@@ -28,7 +28,7 @@ class WorkRoutes {
     bool dirty=true;
     void observe(Json &game,Arrivals &arrivals,double seconds);
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta);
-    bool reserve(Json &worker,std::uint64_t body,bool urgent=false);
+    bool reserve(Json &worker,std::uint64_t body,bool urgent=false,std::uint64_t *deniedBy=nullptr);
     void carry(Json &game,Json &worker,std::uint64_t body);
     bool canWait(double x,double z) const;
     void approach(const Json &game,Json &worker,std::uint64_t body,bool urgent);
