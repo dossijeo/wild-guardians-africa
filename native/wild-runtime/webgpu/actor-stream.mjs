@@ -179,7 +179,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, emotions, village, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
+    publish({actors, emotions, village, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -201,7 +201,7 @@ export function actorStream(
       if (reduced?.matches) state.reducedMotion = true;
       if (typeof center === 'boolean' && Number.isInteger(energy) && defense) {
         const {effects, ...permissions} = defense;
-        state.hud = {center, energy, extra, raid, workers, wages, shiftEnds, note,
+        state.hud = {center, energy, extra, raid, workers, wages, shiftEnds, dayClock, suggestPlanting, note,
                      plants: placed?.plants?.length ?? 0, defense: permissions};
       }
       if (tutorial || hiring) {

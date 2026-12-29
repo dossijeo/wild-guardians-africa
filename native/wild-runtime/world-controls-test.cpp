@@ -565,12 +565,26 @@ int main() {
     check(c.testHireCost() == 40, "full day young wage");
     g.time = 100;
     check(c.testHireCost() == 24, "prorated young wage");
-    wild::readShiftEnds(c.live,nlohmann::json{{"shiftEnds",{200,280}}});
+    wild::readHudSchedule(c.live,nlohmann::json{{"shiftEnds",{200,280}},{"dayClock",{360,720}},{"suggestPlanting",true}});
+    const auto clock = c.live.dayClock;
+    check(c.live.suggestPlanting, "planting hint comes from campaign");
+    check(clock.minuteAt(0) == 360 && clock.minuteAt(539.999999) == 1439 &&
+          clock.minuteAt(540) == 0 && clock.minuteAt(720) == 360, "campaign calendar and midnight");
+    for (const auto &bad : {nlohmann::json{{"dayClock",{360,0}}}, nlohmann::json{{"dayClock",{1440,720}}},
+                            nlohmann::json{{"dayClock",{0,720}},{"shiftEnds",{200,-1}}}}) {
+        bool rejected = false;
+        try { wild::readHudSchedule(c.live,bad); }
+        catch (const std::invalid_argument &) { rejected = true; }
+        check(rejected && c.live.dayClock.minuteAt(0) == 360, "invalid schedule leaves previous clock");
+    }
     check(c.testHireCost() == 20, "server shift sets prorated fee");
     g.time = 200;
     press(70);
     check(c.crew[0] == 1, "cannot increase a closed shift");
-    wild::readShiftEnds(c.live,nlohmann::json::object());
+    wild::readHudSchedule(c.live,nlohmann::json::object());
+    check(!c.live.suggestPlanting, "stale planting hint cleared");
+    check(c.live.dayClock.minuteAt(0) == 425 && c.live.dayClock.minuteAt(300) == 1145,
+          "exploration does not inherit campaign calendar");
     g.time = 100;
     check(c.testHireCost() == 24, "reference session does not inherit last shift");
     press(71);
@@ -1157,6 +1171,28 @@ int main() {
     };
     check(siteEffects().size()==2,"draw confirmed layout");
     checkRemovalPanel("found village confirmation");
+    for (const auto size : {std::pair<int,int>{320,240},{568,320},{1280,720}}) {
+        viewportW=size.first;
+        viewportH=size.second;
+        c.resize(viewportW,viewportH);
+        geometry("settlement controls fit");
+        renderBounds();
+        touchPress(136);
+        check(c.action.empty() && c.bloqueaReloj() && c.testLiveFocus()==137 &&
+              c.testControls().size()==1 && siteEffects().size()==2,"inspect the entire settlement");
+        geometry("return from settlement inspection");
+        renderBounds();
+        c.sessionInput(g,135,0,0,[](float &,float &){return false;});
+        check(c.action.empty() && c.testLiveFocus()==137,"stale confirmation during inspection");
+        touchPress(137);
+        check(c.action.empty() && c.testLiveFocus()==134 && siteEffects().size()==2,
+              "inspection preserves quote and returns to cancel");
+    }
+    key(c, SDLK_TAB);
+    key(c, SDLK_RETURN);
+    check(c.testLiveFocus()==137 && c.action.empty(),"inspect site by keyboard");
+    key(c, SDLK_ESCAPE);
+    check(c.testLiveFocus()==134 && c.action.empty() && c.bloqueaReloj(),"back returns to the offer");
     touchPress(134);
     check(c.action.empty() && !c.bloqueaReloj() && siteEffects().empty(),"cancel village");
     requestSite();

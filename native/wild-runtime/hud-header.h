@@ -1,8 +1,19 @@
 #pragma once
+#include "simulation-time.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
+
+// Exploration and old comparison captures have no campaign calendar.
+struct HudClock {
+    int dawnMinute = 425, cycleSeconds = 600;
+
+    int minuteAt(double time) const {
+        const auto elapsed = wild::simtime::ticks(std::clamp(time, 0., double(cycleSeconds)));
+        return (dawnMinute + int(elapsed * 1440 / (cycleSeconds * wild::simtime::second))) % 1440;
+    }
+};
 
 // Logical units after UiSpace. Stretch only the central reservoir when
 // the aspect ratio changes. A narrow portrait keeps the charge in the footer.
@@ -24,7 +35,8 @@ inline HudHeaderLayout hudHeaderLayout(int width, int height) {
     return {w, std::min(w / 650, std::clamp(size, .56f, 1.75f))};
 }
 template <class UI>
-inline void drawHudHeader(UI &ui, int width, int height, int day, double time, int money, bool english) {
+inline void drawHudHeader(UI &ui, int width, int height, int day, double time, int money, bool english,
+                          HudClock calendar = {}) {
     const auto layout = hudHeaderLayout(width, height);
     const float s = layout.scale, cy = layout.center(), mx = layout.moneyX(), dx = layout.daysX();
     ui.sprite("hud-rail", layout.margin(), 24*s, width - 2*layout.margin(), 77*s);
@@ -34,7 +46,7 @@ inline void drawHudHeader(UI &ui, int width, int height, int day, double time, i
     ui.sprite("hud-coin", mx + 3*s, 34*s, 48*s, 55*s);
     ui.sprite("hud-inset", dx, 38*s, 141*s, 46*s);
     ui.sprite("hud-days", dx + 4*s, 32*s, 44*s, 54*s);
-    int minutes = int(425 + std::clamp(time, 0., 600.) * 2.4) % 1440;
+    const int minutes = calendar.minuteAt(time);
     char clock[8];
     std::snprintf(clock, sizeof(clock), "%02d:%02d", minutes / 60, minutes % 60);
     ui.text(clock, 117*s, 74*s, 20*s, 78*s, 0xffe6b5ff);

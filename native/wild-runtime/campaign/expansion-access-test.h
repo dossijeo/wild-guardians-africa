@@ -190,6 +190,7 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
             continue;
         }
         require(day.at("hiring")==true && day.at("hiringReserve")==startup,"wrong start budget");
+        require(day.at("suggestPlanting")==false,"planting hint during hiring");
         if (test.money==35) {
             const auto resumed=run.start(run.save());
             require(resumed.at("hiringReserve")==5,"lost seed on reload");
@@ -203,6 +204,10 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
         }
         const auto paid=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
         require(paid.at("hiring")==false && paid.at("money")==test.money-30,"minimum hire failed");
+        if (test.noCenter || test.money<35)
+            require(paid.at("suggestPlanting")==false,"planting hint without center or seed funds");
+        else if (!test.crate && test.money==35)
+            require(paid.at("suggestPlanting")==true,"missing last affordable seed hint");
         if ((!test.crate && test.money>=59 && test.money<=80) || (test.reachable && test.money==60)) {
             const auto before=run.save();
             const auto &s=slot.at("structures").back();

@@ -700,6 +700,34 @@ module.exports = async function verifyNative(page, dir) {
       },{snapshot:JSON.stringify(island.snapshot),x:island.x,z:island.z});
       if(process.env.WILD_HUD_PNG)
         await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-village.png')});
+      for (const [width,height] of [[568,320],[1280,720]]) {
+        await page.evaluate(async ([w,h])=>{
+          const {session,draw}=window.foundCheck;
+          session.resize(w,h);
+          await draw();
+          const hud=window.presentation.hud;
+          if(hud.panelKey(3)!==134 || hud.panelKey(1)!==-2 || hud.panelKey(3)!==136)
+            throw Error('Cannot focus village inspection');
+        },[width,height]);
+        if(process.env.WILD_HUD_PNG && width===568)
+          await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-village-small.png')});
+        await page.evaluate(async ()=>{
+          const hud=window.presentation.hud;
+          if(hud.panelInput(136))
+            throw Error('Cannot inspect the village');
+          await window.foundCheck.draw();
+          if(!hud.panelOpen() || hud.panelKey(3)!==137 || hud.panelInput(135))
+            throw Error('Purchase remained active during inspection');
+        });
+        if(process.env.WILD_HUD_PNG)
+          await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-site-'+width+'.png')});
+        await page.evaluate(async ()=>{
+          const hud=window.presentation.hud;
+          if(hud.panelInput(137)) throw Error('Inspection submitted a command');
+          await window.foundCheck.draw();
+          if(hud.panelKey(3)!==134) throw Error('Inspection lost safe default');
+        });
+      }
       const founded=await page.evaluate(async()=>{
         const {session,money,count,draw,preview}=window.foundCheck;
         const hud=window.presentation.hud, player=session.playback;
@@ -826,6 +854,8 @@ module.exports = async function verifyNative(page, dir) {
         window.payrollSession=session;
         const start=await session.ready;
         if(!start.hiring || start.hiringReserve!==5 || start.money!==64) throw Error('Lost payroll on reload');
+        if(JSON.stringify(start.dayClock)!=='[425,600]' || start.suggestPlanting!==false)
+          throw Error('Missing calendar or premature planting hint');
         await hud.settlePlacement();
         await hud.settleActors();
         for (const id of [0,72,73,80]) {
@@ -848,6 +878,7 @@ module.exports = async function verifyNative(page, dir) {
           if(JSON.stringify(crew)!=='[0,0,1,0]') throw Error('Wrong daily crew');
           if(paid.note || paid.money!==34 || paid.hiring || paid.defense.unservedCrate)
             throw Error('Wrong payroll or unfunded construction hint');
+          if(paid.suggestPlanting!==true) throw Error('Missing affordable planting hint after payroll');
           return (await window.payrollSession.playback.issue({action:'save'})).save;
         } finally {window.payrollSession.close();await window.presentation.finish();}
       });

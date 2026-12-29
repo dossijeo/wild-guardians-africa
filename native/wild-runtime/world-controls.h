@@ -34,6 +34,8 @@ struct LiveHud {
          raid = false, extra = false;
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
+    bool suggestPlanting = false;
+    HudClock dayClock;
     wild::campaign::workforce::ShiftEnds shiftEnds = wild::campaign::workforce::referenceShifts;
     std::vector<LiveTarget> beasts, crops, harvest, staffCenters;
     std::vector<LiveTarget> blessings, repairs, removals, wood;
@@ -323,7 +325,7 @@ class WorldControls {
     template<class Ground> void sessionInput(const Campaign &view, int id, float x, float y, Ground ground) {
         action.clear();
         back = info = false;
-        if (!id) id = page == 4 ? 82 : page == 11 ? 134 : page == 10 ? 132 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
+        if (!id) id = page == 4 ? 82 : page == 11 ? settlementBack() : page == 10 ? 132 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
         if (id == 6) {
             if (tool && !modal()) performPick(x, y, [&] { return ground(pointX, pointZ); });
             return;
@@ -639,7 +641,7 @@ class WorldControls {
                                         "Volcanoes", "Grand Canyon", "Desert"};
         int idx = std::clamp(game->biome, 0, 5), day = game->day, money = game->money;
         std::string biome = english ? enBiome[idx] : esBiome[idx];
-        int minutes = int(425 + std::clamp(game->time, 0., 600.) * 2.4) % 1440;
+        const int minutes = HudClock{}.minuteAt(game->time);
         char buffer[8];
         std::snprintf(buffer, sizeof(buffer), "%02d:%02d", minutes / 60, minutes % 60);
         std::string clock(buffer);
@@ -707,6 +709,9 @@ class WorldControls {
             [](const LiveTarget &t) { return t.eligible && !t.id.empty(); });
     }
     bool canSettle() const { return live.settlementCost>0 && !live.settlementCulture.empty(); }
+    bool inspectingSite = false;
+    int settlementBack() const { return inspectingSite ? 137 : 134; }
+    bool canInspectSite() const { return showingProposal() && !live.proposal.markers.empty(); }
     bool canFound() const {
         return !live.busy && showingProposal() && live.proposal.valid && live.proposal.affordable;
     }
@@ -931,10 +936,15 @@ class WorldControls {
             return v;
         }
         if (page == 11) {
+            if (inspectingSite) {
+                add(137, 10, 10, 106, 44);
+                return v;
+            }
             const auto panel=settlementRect();
-            const float bw=(panel.w-60)/2;
-            add(134,panel.x+24,panel.y+panel.h-65,bw,44);
-            add(135,panel.x+36+bw,panel.y+panel.h-65,bw,44);
+            const float bw=(panel.w-60)/3, x=panel.x+22, y=panel.y+panel.h-65;
+            add(134,x,y,bw,44);
+            add(136,x+bw+8,y,bw,44);
+            add(135,x+2*(bw+8),y,bw,44);
             return v;
         }
         if (page == 9 || page == 10 || page == 4) {
@@ -1023,6 +1033,16 @@ class WorldControls {
     }
     void choosePanel(int id) {
         hoverCard = -1;
+        // Keep the offer and its markers live, but remove every purchase target
+        // until the player returns to the confirmation sheet.
+        if (page == 11 && inspectingSite) {
+            if (id == 137) {
+                inspectingSite = false;
+                liveFocus = 134;
+                showFocus = true;
+            }
+            return;
+        }
         if (live.busy && id != 19 && id != 81 && id != 82 && id != 132 && id != 134 && id != 160 && id != 161)
             return;
         if (live.outcome) {
@@ -1150,6 +1170,12 @@ class WorldControls {
                 showFocus = false;
             } else if (live.canBless)
                 feedback = english ? "You need a live crop or a wall" : "Necesitas una planta viva o un muro";
+            return;
+        }
+        if (page == 11 && id == 136 && canInspectSite()) {
+            inspectingSite = true;
+            liveFocus = 137;
+            showFocus = true;
             return;
         }
         if (page==11 && (id==134 || id==135)) {
@@ -1323,6 +1349,7 @@ class WorldControls {
             live.proposal={};
             action="previewVillage";
             page=11;
+            inspectingSite=false;
             tool=0;
             pointerAim=false;
             liveFocus=134;
@@ -1436,7 +1463,7 @@ class WorldControls {
                 pointerAim = false;
                 if (k == SDLK_ESCAPE) {
                     if (live.outcome) { choose(171); return true; }
-                    if (page == 11) { choose(134); return true; }
+                    if (page == 11) { choose(settlementBack()); return true; }
                     if (page == 10) { choose(132); return true; }
                     if (page == 4) {
                         page = 0;
@@ -1641,6 +1668,10 @@ class WorldControls {
             return;
         }
         if (page==11) {
+            if (inspectingSite) {
+                for (const auto &i:items) if (i.id == 137) button(i,english?"Back":"Volver");
+                return;
+            }
             const auto r=settlementRect();
             paper(ui,r.x,r.y,r.w,r.h,42,english?"Found a village?":"¿Fundar un poblado?");
             const auto &p=live.proposal;
@@ -1656,6 +1687,7 @@ class WorldControls {
             text(detail,W/2,r.y+81,16,r.w-48,canFound()?0x431d0eff:0x82310aff);
             for (const auto &i:items)
                 if (i.id==134) button(i,english?"Cancel":"Cancelar",true);
+                else if (i.id==136) button(i,english?"View site":"Ver zona",false,canInspectSite());
                 else if (i.id==135) button(i,english?"Found":"Fundar",false,canFound());
             return;
         }
@@ -1930,7 +1962,7 @@ class WorldControls {
             return;
         }
         wild::HudActions actions(width,height,live.extra);
-        drawHudHeader(ui, width, height, game->day, game->time, game->money, english);
+        drawHudHeader(ui, width, height, game->day, game->time, game->money, english, live.dayClock);
         for (const auto &i : items) {
             auto r = i.r;
             if (actions.member(i.id)) {
@@ -2000,7 +2032,7 @@ class WorldControls {
             message = english ? "Build a center near the crate" : "Construye un centro cerca de la caja";
         if (!reading && message.empty() && !tool && !live.center)
             message = english ? "Build a center near the village" : "Construye un centro cerca del poblado";
-        if (!reading && message.empty() && !tool && live.center && game->plants == 0 && game->time < 300)
+        if (!reading && message.empty() && !tool && live.suggestPlanting)
             message = english ? "Choose a crop and plant it" : "Elige un cultivo y siembra en el terreno";
         if (!message.empty()) {
             if (placementHint) {

@@ -30,7 +30,7 @@ class ActionHud {
             live.extra = h.value("extra", false);
             live.raid = h.value("raid", false);
             live.message = h.value("note", std::string{});
-            readShiftEnds(live, h);
+            readHudSchedule(live, h);
             if (h.contains("wages")) {
                 live.youngWage = h.at("wages").at(0);
                 live.olderWage = h.at("wages").at(1);
@@ -73,6 +73,7 @@ class ActionHud {
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void hold(int id) { controls.sessionHold(id); }
     int key(int code) { return drawn ? controls.sessionKey(code) : -1; }
+    HudClock dayClock() const { return available ? controls.live.dayClock : HudClock{}; }
     void extraAccepted() { controls.extraAccepted(); }
     bool draw(WildUI &ui, int w, int h, int day, double time, int money, bool en, bool playing, bool paused,
               int speed, const WorldCamera &cam) {

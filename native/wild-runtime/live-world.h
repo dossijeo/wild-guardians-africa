@@ -293,7 +293,7 @@ class LiveWorld {
         game.money = int(j.at("money").get<double>());
         h.energy = j.at("energy");
         game.workers = j.at("workers");
-        wild::readShiftEnds(h, j);
+        wild::readHudSchedule(h, j);
         h.youngWage = j.at("wages").at(0);
         h.olderWage = j.at("wages").at(1);
         h.hiringReserve = j.value("hiringReserve", 0);

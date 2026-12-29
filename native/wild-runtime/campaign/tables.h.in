@@ -1,4 +1,5 @@
 namespace calendar {
+inline constexpr int dawnMinute=$dawn;
 inline constexpr int cycleSeconds=$cycle, daySeconds=$day, victoryNights=$victory;
 inline constexpr int maleEnd=$male_end, femaleEnd=$female_end;
 inline constexpr double minutesPerSecond=$pace;

@@ -1092,7 +1092,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     auto &actions = screen->actors.actions;
     if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {
-        drawHudHeader(ui, sw, sh, day, time, money, english != 0);
+        drawHudHeader(ui, sw, sh, day, time, money, english != 0, actions.dayClock());
         actions.guided(ui, sw, sh, english != 0, screen->actors.tutorial.guidedTool());
     }
     screen->actors.played(layout, voiceSeconds);

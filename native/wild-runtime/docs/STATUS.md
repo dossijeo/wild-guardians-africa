@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**344 · Vista del poblado y reloj.** En la confirmación de fundación, «Ver zona» deja visibles las huellas y mantiene la simulación en pausa. Durante la inspección solo se puede volver al panel, donde «Cancelar» recupera el foco. La consulta conserva la ubicación y el importe. La prueba web con `WILD_TERRAIN_ACCESS` comprueba la inspección a 568 × 320 y 1280 × 720, la cancelación, la compra y la reapertura.
+
+El HUD lee de la campaña el minuto del amanecer y la duración del ciclo mediante `dayClock`. El reloj calcula el minuto visible a partir de los microsegundos de la simulación. La pista de siembra depende de `suggestPlanting`, que comprueba los permisos, la ausencia de plantas vivas y la disponibilidad de dinero para la semilla más barata.
+
 **343 · Horarios y cobro de refuerzos.** La campaña publica en `shiftEnds` los dos finales de turno del calendario. La autoridad y los controles de Windows, Android y WebGPU usan esos plazos para decidir qué perfiles se pueden contratar y calcular el precio. Se redondea una vez sobre el total de la nómina.
 
 Con `WILD_REMOTE_CREW` y la partida de dos aldeas de `WILD_EXPANSION_SAVES`, la prueba de Edge comprueba el saldo y la plantilla un microsegundo antes, en el instante del cierre y un microsegundo después. Con el calendario actual, el último refuerzo mayor de cada turno cuesta una moneda justo antes del cierre. A los 250 segundos ya se rechaza el primer perfil y el segundo aún cuesta cinco monedas. A los 300 se oculta la opción de refuerzos.

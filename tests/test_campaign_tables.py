@@ -66,6 +66,7 @@ class Tables(unittest.TestCase):
         candidate = TOOLS["load"](DATA / "balance/raid_pressure_candidate.json")
         active = TOOLS["load"](DATA / "balance/raid_pressure_v1.json")
         calendar = TOOLS["calendar"](self.balance, candidate, active)
+        self.assertEqual((calendar["dawn"], calendar["cycle"]), (425, 600))
         self.assertEqual((calendar["male_end"], calendar["female_end"]), (250, 300))
         self.assertEqual((calendar["morning"], calendar["daylight_span"]), (115, 420))
         self.assertEqual((calendar["night_start"], calendar["night_span"]), (323, 225))

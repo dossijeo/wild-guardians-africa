@@ -64,11 +64,12 @@ test('campaign HUD projects energy and targets without duplicating effects or ca
   const {s,calls} = fixture();
   const effects = [['shield',3,4,2,0,20]];
   const defense = {canBless:true, blessings:[['plant-2',4,7,.55,true]]};
-  s.publish({...state(1,1), center:true, energy:100, workers:4, shiftEnds:[240,280], placed:{plants:[{}]},
+  const schedule = {shiftEnds:[240,280],dayClock:[360,720],suggestPlanting:false};
+  s.publish({...state(1,1), center:true, energy:100, workers:4, ...schedule, placed:{plants:[{}]},
              defense:{...defense,effects}, save:'not a HUD field'});
   s.present();
   const view = calls[0].state;
-  assert.deepEqual(view.hud,{center:true,energy:100,workers:4,shiftEnds:[240,280],plants:1,defense});
+  assert.deepEqual(view.hud,{center:true,energy:100,workers:4,...schedule,plants:1,defense});
   assert.deepEqual(view.effects,effects);
   assert.equal(view.save,undefined);
   s.close();

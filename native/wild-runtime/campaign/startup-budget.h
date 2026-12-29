@@ -66,6 +66,17 @@ inline int startupCost(const Json &game,const Json *excluded=nullptr) {
     return (center?0:model::centerPrice)+seed;
 }
 
+// The normal reserve remains in force for discretionary purchases. Never
+// demand a second wage for restoring basic production in a paid shift.
+inline bool canPlace(const Json &game,bool plant,int price) {
+    const auto balance=workforce::coins(game.at("ledger"));
+    if (balance<price) return false;
+    if (balance-price>=model::wageFloor) return true;
+    if (game.at("hiringPaidDay")!=game.at("day")) return false;
+    if (plant) return price==cheapestSeed() && !hasProduce(game,true);
+    return !activeCenter(game) && balance>=startupCost(game);
+}
+
 // A blessing consumes the harvest opportunity on its own plot. Only
 // a sole productive plot can be indispensable. Test its removal without
 // touching its worker, prepaid bonus, growth or awakening charge.

@@ -96,17 +96,6 @@ inline int spendingReserve(const Json &game) {
     return std::max(wageFloor,startupCost(game));
 }
 
-// The normal reserve remains in force for discretionary purchases. Never
-// demand a second wage for restoring basic production in a paid shift.
-inline bool canPlace(const Json &game,bool plant,int price) {
-    const auto balance=workforce::coins(game.at("ledger"));
-    if (balance<price) return false;
-    if (balance-price>=wageFloor) return true;
-    if (game.at("hiringPaidDay")!=game.at("day")) return false;
-    if (plant) return price==cheapestSeed() && !hasProduce(game,true);
-    return !activeCenter(game) && balance>=startupCost(game);
-}
-
 // Apply only to surviving crops. Sampling order and the persisted draw
 // state are observable on a subsequent day, even for a positive event.
 inline void applyWeather(Json &game) {

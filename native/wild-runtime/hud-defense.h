@@ -3,10 +3,23 @@
 #include <unordered_set>
 
 namespace wild {
-template <class Json> void readShiftEnds(LiveHud &h, const Json &state) {
+template <class Json> void readHudSchedule(LiveHud &h, const Json &state) {
+    const bool suggest = state.value("suggestPlanting", false);
+    const auto clock = state.find("dayClock");
+    HudClock calendar;
+    if (clock != state.end()) {
+        if (!clock->is_array() || clock->size() != 2 || !clock->at(0).is_number_integer() ||
+            !clock->at(1).is_number_integer() || clock->at(0) < 0 || clock->at(0) >= 1440 ||
+            clock->at(1) <= 0 || clock->at(1) > std::numeric_limits<int>::max())
+            throw std::invalid_argument("Invalid day clock");
+        calendar = {clock->at(0).template get<int>(), clock->at(1).template get<int>()};
+    }
+
     using namespace campaign::workforce;
     const auto it = state.find("shiftEnds");
     if (it == state.end()) {
+        h.suggestPlanting = suggest;
+        h.dayClock = calendar;
         h.shiftEnds = referenceShifts;
         return;
     }
@@ -16,6 +29,8 @@ template <class Json> void readShiftEnds(LiveHud &h, const Json &state) {
             throw std::invalid_argument("Invalid shift end");
     const auto shifts = it->template get<ShiftEnds>();
     if (!invoicePeriod(shifts)) throw std::invalid_argument("Invalid shift period");
+    h.suggestPlanting = suggest;
+    h.dayClock = calendar;
     h.shiftEnds = shifts;
 }
 

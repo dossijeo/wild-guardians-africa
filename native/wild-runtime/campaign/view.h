@@ -201,12 +201,15 @@ inline Json workdayView(const Json &game, Json actors) {
             defense["unservedCrate"]=true;
     }
     const auto energy = workforce::present(game,"awakenings") ? game.at("awakenings").value("progress",0.) : 0.;
-    return {{"day",game.at("day")},{"nights",game.at("completedNights")},{"time",game.at("time")},
+    const bool suggestPlanting = placed.at("plants").empty() && rules.work() &&
+                                 dawn::canPlace(game,true,dawn::cheapestSeed());
+    return {{"suggestPlanting",suggestPlanting},{"day",game.at("day")},{"nights",game.at("completedNights")},{"time",game.at("time")},
         {"elapsed",game.at("elapsed")},{"money",workforce::coins(game.at("ledger"))},{"center",rules.center},
         {"hiring",workforce::contains(game.at("pauses"),"hiring")},
         {"extra",rules.center && game.at("hiringPaidDay")==game.at("day") && rules.peaceful &&
                  game.at("time")<std::max(terms.ends[0],terms.ends[1])},
         {"shiftEnds",terms.ends},
+        {"dayClock",{workforce::model::calendar::dawnMinute,workforce::model::calendar::cycleSeconds}},
         {"wages",Json::array({terms.young,terms.older})},{"energy",energyPercent(energy,workforce::model::blessing.maximum)},
         {"raid",rules.raid},{"pauses",game.at("pauses")},{"workers",game.at("workers").size()},
         {"actors",std::move(actors)},{"result",game.at("result")},{"placed",std::move(placed)},

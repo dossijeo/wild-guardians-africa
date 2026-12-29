@@ -35,6 +35,10 @@ int main() {
             check(ui.calls[3].x == l.moneyX() && ui.calls[5].x == l.daysX() &&
                   ui.calls[0].w == wh.first - 2*l.margin(), "shared layout");
             check(ui.calls[7].color == 0xffe6b5ff, "clock color");
+            Fake before, after;
+            drawHudHeader(before, wh.first, wh.second, 7, 539.999999, 1250, false, {360, 720});
+            drawHudHeader(after, wh.first, wh.second, 7, 540, 1250, false, {360, 720});
+            check(before.calls[7].id == "23:59" && after.calls[7].id == "00:00", "calendar midnight");
             Fake en;
             drawHudHeader(en, wh.first, wh.second, 7, 600, 1250, true);
             check(en.calls[7].id == "07:05" && en.calls[8].id == "1.3K" && en.calls[9].id == "Day 7",

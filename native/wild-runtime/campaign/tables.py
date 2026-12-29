@@ -250,7 +250,7 @@ def calendar(balance, candidate, active):
     require(pressure["lastNight"] > pressure["firstNight"] and pressure["logDenominator"] > 1 and
             math.isclose(pressure["dayWeight"] + pressure["valueWeight"], 1), "Invalid pressure curve")
     # Night launches have always used the first full second within the window.
-    return dict(cycle=cycle, day=day, male_end=int(shifts[0]), female_end=int(shifts[1]),
+    return dict(dawn=start, cycle=cycle, day=day, male_end=int(shifts[0]), female_end=int(shifts[1]),
                 victory=number(balance["postgame"]["after_completed_nights"], integer=True),
                 pace=pace, morning=morning, daylight_span=afternoon-morning,
                 night_start=(evening * cycle + 1439) // 1440, night_span=(night-evening) * cycle / 1440,
