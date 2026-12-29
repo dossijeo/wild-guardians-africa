@@ -1923,8 +1923,18 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     if (model == "guardian" && data.pointing && !data.clips.empty()) {
         const auto dir = std::filesystem::u8path(base) / "tutorial";
         try {
-            asset->voiceRig.reset(new VoiceRig{GuardianGestureBank::load(dir / "gestures.json"),
-                GuardianVoicePose::load(dir / "guardian-tracks.json", &data.clips.front().bones)});
+            // A tutorial asset may be a bounded region of an installed APK.
+            std::vector<uint8_t> gestures, tracks;
+            if (!readBytes(dir / "gestures.json", gestures, 1024u * 1024u, &cancelled) ||
+                !readBytes(dir / "guardian-tracks.json", tracks, 4u * 1024u * 1024u, &cancelled)) {
+                if (cancelled) return false;
+                throw std::runtime_error("Cannot read Guardian speech assets");
+            }
+            asset->voiceRig.reset(new VoiceRig{
+                GuardianGestureBank::loadMemory(gestures.data(), gestures.size()),
+                GuardianVoicePose::loadMemory(tracks.data(), tracks.size(), &data.clips.front().bones)});
+            SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "Guardian voice poses ready gestures=%zu tracks=%zu",
+                         gestures.size(), tracks.size());
         } catch (const std::exception &e) {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Guardian voice poses unavailable: %s", e.what());
         }

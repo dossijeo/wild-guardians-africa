@@ -162,6 +162,7 @@ class Runtime {
             const bool trace = options.sessionTrace && view.exploring();
             if (options.sessionTrace && !trace) report.reset();
             const auto beforeAcquire = trace ? SDL_GetTicksNS() : 0;
+            Uint64 beforeDraw = 0;
 #endif
             SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
             check(cmd != nullptr);
@@ -208,6 +209,9 @@ class Runtime {
                 }
 #endif
                 view.prepare(cmd, int(width), int(height), dt);
+#ifdef __ANDROID__
+                if (trace) beforeDraw = SDL_GetTicksNS();
+#endif
                 render(cmd, target, width, height);
             } catch (...) {
                 // SDL requires submission once the swapchain image is acquired.
@@ -227,6 +231,9 @@ class Runtime {
                 sample.acquireNs = now - beforeAcquire;
                 sample.prepareNs = beforeSubmit - now;
                 sample.submitNs = sample.endNs - beforeSubmit;
+                if (sample.prepareNs > 50000000)
+                    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "WG_SLOW_RECORD prepare_ms=%.3f draw_ms=%.3f",
+                                 (beforeDraw - now) / 1e6, (beforeSubmit - beforeDraw) / 1e6);
                 report.push(sample, [&] { return view.stats(); });
             }
             view.submitted();
