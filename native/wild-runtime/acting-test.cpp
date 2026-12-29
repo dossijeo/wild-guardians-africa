@@ -1468,18 +1468,81 @@ static void beasts(const fs::path& path) {
                                            64*out->count(i))!=0;
             check(changed==(actors[i].model=="warthog"),"wrong retreat brace owner");
         }
+        auto relaxed=[&](bool released) {
+            for (size_t i=0;i<actors.size();++i) if (actors[i].model=="warthog") {
+                const auto &names=bank.share(actors[i].model)->asset.jointNames;
+                for (auto part : {"LeftHand","RightHand","LeftFoot","RightFoot","Hips"}) {
+                    const auto it=std::find(names.begin(),names.end(),part);
+                    check(it!=names.end(),"missing warthog joint");
+                    const auto j=it-names.begin();
+                    const auto &a=out->data()[out->offset(i)+j].v;
+                    const auto &b=draw.batch()->data()[draw.batch()->offset(i)+j].v;
+                    float delta=0;
+                    for (int k=0;k<16;k++) delta=std::max(delta,std::abs(a[k]-b[k]));
+                    if (it->find("Hand")!=std::string::npos) check(delta>.01f,"frozen running hands");
+                    else if (released || *it=="Hips") check(delta<.00001f,"upper release moved support");
+                }
+            }
+        };
+        relaxed(false);
         check(!canonical(clock+.72),"repeated presentation lost brace");
         for (auto &a : actors) {a.x+=.1f; a.time=phase+.04f;}
         check(!canonical(clock+.76),"release cut");
         for (auto &a : actors) {a.x+=.1f; a.time=phase+.08f;}
-        check(canonical(clock+.80),"brace outlived stride");
-        for (auto &a : actors) {a.x-=.2f; a.time=phase;}
+        out=show(clock+.80);
+        relaxed(true);
+        // Phase .4625 is still closing the loop at 200 ms. Check the first key after wrap.
+        for (int k=3;k<=6;k++) {
+            for (auto &a : actors) {a.x+=.1f; a.time=std::fmod(phase+.04f*k,2.f/3);}
+            out=show(clock+.72+.04*k);
+        }
+        check(out==draw.batch(),"hands outlived release");
+        clock+=.16;
+        for (auto &a : actors) {a.x-=.6f; a.time=phase;}
         for (int k=0;k<=18;k++) out=show(clock+.84+.04*k);
         check(out!=draw.batch(),"second blocked retreat");
         check(!canonical(clock+1.81),"missed frame lost stationary brace");
         check(canonical(clock+1.85,false),"disabled acting retained brace");
         check(canonical(clock+1.89),"stale brace after reset");
         clock+=2;
+    }
+    // The snout can check the air on a long blocked exit. A missed draw
+    // must not replay the initial duck, or change the support and hands.
+    {
+        const auto pig=std::find_if(actors.begin(),actors.end(),[](const auto &a){return a.model=="warthog";});
+        check(pig!=actors.end() && pig->sampleId==45,"scent fixture");
+        const auto i=size_t(pig-actors.begin());
+        const auto &names=bank.share("warthog")->asset.jointNames;
+        std::array<motion::JointMatrix,21> neutral{},peak{};
+        for (bool skip : {false,true}) {
+            draw.clear(); links->clear();
+            pig->time=.2645584f;
+            for (int k=0;k<=54;++k) {
+                if (skip && k>49 && k<54) continue;
+                out=show(clock+.04*k);
+                if (k==25) {
+                    check(out->count(i)==neutral.size(),"scent joint count");
+                    std::copy_n(out->data()+out->offset(i),neutral.size(),neutral.data());
+                }
+            }
+            const auto pose=out->data()+out->offset(i);
+            if (!skip) std::copy_n(pose,peak.size(),peak.data());
+            else check(!std::memcmp(pose,peak.data(),sizeof(peak)),"missed scent beat");
+            for (size_t j=0;j<peak.size();++j) {
+                const bool changed=std::memcmp(&peak[j],&neutral[j],sizeof(peak[j]))!=0;
+                check(changed==(names[j]=="Neck" || names[j]=="Head" || names[j]=="Head_top"),
+                      "stalled scent missing or moved body");
+            }
+            const auto calls=allocation_test::calls;
+            out=show(clock+2.16);
+            check(!std::memcmp(out->data()+out->offset(i),peak.data(),sizeof(peak)),"duplicate scent drift");
+            for(int k=1;k<=6;++k) {
+                pig->time=.2645584f+.04f*k;
+                out=show(clock+2.16+.04*k);
+            }
+            check(out==draw.batch() && calls==allocation_test::calls,"scent release or allocation");
+            clock+=3;
+        }
     }
     // The ground can change away from the origin even if the actor and
     // animation clocks do not move. Never reuse lift across that change.
