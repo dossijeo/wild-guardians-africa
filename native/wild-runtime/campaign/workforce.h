@@ -17,6 +17,8 @@ inline constexpr Crew ends{250, 300, 250, 300};
 inline constexpr Crew allocationOrder{2, 3, 0, 1};
 inline constexpr std::array<const char *, 4> names{"youngMale", "youngFemale", "olderMale", "olderFemale"};
 
+inline constexpr int minimumWage(int young,int older) { return std::min(young,older); }
+
 struct Quote {
     int cost = 0;
     int count = 0;

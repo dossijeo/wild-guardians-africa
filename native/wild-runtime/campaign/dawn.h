@@ -8,6 +8,7 @@
 
 namespace wild::campaign::dawn {
 namespace model=workforce::model;
+using model::wageFloor;
 
 inline double unit(double value) { return std::clamp(value,0.,1.); }
 inline double rounded(double value) { return std::floor(value*1e6+.5)/1e6; }
@@ -28,7 +29,7 @@ inline void exposure(Json &game,const Json &facts) {
 
 inline Json scores(const Json &facts,int day,int active,bool center,double balance) {
     auto value=[&](const char *name){return facts.at(name).get<double>();};
-    const double reserve=std::max(30.,value("wages"));
+    const double reserve=std::max(double(wageFloor),value("wages"));
     const double care=value("opportunity")>0?unit(value("productive")/value("opportunity")):0;
     const double activity=unit(value("productive"));
     const double agriculture=8*care*activity;
@@ -60,15 +61,16 @@ inline void evaluate(Json &game) {
         if (s.at("kind")=="wall" && s.at("status")=="intact" && s.at("hp")>0 && workforce::present(s,"blessing")) ++count;
     Json summary=scores(*record,day,count,activeCenter(game)!=nullptr,double(workforce::coins(game.at("ledger"))));
     const double before=a.at("progress");
-    const double after=before>=100?100:rounded(std::clamp(before+summary.at("earned").get<double>()-
-                                                         summary.at("penalty").get<double>(),0.,100.));
+    constexpr double limit=model::blessing.maximum;
+    const double next=before+summary.at("earned").get<double>()-summary.at("penalty").get<double>();
+    const double after=before>=limit?limit:std::clamp(rounded(next),0.,limit);
     summary.update(Json{{"day",day},{"before",before},{"after",after},{"delta",rounded(after-before)},{"facts",*record}});
     a["progress"]=after;
     a["history"].push_back(summary);
     a["lastEvaluatedDay"]=day;
     a["streak"]=summary.at("positive")>=18?a.at("streak").get<int>()+1:0;
     workforce::publishEvent(game,{{"type","AwakeningDayEvaluated"},{"summary",std::move(summary)}});
-    if (before<100 && after==100) workforce::publishEvent(game,{{"type","AwakeningReady"}});
+    if (before<limit && after==limit) workforce::publishEvent(game,{{"type","AwakeningReady"}});
 }
 
 inline void retire(Json &game) {
@@ -120,8 +122,6 @@ inline int startupCost(const Json &game) {
     }
     return (center?0:model::centerPrice)+seed;
 }
-
-inline constexpr int wageFloor=std::min(model::terms.young,model::terms.older);
 
 inline int minimum(const Json &game) {
     return startupCost(game)+wageFloor;

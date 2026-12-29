@@ -28,8 +28,7 @@ inline std::int64_t repairPrice(const Json &target) {
 inline const char *repairBudget(const Json &game,std::int64_t price) {
     const auto money=coins(game.at("ledger"));
     if (money<price) return "Fondos insuficientes";
-    if (money-price<std::min(model::terms.young,model::terms.older))
-        return "Mañana necesita manos: guarda tus últimas 30 monedas para contratar.";
+    if (money-price<model::wageFloor) return "hiring-reserve";
     return "";
 }
 

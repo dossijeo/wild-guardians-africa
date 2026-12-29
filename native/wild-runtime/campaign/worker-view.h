@@ -9,6 +9,7 @@ enum Action : unsigned { idle, walk, run, plant, water, harvest, carry, alert, f
 struct Clip { double duration; bool loop; };
 struct WorkerClips { const char *profile; double speed; bool bonus; Clip clips[count]; };
 #include "hiring-data.inc"
+inline constexpr int wageFloor=minimumWage(terms.young,terms.older);
 // The lightweight quotation header is also used by clients without campaign data.
 static_assert(ends[0]==calendar::maleEnd && ends[2]==calendar::maleEnd &&
               ends[1]==calendar::femaleEnd && ends[3]==calendar::femaleEnd,

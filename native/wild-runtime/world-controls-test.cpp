@@ -150,6 +150,13 @@ int main() {
     scaledHud();
     sessionKeyboard();
     terrainPick();
+    {
+        LiveHud live;
+        live.youngWage=47; live.olderWage=33;
+        check(live.hiringNotice(false)=="Reserva 33 monedas para contratar mañana","Spanish wage notice");
+        live.youngWage=27;
+        check(live.hiringNotice(true)=="Keep 27 coins to hire tomorrow","English wage notice");
+    }
     WorldFrame f;
     f.x = 10;
     f.z = -5;
@@ -909,7 +916,7 @@ int main() {
     c.event(ground);
     c.live.canBless = false;
     press(131);
-    check(c.action.empty(), "a charge lost during confirmation is not spent");
+    check(c.action.empty() && c.targetId.empty(), "a charge lost during confirmation is not spent");
     c.live.canBless = true;
     press(23);
     ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -976,7 +983,16 @@ int main() {
     auto loadDefense = [&] {
         wild::readHudDefense(c.live,defense,[&](float x,float z){return f.heightAt(x,z);});
     };
+    defense["blessingTerms"]={{"growth",17},{"harvest",24},{"wall",26},{"neighbor",9}};
     loadDefense();
+    check(c.live.blessingSummary(true,false)[0]=="Crecimiento cercano +17%, valor +24%" &&
+          c.live.blessingSummary(false,true)[0]=="Damage to this segment -26%" &&
+          c.live.blessingSummary(false,true)[1]=="Damage to adjacent segments -9%",
+          "blessing rates come from the authoritative offer");
+    defense.erase("blessingTerms");
+    loadDefense();
+    check(!c.live.blessingTerms && c.live.blessingSummary(false,true)[0]=="Protects this wall",
+          "missing terms clear an old preview");
     press(14);
     auto repriced=c.testControls();
     check(repriced.size()==9 && repriced[0][0]==44 && repriced[1][0]==41 && repriced[2][0]==42,

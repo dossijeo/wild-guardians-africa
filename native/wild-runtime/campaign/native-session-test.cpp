@@ -1023,7 +1023,7 @@ static void repairCenter(Json scene,const Json &order) {
     // Cost 800 * 31 / 600 settles to 42, plus 30 protected for tomorrow.
     scene["ledger"]["balance"]["n"]="71";
     replay.start(scene);
-    if (replay.send(repair).at("note").get<std::string>().find("Mañana")!=0 || replay.save().at("tasks")!=scene.at("tasks"))
+    if (replay.send(repair).at("note")!="hiring-reserve" || replay.save().at("tasks")!=scene.at("tasks"))
         throw std::runtime_error("Repair spent hiring reserve");
     scene["ledger"]["balance"]["n"]="72";
     auto offered=[&](const Json &reply) {

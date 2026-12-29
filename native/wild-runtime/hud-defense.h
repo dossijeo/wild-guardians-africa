@@ -14,6 +14,11 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     h.unservedCrate = d.value("unservedCrate",false);
     h.canWall = d.at("canWall");
     h.canBless = d.at("canBless");
+    h.blessingTerms.reset();
+    if (h.canBless && d.contains("blessingTerms")) {
+        const auto &t=d.at("blessingTerms");
+        h.blessingTerms=LiveHud::BlessingTerms{t.at("growth"),t.at("harvest"),t.at("wall"),t.at("neighbor")};
+    }
     h.cooldown = d.at("cooldown");
     auto targets = [&](const char *name, std::vector<LiveTarget> &list, bool refund = false) {
         list.clear();

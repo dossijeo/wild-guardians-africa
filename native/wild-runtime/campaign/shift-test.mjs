@@ -17,6 +17,7 @@ const build = require('esbuild').buildSync({
     export {transact,negate,rational} from './src/simulation/money.js';
     export {wallStroke,WALL_UNIT} from './src/world/wall-layout.js';
     export {awakeningState} from './src/simulation/awakenings.js';
+    export {AWAKENINGS} from './src/simulation/awakening-config.js';
     export {blessingInfluence} from './src/simulation/blessing-influence.js';
     export {bless} from './src/simulation/game.js';
     export {structureHealth} from './src/simulation/rules.js';
@@ -29,7 +30,7 @@ const build = require('esbuild').buildSync({
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {wallStroke,WALL_UNIT,bless,awakeningState,blessingInfluence,defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {AWAKENINGS,wallStroke,WALL_UNIT,bless,awakeningState,blessingInfluence,defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -189,7 +190,18 @@ for (let variant=0;variant<256;++variant) {
   }
   g.cooldowns.shield=variant%3===1 ? 10 : 0;
   requests.push(JSON.stringify({defense:true,game:g}));
-  expected.push(JSON.stringify(defenseView(g)));
+  const defense=defenseView(g);
+  // Only the native HUD publishes the one-source preview. Check its values
+  // against the reference recipe as well as comparing all existing fields.
+  if(defense.canBless && defense.blessings.length){
+    const percent=value=>Math.round(value*100);
+    const {growth,harvest,overlapCap,wallReduction,neighborReduction}=AWAKENINGS;
+    defense.blessingTerms={
+      growth:percent(Math.min(growth,overlapCap)),harvest:percent(Math.min(harvest,overlapCap)),
+      wall:percent(wallReduction),neighbor:percent(neighborReduction)
+    };
+  }
+  expected.push(JSON.stringify(defense));
 }
 const defenseCount=expected.length-shifts-poseCount;
 // Compare both sides of each whole-coin repair boundary with the ledger

@@ -319,6 +319,76 @@ module.exports = async function verifyNative(page, dir) {
     console.log('Native HUD microevent',field);
     await page.reload();
     await page.locator('output[data-status="pass"]').waitFor();
+    // The Windows slot was saved immediately after reaching full charge at dawn.
+    await page.evaluate(async snapshot=>{
+      const hud=window.presentation.hud;
+      const test=window.blessCheck={};
+      const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+        back(){throw Error('Closed awakening scene');},onError:e=>{test.failure=e;}});
+      const first=await session.ready;
+      const {blessingTerms:terms,blessings}=first.defense;
+      if(first.energy!==100 || !first.defense.canBless || blessings.length!==1 ||
+         terms?.growth!==20 || terms.harvest!==20 || !session.playback.control(11))
+        throw Error('Missing ready crop offer');
+      const [id,x,z]=blessings[0];
+      test.id=id;
+      test.initial=first.money;
+      test.draw=async()=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        if(test.failure) throw test.failure;
+      };
+      if(!hud.camera(5,x,z) || !hud.camera(3,10)) throw Error('Cannot focus crop');
+      await hud.settlePlacement();
+      await test.draw();
+      test.select=async()=>{
+        for(const button of [23,6]){
+          if(hud.panelInput(button,640,350)) throw Error('Spent charge before confirmation');
+          await test.draw();
+        }
+        if(!hud.panelOpen() || hud.panelKey(3)!==130) throw Error('Missing default cancellation');
+      };
+      await test.select();
+    },read('awakening-ready'));
+    if(process.env.WILD_HUD_PNG)
+      await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-bless.png')});
+    const blessing=await page.evaluate(async()=>{
+      const {session,select,id,draw,initial}=window.blessCheck;
+      const hud=window.presentation.hud;
+      let saved;
+      try {
+        if(hud.panelInput(130)) throw Error('Cancellation submitted a blessing');
+        await draw();
+        const player=session.playback;
+        const before=await player.issue({action:'save'});
+        if(hud.panelOpen() || before.energy!==100 || before.money!==initial)
+          throw Error('Cancellation did not preserve the offer');
+        await select();
+        const order=hud.panelInput(131);
+        if(order?.action!=='bless' || order.targetId!==id) throw Error('Wrong blessing target');
+        const result=await player.issue(order);
+        if(result.note || result.energy!==0 || result.defense.blessingTerms ||
+           result.cues.filter(c=>c==='spirit_power_activate').length!==1)
+          throw Error('Expected one charge and one activation');
+        await draw();
+        if(hud.panelInput(131)) throw Error('Stale blessing confirmation');
+        saved=(await player.issue({action:'save'})).save;
+      } finally {session.close();await window.presentation.finish();}
+      const {campaignChannel}=await import('./campaign-channel.mjs');
+      const channel=campaignChannel({initialTerrain:false});
+      try {
+        const {state}=await channel.send({action:'start',snapshot:saved});
+        if(state.note || state.money!==initial || state.energy!==0 || state.defense.canBless ||
+           state.defense.blessingTerms || state.cues.includes('spirit_power_activate'))
+          throw Error('Spent offer replayed after loading');
+        const restored=JSON.parse((await channel.send({action:'save'})).state.save);
+        if(restored.awakenings.total!==1 || !restored.plants.find(p=>p.id===id)?.blessing)
+          throw Error('Lost or repeated blessing');
+        return {id,energy:state.energy,activations:restored.awakenings.total};
+      } finally {await channel.send({action:'close'});}
+    });
+    console.log('Native HUD awakening',blessing);
+    await page.reload();
+    await page.locator('output[data-status="pass"]').waitFor();
     const summary=await page.evaluate(async ({ticket,wall,crop,centers})=>{
       const {campaignChannel}=await import('./campaign-channel.mjs');
       const results={};

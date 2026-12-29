@@ -36,6 +36,8 @@ struct LiveHud {
     int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
     std::vector<LiveTarget> beasts, crops, harvest, staffCenters;
     std::vector<LiveTarget> blessings, repairs, removals, wood;
+    struct BlessingTerms { int growth, harvest, wall, neighbor; };
+    std::optional<BlessingTerms> blessingTerms;
     wild::hud::micro::Field field;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
@@ -52,6 +54,31 @@ struct LiveHud {
     bool canWall = false, canCenter = false, canBless = false, canRepair = false;
     std::string message;
     bool saveConfirmation = false, unservedCrate = false;
+
+    std::array<std::string,2> blessingSummary(bool plant, bool english) const {
+        auto pct=[](int value) { return std::to_string(value)+"%"; };
+        if (plant) {
+            std::string effect=english ? "Boosts nearby crops" : "Mejora los cultivos cercanos";
+            if (blessingTerms) {
+                const auto &t=*blessingTerms;
+                effect=(english ? "Nearby growth +" : "Crecimiento cercano +")+pct(t.growth)+
+                       (english ? ", value +" : ", valor +")+pct(t.harvest);
+            }
+            return {effect,english ? "This plant can no longer be harvested"
+                                   : "Esta planta ya no se podrá cosechar"};
+        }
+        if (!blessingTerms)
+            return {english ? "Protects this wall" : "Protege este tramo",
+                    english ? "Also protects adjacent segments" : "También protege los tramos contiguos"};
+        const auto &t=*blessingTerms;
+        return {(english ? "Damage to this segment -" : "Daño a este tramo -")+pct(t.wall),
+                (english ? "Damage to adjacent segments -" : "Daño a los tramos contiguos -")+pct(t.neighbor)};
+    }
+    std::string hiringNotice(bool english) const {
+        const auto amount=std::to_string(wild::campaign::workforce::minimumWage(youngWage,olderWage));
+        return english ? "Keep "+amount+" coins to hire tomorrow" :
+                         "Reserva "+amount+" monedas para contratar mañana";
+    }
 };
 class WorldControls {
     struct Point {
@@ -682,6 +709,10 @@ class WorldControls {
     bool canFound() const {
         return !live.busy && showingProposal() && live.proposal.valid && live.proposal.affordable;
     }
+    bool blessingAvailable() const {
+        return live.canBless && std::any_of(live.blessings.begin(),live.blessings.end(),
+            [&](const LiveTarget &t) { return t.eligible && t.id==targetId; });
+    }
     bool removalAvailable() const { return live.canWall && !live.removals.empty(); }
     const LiveTarget *removalQuote() const {
         if (live.canWall)
@@ -1152,13 +1183,11 @@ class WorldControls {
             return;
         }
         if (id == 131) {
-            for (const auto &t : live.blessings)
-                if (live.canBless && t.eligible && t.id == targetId) {
-                    action = "bless";
-                    page = 0;
-                    return;
-                }
-            feedback = english ? "Target no longer available" : "Objetivo ya no disponible";
+            if (blessingAvailable()) action = "bless";
+            else {
+                targetId.clear();
+                feedback = english ? "Target no longer available" : "Objetivo ya no disponible";
+            }
             page = 0;
             return;
         }
@@ -1651,28 +1680,28 @@ class WorldControls {
             ui.sprite("white", 0, 0, W, H, 0x100b09b8);
             float pw = std::min(W - 16, 430.f), ph = std::min(H - 16, 210.f), x = (W - pw) / 2,
                   y = (H - ph) / 2;
-            bool plant =
-                std::any_of(live.crops.begin(), live.crops.end(), [&](auto &t) { return t.id == targetId; });
-            paper(ui, x, y, pw, ph, 54,
-                  plant ? (english ? "Bless crop" : "Bendecir cultivo")
-                        : (english ? "Bless wall" : "Bendecir muralla"));
-            text(plant ? (english ? "Nearby crops gain 20% growth and value"
-                                  : "Cultivos próximos +20% de crecimiento y valor")
-                       : (english ? "This segment takes 25% less damage"
-                                  : "Este tramo recibe un 25% menos de daño"),
-                 W / 2, y + 64, 16, pw - 56, 0x431d0eff);
-            text(plant ? (english ? "This plant can no longer be harvested"
-                                  : "Esta planta ya no se podrá cosechar")
-                       : (english ? "Adjacent segments take 10% less damage"
-                                  : "Los tramos contiguos reciben un 10% menos"),
-                 W / 2, y + 84, 15, pw - 56, 0x431d0eff);
-            text(english ? "Spend the full awakening charge?" : "¿Gastar toda la carga de Despertar?", W / 2,
-                 y + 113, 16, pw - 56, 0x82310aff);
+            const bool valid=blessingAvailable();
+            if (valid) {
+                const bool plant=std::any_of(live.crops.begin(),live.crops.end(),
+                    [&](const LiveTarget &t) { return t.id==targetId; });
+                paper(ui, x, y, pw, ph, 54,
+                      plant ? (english ? "Bless crop" : "Bendecir cultivo")
+                            : (english ? "Bless wall" : "Bendecir muralla"));
+                const auto effect=live.blessingSummary(plant,english);
+                text(effect[0], W / 2, y + 64, 16, pw - 56, 0x431d0eff);
+                text(effect[1], W / 2, y + 84, 15, pw - 56, 0x431d0eff);
+                text(english ? "Spend the full awakening charge?" : "¿Gastar toda la carga de Despertar?",
+                     W / 2, y + 113, 16, pw - 56, 0x82310aff);
+            } else {
+                paper(ui,x,y,pw,ph,54,english ? "Awakening" : "Despertar");
+                text(english ? "Target no longer available" : "Objetivo ya no disponible",
+                     W / 2, y + 84, 16, pw - 56, 0x431d0eff);
+            }
             for (const auto &i : items)
                 if (i.id == 130)
                     button(i, english ? "Cancel" : "Cancelar", true);
                 else if (i.id == 131)
-                    button(i, english ? "Confirm" : "Confirmar");
+                    button(i, english ? "Confirm" : "Confirmar",false,valid);
             return;
         }
         if (page == 2 || page == 6 || page == 7 || page == 8) {
@@ -1945,6 +1974,7 @@ class WorldControls {
         }
         if (!reading && !tool) live.field.draw(ui);
         std::string message = !live.message.empty() ? live.message : feedback;
+        if (message=="hiring-reserve") message=live.hiringNotice(english);
         if (assetWarning && message.empty() && !tool)
             message = english ? "Model unavailable. Retrying..." : "Falta un modelo. Reintentando...";
         const bool placementHint = message.empty() && tool;

@@ -387,7 +387,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
         workforce::contains(game.at("commandIds"),command) || game.at("ledger").at("entries").contains(command))
         return false;
     const auto &m=model::wallMaterials[input.at("material").get<size_t>()];
-    const auto budget=workforce::coins(game.at("ledger"))-std::min(model::terms.young,model::terms.older);
+    const auto budget=workforce::coins(game.at("ledger"))-model::wageFloor;
     if (budget<m.price) return false;
     for (const auto *key:{"x","z","startX","startZ"})
         if (!input.contains(key) || !input.at(key).is_number()) return false;

@@ -109,6 +109,6 @@ inline void publish(Json &reply,const Json &game,const Json &events,std::uint64_
     const auto *a=workforce::present(game,"awakenings")?&game.at("awakenings"):nullptr;
     reply["music"]={{"sequence",sequence},{"starting",starting},{"facts",std::move(facts)},
         {"postgame",game.value("postgame",false)},{"blessed",a && a->value("total",0)>0},
-        {"ready",a && a->value("progress",0.)>=100},{"act",dueAct(game)}};
+        {"ready",a && a->value("progress",0.)>=workforce::model::blessing.maximum},{"act",dueAct(game)}};
 }
 } // namespace wild::campaign::presentation

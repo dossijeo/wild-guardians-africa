@@ -1,5 +1,6 @@
 #pragma once
 #include "harvest.h"
+#include "view.h"
 #include <algorithm>
 #include <array>
 #include <iostream>
@@ -11,6 +12,9 @@ namespace wild::campaign::test {
 // harvest, defense and settlement supply the final point.
 template<class Replay> auto chargeAtDawn(nlohmann::json before) {
     using Json=nlohmann::json;
+    if (energyPercent(29.,100.)!=29 || energyPercent(0.,80.)!=0 || energyPercent(40.,80.)!=50 ||
+        energyPercent(79.999999,80.)!=99 || energyPercent(80.,80.)!=100)
+        throw std::runtime_error("Awakening progress does not follow campaign charge");
     const auto &p=before.at("plants").front();
     const Json seed={{"action","plant"},{"crop",0},{"x",p.at("x")},{"z",p.at("z")}};
     before.at("awakenings").at("progress")=99;
@@ -143,9 +147,14 @@ template<class Replay> void blessingControl(nlohmann::json scene,const nlohmann:
         const Json bad=replay.send({{"action","bless"},{"targetId",scene.at("structures").front().at("id")}});
         if (bad.at("note")!="rejected" || bad.at("defense").at("canBless")!=true)
             throw std::runtime_error("Invalid blessing consumed charge");
+        const auto &terms=bad.at("defense").at("blessingTerms");
+        if (terms.at("growth")!=20 || terms.at("harvest")!=20 ||
+            terms.at("wall")!=25 || terms.at("neighbor")!=10)
+            throw std::runtime_error("Missing or incorrect blessing preview");
         const auto power=pass?"multiply":"growth";
         if (replay.send({{"action",power},{"targetId",id}}).at("note")!="") throw std::runtime_error("No boost");
         const Json activated=replay.send(cast);
+        if (activated.at("defense").contains("blessingTerms")) throw std::runtime_error("Spent preview retained");
         if (activated.at("note")!="" || activated.at("defense").at("canBless")!=false ||
             activated.at("defense").at("effects").front().at(0)!="blessing")
             throw std::runtime_error("Missing blessing effect");

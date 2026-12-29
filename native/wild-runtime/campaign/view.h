@@ -1,5 +1,6 @@
 #pragma once
 #include "worker-view.h"
+#include "fertility.h"
 #include "../simulation-time.h"
 
 namespace wild::campaign {
@@ -62,6 +63,13 @@ inline bool defenseUnlocked(const Json &game) {
 
 inline bool shieldReady(const Json &game,const Permissions &rules) {
     return defenseUnlocked(game) && rules.defend() && game.at("cooldowns").value("shield",0.)<=0;
+}
+
+// The HUD meter uses whole percentages. Only a full charge can display 100.
+inline int energyPercent(double progress,double maximum) {
+    if (!(maximum>0) || !(progress>0)) return 0;
+    if (progress>=maximum) return 100;
+    return std::clamp(int(progress*100./maximum),0,99);
 }
 
 inline bool blessingReady(const Json &game,const Permissions &rules) {
@@ -140,7 +148,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         if (rules.work() && s.at("hp") < s.at("maxHp") && !repairs.count(s.at("id").get_ref<const std::string &>()))
             target("repairs",s,wall ? 1.2 : 1.);
     }
-    const auto funds = std::max<std::int64_t>(0,workforce::coins(game.at("ledger"))-std::min(terms.young,terms.older));
+    const auto funds = std::max<std::int64_t>(0,workforce::coins(game.at("ledger"))-wageFloor);
     for (const auto &material : wallMaterials) {
         const auto price=material.price;
         out.at("capacity").push_back(funds/price);
@@ -152,6 +160,16 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         canHit && attackReady(game,rules)});
     out["cooldown"] = cooldown;
     out["canBless"] = canBless;
+    if (canBless && !out.at("blessings").empty()) {
+        // One source, before overlap with other fields. This is display data only.
+        const auto &b = workforce::model::blessing;
+        auto percent=[](double fraction) { return std::lround(100.*fraction); };
+        out["blessingTerms"] = {
+            {"growth",percent(workforce::Fertility::bonus(1,b.growth))},
+            {"harvest",percent(workforce::Fertility::bonus(1,b.harvest))},
+            {"wall",percent(b.wallReduction)}, {"neighbor",percent(b.neighborReduction)}
+        };
+    }
     out["canRepair"] = rules.work();
     out["canCenter"] = rules.buildCenter();
     out["canWall"] = rules.work();
@@ -194,7 +212,7 @@ inline Json workdayView(const Json &game, Json actors) {
         {"elapsed",game.at("elapsed")},{"money",workforce::coins(game.at("ledger"))},{"center",rules.center},
         {"hiring",workforce::contains(game.at("pauses"),"hiring")},
         {"extra",rules.center && game.at("hiringPaidDay")==game.at("day") && rules.peaceful},
-        {"wages",Json::array({terms.young,terms.older})},{"energy",int(std::clamp(energy,0.,100.))},
+        {"wages",Json::array({terms.young,terms.older})},{"energy",energyPercent(energy,workforce::model::blessing.maximum)},
         {"raid",rules.raid},{"pauses",game.at("pauses")},{"workers",game.at("workers").size()},
         {"actors",std::move(actors)},{"result",game.at("result")},{"placed",std::move(placed)},
         {"defense",std::move(defense)}};

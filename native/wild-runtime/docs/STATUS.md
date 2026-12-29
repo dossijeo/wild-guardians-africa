@@ -1,4 +1,8 @@
-# Estado de Wild Runtime · 28 de diciembre de 2026
+# Estado de Wild Runtime · 29 de diciembre de 2026
+
+**330 · Jornal mínimo y Despertar.** La reserva para contratar y el aviso al reparar usan el menor de los dos salarios de la campaña. El HUD calcula el porcentaje sobre la carga máxima y solo muestra el 100 % cuando la carga está completa. La oferta muestra las bonificaciones de una fuente de bendición y desactiva la confirmación si se pierde el objetivo.
+
+Windows exportó una partida al amanecer del día 2, justo después de pasar de 99 a 100. En el recorrido de prueba del núcleo C++ en Edge, cancelar conservó la carga. Confirmar bendijo la planta elegida una vez. Al guardar y reabrir, la carga seguía a cero y el sonido de activación no se solicitó de nuevo.
 
 **307 · Cosecha manual en la sesión C++.** La orden `harvest` comparte la cola de trabajo con la cosecha automática. El grupo de una misma especie puede atravesar plantas inmaduras o bendecidas, pero solo se asignan las maduras sin bendición y con centro operativo. Se conserva el trabajador que ya tiene tarea. En Windows, al volver a solicitar la cosecha durante el gesto y tras cargar a los 174,5 segundos, se mantuvo el encargo y hubo una sola venta. El worker de prueba en Edge abrió el archivo `harvest.json` de Windows y repitió la petición antes y después de guardar y reabrir sin modificar la cola ni el saldo. Queda pendiente la entrada por el HUD y la comprobación en Android.
 

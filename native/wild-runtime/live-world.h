@@ -238,8 +238,8 @@ class LiveWorld {
                     reason = "Insufficient funds";
                 else if (note == "Esta acción no está disponible ahora")
                     reason = "Repair is unavailable right now";
-                else if (note.rfind("Mañana necesita manos", 0) == 0)
-                    reason = "Keep the last 30 coins for hiring tomorrow";
+                else if (note=="hiring-reserve" || note.rfind("Mañana necesita manos",0)==0)
+                    reason = "hiring-reserve";
                 message(h, note == "rejected" ? "No se puede reparar este objetivo" : note.c_str(), reason);
             } else if (sent == "growth" || sent == "multiply" || sent == "bless")
                 message(h, note == "rejected" ? "Ese objetivo no admite esta magia" : note.c_str(),
