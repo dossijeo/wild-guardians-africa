@@ -2247,6 +2247,14 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
                             destRow.clip=blocked ? "idle" : "run";
                             destRow.z=still.z+(blocked ? 0.f : .096f);
                             destRow.time=blocked ? 1.36f : phase+.04f;
+                            if (blocked) {
+                                auto direct=destRow;
+                                projectWorkerTransition(direct,{prior},.04f,false,true);
+                                interpolateLoad(prior,direct,1.f,.04f);
+                                interpolateStep(prior,direct,1.f);
+                                check(direct.step.pickupDash && matches(direct),
+                                      "Skipped Run changed the interrupted pickup rows");
+                            }
                             projectWorkerTransition(destRow,{still},.04f,false,true);
                             interpolateLoad(still,destRow,1.f,.04f);
                             interpolateStep(still,destRow,1.f);

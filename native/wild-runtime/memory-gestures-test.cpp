@@ -130,6 +130,44 @@ int main(int argc, char **argv) {
             auto look = forward(composed,j), prior = forward(expected,j);
             check(look[0] > prior[0] && look[1] < prior[1], "guide ignored the indicated crop");
         }
+        // High orbit over a new village roof. Keep the actual planting
+        // point, both arm chains and blink ownership unchanged.
+        {
+            struct Rect {float x,y,w,h;};
+            struct Camera {float x,y,z,yaw,pitch,distance;};
+            auto atPitch = [](float pitch, float age, bool reduced=false) {
+                const Camera cam{82.5f,.18f,7.5f,3.08f,pitch,25};
+                return wild::guideFlight(cam.x,.025f,cam.z,cam,1920,1080,Rect{12,810,200,200},
+                                         age,1.9f,reduced,[](float,float){return 0.f;});
+            };
+            auto steep=atPitch(1.2138f,1.f);
+            check(!atPitch(.72f,1.f).viewerLift && !atPitch(1.2138f,.48f).viewerLift &&
+                  !atPitch(1.2138f,1.f,true).viewerLift && steep.viewerLift>.28f &&
+                  steep.viewerLift<=.32f,"guide missed viewer elevation");
+            auto baseline=steep;
+            baseline.viewerLift=0;
+            const auto body=m.sample("ES_03","es",1.9,1.9,true,false).value();
+            for (bool talking : {false,true}) {
+                std::vector<float> up,flat;
+                float glance=1;
+                check(wild::guidePalette(up,*idle,p.pointing.get(),&memory,talking?&body:nullptr,0,&steep,&glance)
+                      && wild::guidePalette(flat,*idle,p.pointing.get(),&memory,talking?&body:nullptr,0,&baseline)
+                      && up.size()==37*16 && up.size()==flat.size() && !glance,"guide held downward gaze");
+                for (int j=0;j<37;++j) {
+                    if (j<2 || j>12)
+                        check(std::equal(up.begin()+16*j,up.begin()+16*(j+1),flat.begin()+16*j),
+                              "return glance altered pointing");
+                    if (j>=2 && j<=4)
+                        check(up[16*j+9]>flat[16*j+9]+.23f,"head or eyes missed the viewer");
+                }
+                const auto &hand=p.pointing->joints[5];
+                const auto *matrix=up.data()+16*hand.index;
+                const auto axis=Rig::unit(Rig::transform(matrix,hand.axis,0));
+                const auto target=Rig::unit(Rig::sub(wild::guideAim<Rig::Vec>(steep),
+                                                    Rig::transform(matrix,hand.origin,1)));
+                check(Rig::dot(axis,target)>.99999f,"finger missed the planting marker");
+            }
+        }
         auto mirror = launch;
         mirror.targetX = -launch.targetX;
         check(wild::guidePalette(pointing, *idle, p.pointing.get(), &memory, &*cue, 0, &mirror) &&

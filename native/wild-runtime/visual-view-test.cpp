@@ -259,6 +259,20 @@ int main() {
                 auto blocked=workerRow;
                 blocked.clip="idle";
                 auto stopped=publish(same,blocked,raid,tick);
+                // Only the latest publication is guaranteed to reach the view.
+                const auto direct=publish(lift,blocked,raid,tick);
+                check(direct.step.pickupDash && !direct.load.carry && direct.step.halt==Step::box &&
+                      direct.step.haltAge==stopped.step.haltAge && direct.load.lastPhase==lift.time &&
+                      direct.load.planted==stopped.load.planted && direct.load.rise==lift.load.rise &&
+                      direct.load.release==stopped.load.release,"Skipped alarm lost the interrupted lift");
+                const auto retry=publish(direct,run,raid,tick);
+                check(retry.step.pickupDash && retry.load.release==direct.load.release &&
+                      retry.step.haltAge==direct.step.haltAge && !retry.load.carry,"Retry replayed the crate");
+                auto away=blocked;away.x=.1f;
+                check(!publish(lift,away,raid,tick).step.pickupDash &&
+                      !publish(lift,blocked,raid,{.15,0,true}).step.pickupDash &&
+                      !publish(lift,blocked,paused,{0,0,true}).step.pickupDash,
+                      "Ambiguous raid assumed a blocked pickup");
                 check(stopped.step.halt==Step::box && stopped.load.release>0 &&
                       stopped.load.lastPhase==lift.time && stopped.load.rise==lift.load.rise &&
                       !stopped.load.carry, "Blocked escape lost the pose");

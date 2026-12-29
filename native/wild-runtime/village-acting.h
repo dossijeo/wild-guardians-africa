@@ -358,9 +358,15 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         if (a.id.empty() || (resumeOnly && !p.step.pickupDash)) return;
         // A porter can already be in mid-stride at the alarm. Retain the
         // sampled carry rows without attaching the prop or replaying a lift.
-        if (p.clip=="carry" && p.load.carry && p.load.rise==1 && span<=.125f &&
-            (p.load.planted==0 || p.load.planted==1 || p.step.from==Step::box)) {
-            const float start=p.step.from==Step::box ? p.step.phase : 1.f;
+        // The zero-travel Run at raid entry can be skipped. A blocked
+        // reservation must release the same partial lift as Run -> Idle.
+        const bool lifting = p.clip=="carry" && p.load.carry && p.load.rise<1.f &&
+            p.load.planted>0 && (p.step.from==Step::box || (p.load.planted==1 && p.step.from==Step::none)) &&
+            span<=.125f && (span>0 || travel==0);
+        if ((lifting && a.clip=="idle" && travel==0) ||
+            (p.clip=="carry" && p.load.carry && p.load.rise==1 && span<=.125f &&
+             (p.load.planted==0 || p.load.planted==1 || p.step.from==Step::box))) {
+            const float start=p.step.from==Step::box ? p.step.phase : p.load.rise;
             if (a.clip=="run" && (span>0 || travel==0)) {
                 const float age=travel>0 ? span : 0.f;
                 a.step={Step::box,p.time,a.time+stepDuration(Step::box,Step::run)-.035f-age,
@@ -369,6 +375,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
             } else if (a.clip=="idle" && travel==0) {
                 a.load.lastPhase=p.time;
                 a.load.planted=p.load.planted;
+                a.load.rise=p.load.rise;
                 a.load.release=std::max(.000001f,span/.35f);
                 a.step.halt=Step::box;
                 a.step.haltAge=start;
@@ -412,10 +419,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
             a.load=p.load;
             return;
         }
-        const bool start = p.clip=="carry" && p.load.carry && p.load.rise<1.f &&
-            p.load.planted>0 && (p.step.from==Step::box || (p.load.planted==1 && p.step.from==Step::none)) &&
-            span<=.125f && (span>0 || travel==0);
-        if (start && travel==0) {
+        if (lifting && travel==0) {
             // Keep the two visible lift rows, without the crate. Only the
             // first displacement should consume the launch curve.
             a.step={Step::box,p.time,a.time+stepDuration(Step::box,Step::run)-.035f,0,p.load.planted};
@@ -428,7 +432,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         }
         const bool resume = p.clip=="run" && p.step.pickupDash && p.step.from==Step::box &&
             p.step.age<stepDuration(Step::box,Step::run) && (span>0 || (travel==0 && p.time==a.time));
-        if (!start && !resume) return;
+        if (!lifting && !resume) return;
         if (resume && p.load.release>0) a.load=p.load;
     }
     projectStep(a,p,span);

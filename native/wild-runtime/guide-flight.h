@@ -8,6 +8,7 @@ struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
     float targetX, targetY, targetZ;
     float tilt = 0;
+    float viewerLift = 0;
 };
 template <class Vec> Vec guideAim(const GuideFlight &f) {
     const float c = std::cos(f.yaw), s = std::sin(f.yaw);
@@ -89,6 +90,15 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     // Turn toward the viewer before the arm starts to reach.
     const float align = reduced ? 0.f : 1 - smooth(age / .3f);
     const float yaw = std::atan2(ex - x, ez - z);
+    // Look up on the return from a glance when a high orbit would
+    // show mostly the crown. Measure from eye level, even on a slope.
+    float viewerLift = 0;
+    const float dy = ey-y-.28f*scale;
+    if (!reduced && age>.48f && dy>0) {
+        const float dx=ex-x, dz=ez-z;
+        const float elevation=dy/std::sqrt(std::max(.0001f,dx*dx+dy*dy+dz*dz));
+        viewerLift=.32f*smooth((elevation-.63f)/.30f)*smooth((age-.48f)/.42f);
+    }
     return {x,
             y,
             z,
@@ -99,6 +109,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
             tx,
             ty,
             tz,
-            pitch * align};
+            pitch * align,
+            viewerLift};
 }
 } // namespace wild
