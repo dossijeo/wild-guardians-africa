@@ -763,7 +763,7 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
                                                textures, geometry, &page))
         return 0;
-    screen->solids.page(screen->nextProp, meshes, rows);
+    screen->solids.page(biome, screen->nextProp, meshes, rows);
     screen->nextProp = end;
     if (end < 20) return 1;
     rows = {};

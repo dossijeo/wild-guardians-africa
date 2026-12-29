@@ -18,14 +18,21 @@ struct CameraObstacles {
     };
     std::array<Box, 20> props{};
     std::unordered_map<std::string, Box> buildings;
-    static bool solid(int i) { return (i >= 10 && i <= 12) || (i >= 17 && i <= 19); }
-    void add(std::string_view name, const void *positions, size_t count, size_t stride = 32) {
+    // The canyon replaces vegetation slots with a mesa, a spire and an arch.
+    // Use the presentation biome index, as for the basin and shelter below.
+    static bool solid(int i, unsigned biome) {
+        return (i >= 10 && i <= 12) || (i >= 17 && i <= 19) || (biome == 4 && i >= 2 && i <= 4);
+    }
+    void add(std::string_view name, const void *positions, size_t count, size_t stride = 32,
+             unsigned biome = 0) {
         const bool building = name.substr(0,5) == "unit:" || name.substr(0,6) == "house:";
         int slot = -1;
         if (!building) {
-            if (name.size() != 7 || name.substr(0,6) != "prop:1" || name[6] < '0' || name[6] > '9') return;
-            slot = 10 + name[6] - '0';
-            if (!solid(slot)) return;
+            if (name.size() == 6 && name.substr(0,5) == "prop:" && name[5] >= '2' && name[5] <= '4')
+                slot = name[5] - '0';
+            else if (name.size() == 7 && name.substr(0,6) == "prop:1" && name[6] >= '0' && name[6] <= '9')
+                slot = 10 + name[6] - '0';
+            if (!solid(slot, biome)) return;
         }
         if (!positions || !count || stride < 3*sizeof(float)) return;
         Box b{};
@@ -57,12 +64,15 @@ void clearCameraEye(Camera &camera, const Frame &frame, int width, int height) {
     const float tangent = std::tan(worldHalfFov);
     const float margin = .12f + .1f*std::sqrt(1.f + tangent*tangent*(1.f + aspect*aspect));
     float lift = 0;
-    auto clear = [&](const auto &v, const CameraObstacles::Box &b, float stretch) {
+    auto clear = [&](const auto &v, const CameraObstacles::Box &b, float stretch, bool canyonRock) {
         if (!(b.top > 0)) return;
-        const float gap = v.y + b.top*v.scale + margin - eye;
+        // A near-plane margin alone leaves the entire view filled by the
+        // flat mesa top. Keep room to see its rim, scaled to the footprint.
+        const float above = canyonRock ? 1.2f*std::min(b.x,b.z)*v.scale : 0.f;
+        const float gap = v.y + b.top*v.scale + margin + above - eye;
         if (!(gap > lift)) return;
         const float x = b.x*v.scale*stretch, z = b.z*v.scale;
-        const float ramp = std::clamp(gap*.85f + 1.f, 1.5f, 7.f);
+        const float ramp = std::clamp(gap*.85f + 1.f, 1.5f, canyonRock ? 27.5f : 7.f);
         const float limit = x + z + ramp + margin;
         const float dx = ex - v.x, dz = ez - v.z;
         if (std::abs(dx) >= limit || std::abs(dz) >= limit) return;
@@ -76,15 +86,17 @@ void clearCameraEye(Camera &camera, const Frame &frame, int width, int height) {
     for (const auto &item : frame.items) {
         if (item.mesh.empty() || (item.mesh[0] != 'u' && item.mesh[0] != 'h')) continue;
         const auto it = catalog.buildings.find(item.mesh);
-        if (it != catalog.buildings.end()) clear(item, it->second, item.scaleX);
+        if (it != catalog.buildings.end()) clear(item, it->second, item.scaleX, false);
     }
     for (const auto &chunk : frame.chunks)
         for (const auto &p : chunk.props) {
-            if (!CameraObstacles::solid(p.slot)) continue;
+            if (!CameraObstacles::solid(p.slot, frame.biome)) continue;
             // Slot 19 is a water basin except the mangrove stilt shelter.
             // Slot 17 in Grand River is papyrus, not a solid landmark.
             if ((p.slot == 19 && frame.biome != 2) || (p.slot == 17 && frame.biome == 1)) continue;
-            clear(p, catalog.props[p.slot], 1.f);
+            // Tall canyon rocks need a longer approach. Keep the arch roof
+            // continuous: a vertical lift from the opening would cross its lintel.
+            clear(p, catalog.props[p.slot], 1.f, p.slot < 10);
         }
     if (!(lift > 0) || !std::isfinite(lift)) return;
     // Only the presentation copy changes. Retarget the raised eye to the

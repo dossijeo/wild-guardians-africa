@@ -1506,7 +1506,7 @@ void WorldRenderer::cameraBounds(const WorldPreparedAssets &assets, wild::Camera
     for (const auto &mesh : assets.meshes)
         if (mesh.vcount && mesh.voffset <= assets.vertexData.size() &&
             mesh.vcount <= (assets.vertexData.size() - mesh.voffset) / 32)
-            out.add(mesh.name, assets.vertexData.data() + mesh.voffset, mesh.vcount);
+            out.add(mesh.name, assets.vertexData.data() + mesh.voffset, mesh.vcount, 32, assets.biome);
 }
 std::shared_ptr<WorldPreparedAssets> WorldRenderer::readAssets(const WorldFrame &frame,
     const std::filesystem::path &dir, const std::shared_ptr<std::atomic_bool> &cancelled) {

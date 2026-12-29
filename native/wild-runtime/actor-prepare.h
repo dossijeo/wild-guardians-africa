@@ -60,8 +60,9 @@ struct Preparation {
             poses.build(model, data, source, stridePalette))
             wild::acting::stride::transfer(data, stridePalette, gripPalette);
         if (poses.hoeReady && poses.seed.prepare(model, data, source, poses, stridePalette, hoePalette) &&
-            poses.prepareReach(model, data, source, hoePalette, hoeReachPalette))
-            wild::acting::stride::hemClearance(model, data, hoeReachPalette);
+            poses.prepareReach(model, data, source, hoePalette, hoeReachPalette) &&
+            wild::acting::stride::hemClearance(model, data, hoeReachPalette))
+            poses.prepareFarewell(model,data,source,hoeReachPalette);
         // The WGA uses scalar roughness and no metal map on these two surfaces.
         // Reuse that linear slot, with unit roughness restored in the pixel shader.
 

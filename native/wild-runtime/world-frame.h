@@ -58,6 +58,8 @@ struct WorldActor {
         } redirect{};
         bool otherFoot = false; // Presentation phase only, carried through one run.
         bool pickupDash = false; // Direct escape while lifting, never a delayed gate restart.
+        std::int8_t farewell = 0; // side of the outgoing look, not an active conversation
+        bool lowered = false;
     } step{};
     float sociability() const { return (temperament & 255) / 255.f; }
     float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }

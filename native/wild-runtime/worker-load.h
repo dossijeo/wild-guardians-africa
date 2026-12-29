@@ -27,7 +27,11 @@ struct CratePoses {
     unsigned passingOffset(bool leftFree) const noexcept {
         return rise + (riseSteps + 1) * loaded + (releaseSteps + 1 + unsigned(leftFree)) * skeleton;
     }
-    bool canReady = false, returnReady = false;
+    bool canReady = false, returnReady = false, farewellReady = false;
+    unsigned farewellRow(bool right, bool low) const noexcept {
+        // Run recovery endpoints 41, 62, 83 and the duplicate rest at 84.
+        return hoeReach - (low ? (right ? 1u : 2u) : (right ? 23u : 44u))*skeleton;
+    }
     unsigned returnOffset(unsigned n) const noexcept {
         return canOffset(plantFrames - 1) + n * skeleton;
     }
@@ -346,12 +350,77 @@ struct CratePoses {
         return normal;
     }
     unsigned offset(const ActorClip &clip, unsigned layer, unsigned frame) const noexcept {
-        if (hoeReach && layer == 4 && clip.name == "Run")
-            return hoeReach - skeleton;
+        if (hoeReach && clip.name == "Run") {
+            if (layer == 4) return farewellReady ? rest : hoeReach - skeleton;
+            if (farewellReady && layer && frame==20) frame=0;
+        }
         if (rest && layer == 4 && clip.name == "Walk_Skip")
             return rest;
         return clip.baseFloat4 +
                (layer * clip.frames + frame) * unsigned(clip.bones.size() + clip.attachments.size()) * 4;
+    }
+    // After the stride and sleeve passes, the three Run recovery loops
+    // have matching endpoints. Keep their first keys and the shared rest.
+    void prepareFarewell(std::string_view model, const ActorPackage &asset, const ActorUpload &upload,
+                         std::vector<float> &run) noexcept {
+        using namespace grip;
+        constexpr unsigned width=skeleton*4;
+        if (!stepReady || !hoeReach || !rest || farewellReady || run.size()!=105*width ||
+            !asset.neckPivot[3] || asset.lookJoints!=std::array<Uint32,4>{4,5,6,7}) return;
+        const auto &slices=upload.matrices.slices;
+        const auto id=stepIndex[0], walk=stepIndex[1], sprint=stepIndex[2];
+        if (id>=slices.size() || walk>=slices.size() || sprint>=slices.size() || sprint>=asset.clips.size() ||
+            hoeReach!=asset.clips[sprint].baseFloat4+85*skeleton ||
+            !slices[id].data || slices[id].length!=115*width*sizeof(float) ||
+            !slices[walk].data || slices[walk].length!=440*width*sizeof(float) ||
+            slices[sprint].data!=reinterpret_cast<const uint8_t*>(run.data()) ||
+            std::memcmp(run.data()+84*width,slices[walk].data+352*width*sizeof(float),width*sizeof(float))) return;
+        const auto &bones=asset.clips[sprint].bones;
+        if (bones.size()!=28 || bones[1]!="mixamorigSpine" || bones[2]!="mixamorigSpine1" ||
+            bones[3]!="mixamorigSpine2" || bones[8]!="mixamorigLeftShoulder") return;
+        for (unsigned l=1;l<4;l++) {
+            const float *p=run.data()+21*l*width;
+            for (unsigned j=0;j<width;j++) if (!(std::abs(p[j]-p[20*width+j])<=.0000004f)) return;
+        }
+        const auto fit=std::find_if(std::begin(fits),std::end(fits),[&](const auto &f){return f.model==model;});
+        if (fit==std::end(fits)) return;
+        // Transfer the idle turn to bones without moving the feet.
+        std::array<float,4*width> staged;
+        const V neck=col(asset.neckPivot.data());
+        for (bool right : {false,true}) for (bool low : {false,true}) {
+            float *row=staged.data()+(2*unsigned(low)+unsigned(right))*width;
+            std::memcpy(row,slices[id].data+52*width*sizeof(float),width*sizeof(float));
+            const V pivot=point(row+4*16,neck), waist{pivot.x,.58f*pivot.y,pivot.z};
+            const float side=right ? 1.f : -1.f;
+            for (unsigned j=1;j<=7;++j) {
+                auto *m=row+16*j;
+                if (j>=4) {
+                    const float w=j==4 ? .46f : 1.f;
+                    twist(m,pivot,{1,0,0},w*(low ? .106f : -.035f));
+                    twist(m,pivot,{0,1,0},w*.44f*side);
+                }
+                twist(m,waist,{0,1,0},(j<3 ? .045f : .10f)*side);
+            }
+            // Keep each sleeve connected from clavicle to wrist. The arm
+            // hangs down as the shoulder follows the upper body.
+            for (unsigned j : {9u,14u}) {
+                const auto &arm=j==9 ? fit->left : fit->right;
+                auto *upper=row+16*j;
+                const V shoulder=point(upper,arm.shoulder);
+                const V wrist=point(upper+16,arm.wrist);
+                const V before=point(upper-16,arm.shoulder);
+                twist(upper-16,waist,{0,1,0},.10f*side);
+                const V delta=point(upper-16,arm.shoulder)-before;
+                const V axis=wrist-shoulder;
+                for (int k=0;k<4;k++)
+                    if (!swing(upper+16*k,shoulder,shoulder+delta,axis,axis-delta)) return;
+            }
+        }
+        for (bool right : {false,true}) for (bool low : {false,true}) {
+            float *dst=run.data()+(farewellRow(right,low)-asset.clips[sprint].baseFloat4)*4;
+            std::memcpy(dst,staged.data()+(2*unsigned(low)+unsigned(right))*width,width*sizeof(float));
+        }
+        farewellReady=true;
     }
     bool build(std::string_view model, const ActorPackage &asset, ActorUpload &source,
                std::vector<float> &storage) {

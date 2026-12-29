@@ -1616,10 +1616,13 @@ int main() {
             grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",start}};
             sample(start+.70);
             const float gaze=world.actors()[1-leave].glance;
+            const float outgoing=world.actors()[leave].glance;
             grow.erase("exchange");
             grow["actors"][leave][2]="walk";
             sample(start+.74);
             const float stay=world.actors()[1-leave].glance;
+            if (std::abs(outgoing)>=.49f)
+                check(outgoing*world.actors()[leave].step.farewell>0,"Lost the last look on departure");
             check(std::abs(gaze)>.1f && std::abs(stay-.896f*gaze)<.001f &&
                   !world.actors()[leave].glance,"Work cut the idle partner's glance");
             sample(start+.74);
@@ -1728,6 +1731,43 @@ int main() {
             return !p.glance && !p.lift && !p.torsoTurn && !p.torsoTilt;
         };
         auto unseen=[&](const WorldActor &p) { return still(p) && !p.gazeX && !p.gazeY; };
+        {
+            const auto priorActors=grow["actors"], priorGesture=grow["gesture"];
+            grow["gesture"]=nullptr;
+            double at=1180.;
+            for (const char *name: {"olderMale","youngFemale","youngMale","olderFemale"}) {
+                grow["actors"]=J::array({J::array({"worker-1",name,"idle",2,3,0,.2,0})});
+                for (const char *kind: {"repair","arrival","bless"}) {
+                    const bool repair=std::string_view(kind)=="repair";
+                    grow["village"]=J::array({J::array({kind,4,5,0,.65})});
+                    sample(at);
+                    grow.erase("village");
+                    sample(at+.4);
+                    const auto focused=world.actors()[0];
+                    check(still(focused) && focused.gazeX>0 &&
+                          (repair ? focused.gazeY<-.3f : focused.gazeY>0),
+                          "Reduced local observer missed target");
+                    hud.paused=true;
+                    sample(at+.4);
+                    check(still(world.actors()[0]) && world.actors()[0].gazeY==focused.gazeY &&
+                          world.actors()[0].gazeX==focused.gazeX,"Paused local gaze drifted");
+                    hud.paused=false;
+                    sample(at+.52);
+                    check(still(world.actors()[0]),"Reduced observer moved shoulders");
+                    sample(at+.83);
+                    check(still(world.actors()[0]) && !world.actors()[0].smile,"Reduced approval gesture");
+                    sample(at+1.11);
+                    check(unseen(world.actors()[0]),"Reduced local gaze lingered");
+                    at+=5.;
+                }
+            }
+            hud.speed=5;
+            grow["village"]=J::array({J::array({"repair",4,5,0,.65})});
+            sample(at);grow.erase("village");sample(at+.4);
+            check(unseen(world.actors()[0]),"Fast local gaze");
+            hud.speed=1;
+            grow["actors"]=priorActors;grow["gesture"]=priorGesture;
+        }
         sample(1300.); sample(1300.7);
         check(unseen(world.actors()[0]) && unseen(world.actors()[1]),"Reduced backwards glance");
         grow["actors"][1][5]=0;

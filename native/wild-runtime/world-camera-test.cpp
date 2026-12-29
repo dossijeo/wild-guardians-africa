@@ -8,6 +8,60 @@ void check(bool v, const char *s) {
         throw std::runtime_error(s);
 }
 #include "world-camera-motion.h"
+#include "webgpu/camera-solids.h"
+static void canyonZoom() {
+    struct Mesh { const void *vertices; size_t vertexCount; };
+    for (int slot : {2,3,4}) {
+        // LOD0 bounds and a zoom path through a solid part of each canyon rock.
+        const float top = slot == 2 ? 24.f : slot == 3 ? 27.f : 15.f;
+        const float x = slot == 2 ? 11.958f : slot == 3 ? 8.019f : 11.259f;
+        const float z = slot == 2 ? 10.215f : slot == 3 ? 8.572f : 6.753f;
+        const float verts[][8] = {{-x,0,-z},{x,top,z}};
+        const std::vector<Mesh> meshes{{verts,2}};
+        for (int biome : {0,4}) {
+            WorldFrame frame{};
+            frame.biome=biome;
+            frame.chunks.resize(1);
+            frame.chunks[0].props.push_back({0,0,0,1,0,0,slot});
+            frame.cameraObstacles.add("prop:"+std::to_string(slot),verts,2,32,biome);
+            wild::render::BiomeProps rows;
+            check(rows.assignChunks(frame.chunks),"canyon prop rows");
+            wild::webgpu::CameraSolids web;
+            web.page(biome,slot,meshes,rows);
+            check(web.rocks[0].props.size()==(biome==4 ? 1u : 0u),"web retained wrong biome");
+            WorldCamera orbit{slot==4 ? 6.17f : .37f,0,-8.63512f,0,.4107963f,20};
+            const int tick=slot==2 ? 1 : slot==3 ? 4 : 5;
+            for (int k=0;k<tick;++k) wild::zoomCamera(orbit,1.f);
+            wild::liftCamera(orbit,[](float,float){return 0.f;});
+            auto display=orbit, browser=orbit;
+            wild::clearCameraEye(display,frame,1920,1080);
+            web.present(browser,biome,frame.items,1920,1080);
+            auto eye=[](const WorldCamera &c){return c.y+c.distance*std::sin(c.pitch);};
+            check(std::abs(eye(display)-eye(browser))<.0001f,"canyon backend mismatch");
+            if (biome==4) {
+                check(eye(display)>top+.2f && eye(orbit)<top,"zoom inside canyon rock");
+                if (slot==2) {
+                    check(eye(display)-top>z,"mesa top fills the viewport");
+                    auto aimed=orbit;
+                    aimed.x=0; aimed.z=-orbit.distance*std::cos(orbit.pitch);
+                    auto reset=aimed;
+                    wild::clearCameraEye(aimed,frame,1920,1080);
+                    web.present(reset,biome,frame.items,1920,1080);
+                    check(eye(aimed)-top>z && std::abs(eye(aimed)-eye(reset))<.0001f,"mesa focus");
+                }
+                float last=eye(display);
+                for (int i=1;i<=800;++i) {
+                    display=orbit;
+                    display.x+=.05f*i;
+                    wild::clearCameraEye(display,frame,1920,1080);
+                    check(eye(display)<=last+.0001f && last-eye(display)<.1f,"abrupt canyon release");
+                    last=eye(display);
+                }
+                check(last==eye(orbit),"canyon orbit not restored");
+            } else check(eye(display)==eye(orbit),"savanna tree lifted camera");
+        }
+    }
+}
 static void obstacleCamera() {
     WorldFrame frame{};
     auto &catalog = frame.cameraObstacles;
@@ -77,6 +131,7 @@ static void obstacleCamera() {
 int main() {
     try {
         obstacleCamera();
+        canyonZoom();
         for (auto wh : {std::pair<int, int>{1280, 720}, {390, 844}, {740, 360}})
             for (float yaw : {0.f, 1.f})
                 for (float pitch : {0.f, 1.48f, -1.50f, 3.f}) {

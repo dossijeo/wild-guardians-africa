@@ -18,12 +18,12 @@ struct CameraSolids {
     std::array<Chunk, 1> rocks;
 
     template<class Mesh>
-    void page(unsigned first, const std::vector<Mesh> &meshes, const render::BiomeProps &rows) {
+    void page(unsigned biome, unsigned first, const std::vector<Mesh> &meshes, const render::BiomeProps &rows) {
         for (size_t i = 0; i < meshes.size(); ++i) {
             const int slot = int(first + i);
-            if (!CameraObstacles::solid(slot)) continue;
+            if (!CameraObstacles::solid(slot, biome)) continue;
             const auto &m = meshes[i];
-            catalog.add("prop:" + std::to_string(slot), m.vertices, m.vertexCount);
+            catalog.add("prop:" + std::to_string(slot), m.vertices, m.vertexCount, 32, biome);
             for (const auto &v : rows.slot(slot))
                 rocks[0].props.push_back({v.x, v.y, v.z, v.scale, v.yaw, slot});
         }

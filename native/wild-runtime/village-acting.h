@@ -234,6 +234,9 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         const float phase = p.step.age < stepDuration(work,from) - .035f ? p.step.phase : p.time;
         a.step = {from, phase, a.time + stepDuration(from,to) - .035f - span,
                   span, 0, work, p.step.age, p.step.target};
+        // Preserve the optional departure pose only for the sampler that owns it.
+        a.step.farewell = p.step.farewell;
+        a.step.lowered = p.step.lowered;
         return;
     }
     if ((from == Step::rest || from == Step::watch) && travelling(to) && travelling(work) &&
@@ -263,6 +266,11 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
                          p.load.release < 1.f ? p.load.release : 0.f;
     a.step = {source, dropping ? p.load.lastPhase : p.time,
               a.time + rate*(stepDuration(source,to) - .035f - age), age, weight};
+    if (source==Step::rest && to==Step::walk && !weight && !p.load.release &&
+        std::abs(p.glance)>=.49f && std::abs(p.lift)<=.21f && std::isfinite(p.glance)) {
+        a.step.farewell=p.glance>0 ? 1 : -1;
+        a.step.lowered=p.lift<-.04f;
+    }
 }
 inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
     if (a.step.from == Step::none || a.clip=="carry") return;
@@ -572,6 +580,9 @@ inline float greetingSmile(float mood,float cue) noexcept {
 
 // Keep the existing neighbour selection and look-at target. Arrival is a
 // welcome; a finished repair gets a short appraisal; a blessing opens the face.
+inline float repairGaze(float t) noexcept {
+    return .36f*beat(t,.045f,.21f,.4f,.60f);
+}
 inline void acknowledge(WorldActor &p, Notice kind,float age,float response=1.f) noexcept {
     if (!worker(p) || p.clip!="idle") return;
     const float t=age-.055f*(1-p.energy());
@@ -583,7 +594,7 @@ inline void acknowledge(WorldActor &p, Notice kind,float age,float response=1.f)
         p.lift+=.06f*hello-.046f*beat(t,.46f,.61f,.64f,.89f);
     } else if (kind==Notice::repair) {
         const float inspect=beat(t,.12f,.35f,.48f,.68f);
-        p.gazeY-=.36f*beat(t,.045f,.21f,.4f,.60f);
+        p.gazeY-=repairGaze(t);
         p.torsoTilt-=.025f*beat(t,.24f,.45f,.53f,.82f);
         p.lift-=.084f*inspect;
         p.smile=greetingSmile(p.smile,.33f*beat(t,.68f,.78f,.81f,.98f));

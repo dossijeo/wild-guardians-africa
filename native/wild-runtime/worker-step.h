@@ -184,6 +184,19 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         const auto prior = index(halt, cue.phase);
         const auto held = poses.offset(halt, 0, nearestFrame(prior));
         const auto target = poses.offset(clip, 0, end);
+        if (poses.farewellReady && cue.farewell && cue.halt==Step::rest && from==Step::walk) {
+            const float span=join-.012f, end=join-.5f*span;
+            if (cue.haltAge<end) {
+                const auto glance=poses.farewellRow(cue.farewell>0,cue.lowered);
+                const auto foot=at(*src,cue.haltTarget-.75f*span,2);
+                // Return from the nearer endpoint, retaining the exact pair at age zero.
+                const bool right=cue.haltAge>=.5f*end;
+                const float lead=right ? end-cue.haltAge : cue.haltAge;
+                if (cue.age<lead)
+                    return {glance,foot,(cue.haltAge+(right ? cue.age : -cue.age))/end};
+                return turn(right ? foot : glance,target,(cue.age-lead)/(settle-lead));
+            }
+        }
         if (cue.haltAge < .012f) {
             const float age = cue.haltAge + cue.age;
             if (age < .012f)
@@ -223,6 +236,16 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     };
     if (travelling(from) && stopping(to))
         return brake(to, cue.age, poses.offset(clip, 0, end));
+    if (poses.farewellReady && cue.farewell && from==Step::rest && to==Step::walk &&
+        cue.halt==Step::none && cue.planted==0) {
+        const float span=settle-.012f, join=settle-.5f*span;
+        if (cue.age<join) {
+            const auto glance=poses.farewellRow(cue.farewell>0,cue.lowered);
+            const auto foot=at(clip,cue.target-.75f*span,2);
+            const float t=cue.age/join;
+            return {glance,foot,t};
+        }
+    }
     const bool restart = interrupted && travelling(to);
     unsigned origin = start;
     float lead = .012f;

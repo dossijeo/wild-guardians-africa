@@ -37,15 +37,20 @@ class VillageScene {
         uint32_t face = 0;
         float start[std::size(noticeChannels)]{};
     } exitNotice;
-    static float lookAt(WorldActor &p, float x, float z, float age, float elevation) {
+    static float lookAt(WorldActor &p, float x, float z, float age, float elevation, bool eyesOnly=false) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
         const float angle = std::atan2(x-p.x, z-p.z);
         const float bearing = std::remainder(angle-p.yaw, 6.2831853f);
-        p.glance = look * std::clamp(bearing, -.56f, .56f);
+        p.glance = eyesOnly ? 0.f : look * std::clamp(bearing, -.56f, .56f);
         // Eyes acquire the target before the head, then relax as it catches up.
         const float focus = smooth((age-.025f)/.115f)*smooth((1.56f-age)/.38f);
         p.gazeX = focus * std::clamp((bearing-p.glance*.82f)*2.8f,-1.f,1.f);
+        if (eyesOnly) {
+            p.lift = p.torsoTurn = p.torsoTilt = 0;
+            p.gazeY = focus * elevation * 4.f;
+            return focus;
+        }
         p.lift = look * elevation;
         p.gazeY = focus * (elevation-.65f*p.lift)*4.f;
         if (elevation > .15f) p.mouth = (.18f+.34f*p.curiosity())*look*smooth((1.18f-age)/.55f);
@@ -448,11 +453,13 @@ class VillageScene {
         if (observerIndex >= after.size()) observer.clear();
         else if (local && responseAge >= 0) {
             // Inspect a repair directly, without the upward greeting first.
-            const float elevation = acting && noticed == Notice::repair ? 0.f : .04f;
+            const float elevation = noticed == Notice::repair ? 0.f : .04f;
             auto &p = after[observerIndex];
             // Keep the crate in sight until the new focus takes over.
             const float down = p.gazeY;
-            const float focus = lookAt(p, noticedX, noticedZ, responseAge*1.5f, elevation);
+            const float focus = lookAt(p, noticedX, noticedZ, responseAge*1.5f, elevation, !h.enabled);
+            if (!h.enabled && noticed == Notice::repair)
+                p.gazeY -= wild::acting::repairGaze(responseAge-.055f*(1-p.energy()));
             if (p.load.release > 0) p.gazeY += down*(1-focus);
             if (acting) wild::acting::acknowledge(p, noticed, responseAge, noticeResponse);
         }

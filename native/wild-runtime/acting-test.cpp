@@ -2865,6 +2865,76 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                       "Changed incompatible Run rig");
             }
         }
+        // A glance may reuse only validated, post-clearance Run endpoints.
+        {
+            auto frames=reach;
+            auto cues=planting;
+            const auto prior=slot;
+            check(stride::hemClearance(model,data,frames),"Missing clearance before glance");
+            slot.data=reinterpret_cast<const uint8_t*>(frames.data());
+            const auto full=frames;
+            frames[62*28*16]+=.01f;
+            const auto bad=frames;
+            cues.prepareFarewell(model,data,prepared,frames);
+            check(!cues.farewellReady && frames==bad,"Reused distinct recovery endpoint");
+            frames[62*28*16]=full[62*28*16];
+            ActorPackage swapped;
+            swapped.clips=data.clips;
+            swapped.neckPivot=data.neckPivot;
+            swapped.lookJoints=data.lookJoints;
+            for (auto &clip:swapped.clips) std::swap(clip.bones.at(2),clip.bones.at(8));
+            cues.prepareFarewell(model,swapped,prepared,frames);
+            check(!cues.farewellReady && frames==full,"Accepted swapped shoulder and spine");
+            const auto calls=allocation_test::calls;
+            cues.prepareFarewell(model,data,prepared,frames);
+            check(cues.farewellReady && calls==allocation_test::calls && prepared.matrices.bytes==bytesBefore,
+                  "Farewell preparation budget");
+            for (unsigned l=0;l<5;l++) for (unsigned k=0;k<21;k++) {
+                const auto off=cues.offset(run,l,k);
+                const auto *actual=off==cues.rest ? work.data()+352*28*16 :
+                                   frames.data()+4*(off-run.baseFloat4);
+                const auto *expected=full.data()+28*16*(l==4 ? 84 : 21*l+k);
+                for (int j=0;j<28*16;j++)
+                    check(std::abs(actual[j]-expected[j])<=.0000004f,"Run loop leaked a farewell pose");
+            }
+            WorldActor old;
+            old.id="leaving";old.faceTraits=3;old.model=model;old.clip="idle";old.time=.3f;
+            for (float yaw : {-.56f,.56f}) for (float tilt : {-.07f,.055f}) {
+                old.glance=yaw;old.lift=tilt;
+                auto move=old;move.clip="walk";move.time=.06f;move.glance=move.lift=0;
+                projectWorkerTransition(move,{old},.04f);
+                wild::actors::Sample shown;
+                check(move.step.farewell && wild::actors::sample(data,move,shown,&cues) &&
+                      shown.lowerA==cues.farewellRow(yaw>0,tilt<0) && shown.fraction>0 && shown.fraction<1,
+                      "Dropped departing glance");
+                auto halt=old;halt.glance=halt.lift=0;
+                projectWorkerTransition(halt,{move},.04f);
+                interpolateStep(move,halt,1);
+                wild::actors::Sample edge;
+                check(wild::actors::sample(data,halt,edge,&cues) && edge.lowerA==shown.lowerA &&
+                      edge.lowerB==shown.lowerB && std::abs(edge.fraction-shown.fraction)<.00001f,
+                      "Cancelled departure jumped");
+                move.step.age=.08f;
+                check(wild::actors::sample(data,move,edge,&cues) && edge.lowerA!=shown.lowerA,
+                      "Farewell outlived first step");
+                for (float age : {.01f,.04f,.08f,.16f}) {
+                    move.step.age=age;
+                    auto stop=old;stop.glance=stop.lift=0;
+                    projectWorkerTransition(stop,{move},.04f);
+                    check(stop.step.redirect.to==Step::none,"Departure bypassed ordinary brake");
+                    for (auto *bank : {&cues,&planting}) {
+                        if (bank==&cues && age<.074f) continue;
+                        auto plain=stop;plain.step.farewell=0;
+                        wild::actors::Sample expected;
+                        check(wild::actors::sample(data,plain,expected,bank) &&
+                              wild::actors::sample(data,stop,edge,bank) &&
+                              expected.lowerA==edge.lowerA && expected.lowerB==edge.lowerB &&
+                              expected.fraction==edge.fraction,"Cancelled inactive gesture changed brake");
+                    }
+                }
+            }
+            slot=prior;
+        }
         // A shared terrain bias remains on the actor. Only the second
         // clearance is released on standing poses. Check the actual uniform.
         {
