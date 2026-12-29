@@ -1,4 +1,8 @@
-# Estado de Wild Runtime · 29 de diciembre de 2026
+# Estado de Wild Runtime · 30 de diciembre de 2026
+
+**381 · Giros de retirada.** Al levantarse tras un golpe del guardián, la bestia retoma la carrera desde la última pose del derribo si acaba de mostrarse. Un golpe nuevo tiene prioridad. Abrir una partida con la bestia ya en marcha conserva su pose actual. El facóquero también reparte el giro cuando da su primera zancada un instante después de terminar un ataque. En una retirada libre, el facóquero y el búfalo suavizan el primer paso al girar casi 180°.
+
+Se reprodujeron tres secuencias de facóquero de los días 13 y 46 en D3D12 con dos ángulos y suelo plano. La posición, el rumbo de simulación y los tiempos de cada publicación se conservaron. Persiste algo de deslizamiento durante el cambio de apoyo. Queda por comprobar el resultado en pendientes y en Android físico.
 
 **377 · Daño en las construcciones.** SDL y WebGPU dibujan la vida restante sobre cada centro de trabajo, muro y puerta dañados que siguen en pie. El indicador lee la salud de la estructura incluso durante una incursión o una reparación. Desaparece al completar la reparación o al comenzar el derrumbe. Las barras evitan la cabecera y los controles.
 

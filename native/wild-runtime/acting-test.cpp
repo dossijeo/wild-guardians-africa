@@ -1461,6 +1461,89 @@ static void beasts(const fs::path& path) {
         check(canonical(t+.26),"late attack inherited route turn");
         clock+=1;
     }
+    // A stopped runner may resume on the opposite heading. Compare
+    // displayed root rotation with the unchanged target palette.
+    for (float angle : {3.068f,-3.068f}) {
+        links->clear();
+        draw.clear();
+        for (auto &a:actors) {
+            a.clip="run"; a.time=.23f; a.gaitSample=-1;
+            a.stance=State::leave; a.yaw=0;
+        }
+        show(clock);
+        show(clock+.017);
+        const auto calls=allocation_test::calls;
+        for (auto &a:actors) { a.yaw=angle; a.z-=.034f; a.time+=.017f; }
+        const auto *pivot=show(clock+.034);
+        auto checkYaw=[&](bool second) {
+            for (size_t i=0;i<actors.size();++i) {
+                const auto &u=draw.batch()->data()[draw.batch()->offset(i)].v;
+                const auto &v=pivot->data()[pivot->offset(i)].v;
+                double dot=0, cross=0;
+                for (int k : {0,4,8}) {
+                    dot+=u[k]*v[k]+u[k+2]*v[k+2];
+                    cross+=u[k+2]*v[k]-u[k]*v[k+2];
+                }
+                const bool hoof=actors[i].model=="warthog" || actors[i].model=="buffalo";
+                check(std::abs(angle+std::atan2(cross,dot)-std::copysign(second ? 1.123f : (hoof ? .642f : .868f),angle))<.001,
+                      "retreat snapped on first step");
+            }
+        };
+        checkYaw(false);
+        std::memcpy(original.data(),pivot->data(),pivot->used()*64);
+        pivot=show(clock+.034);
+        check(!std::memcmp(original.data(),pivot->data(),pivot->used()*64),"retreat advanced on pause");
+        pivot=show(clock+.051);
+        checkYaw(true);
+        for (int k=2;k<=13;k++) pivot=show(clock+.034+k*.017);
+        check(pivot==draw.batch() && calls==allocation_test::calls,"retreat turn lingered or allocated");
+        for (auto &a:actors) a.z+=.034f;
+        clock+=1;
+    }
+    // Day 13, animal 979. The attack ends one publication before the
+    // route reverses. A coalesced exit must still start at the strike pose.
+    for (bool stationary : {false,true}) {
+        links->clear();
+        draw.clear();
+        const auto saved=actors;
+        size_t i=0;
+        while (i<actors.size() && actors[i].model!="warthog") ++i;
+        check(i<actors.size(),"missing boar");
+        auto &a=actors[i];
+        a.clip="Charged_Upward_Slash"; a.time=3.193481f; a.stance=State::none;
+        a.yaw=-2.105143f; a.x=-29.450987f; a.z=29.660812f; a.gaitSample=-1;
+        const auto *strike=show(clock);
+        const auto first=strike->offset(i), count=strike->count(i);
+        std::memcpy(original.data(),strike->data()+first,count*64);
+        const auto calls=allocation_test::calls;
+        a.clip="run"; a.stance=State::leave; a.time=.657071f;
+        auto atStrike=[&](const auto *pose) {
+            for (size_t j=0;j<count;++j) for (int k=0;k<12;++k)
+                check(std::abs(pose->data()[first+j].v[k]-original[j].v[k])<.0001f,"exit lost strike pose");
+        };
+        if (stationary) atStrike(show(clock+.014852));
+        a.yaw=.925952f; a.x=-29.399359f; a.z=29.699642f; a.time=.007404f;
+        const double t=clock+.031852;
+        const auto *stride=show(t);
+        if (!stationary) atStrike(stride);
+        else {
+            const auto &u=original.front().v;
+            const auto &v=stride->data()[first].v;
+            double dot=0, cross=0;
+            for (int k : {0,4,8}) {
+                dot+=u[k]*v[k]+u[k+2]*v[k+2];
+                cross+=u[k+2]*v[k]-u[k]*v[k+2];
+            }
+            const double advance=std::atan2(cross,dot);
+            check(advance>.15 && advance<.48,"late stride snapped or stalled");
+        }
+        check(stride->origin(i)==draw.batch()->origin(i),"exit moved boar");
+        std::memcpy(original.data(),stride->data()+first,count*64);
+        check(!std::memcmp(original.data(),show(t)->data()+first,count*64),"exit advanced on pause");
+        check(calls==allocation_test::calls,"exit allocated");
+        actors=saved;
+        clock+=1;
+    }
     // A blocked retreat can publish the same airborne hoof for seconds.
     // Keep an ordinary running stride and the other four species untouched.
     for (float phase : {.2645584f, .4625004f}) {

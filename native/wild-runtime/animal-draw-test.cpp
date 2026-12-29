@@ -1,6 +1,6 @@
 // Exercise the same native campaign presenter as Android and SDL.
 #define WILD_CPP_HOST 1
-#include "animal-draw.h"
+#include "animal-presentation.h"
 #include <cstring>
 #include <chrono>
 #include <cmath>
@@ -101,6 +101,60 @@ int main(int argc, char **argv) {
             check(same(rise,render(24.74)),"reopening changed rise");
             hit.knockdown=false;
             check(same(still,render(26.79)),"standing pose not restored");
+            hit.knockdown=true;
+            draw.clear();
+            // The session keeps magicImpact after removing the stun.
+            // GuardianFall returns to Walking 0, not to the running pose.
+            auto links=std::make_unique<wild::acting::BeastLinks>();
+            auto interrupted=std::make_unique<wild::acting::BeastLinks>();
+            auto &a=actors.front();
+            a.clip="run";
+            a.time=.06f;
+            auto sample=[&](double now) {
+                return wild::render::sampleAnimals(draw,*links,bank,frame,actors,{hit},now,true);
+            };
+            const double release=hit.hit.at+knockdown::seconds;
+            const auto up=sample(release-.005);
+            check(up.complete && up.source && up.display==up.source,"fall replaced before release");
+            auto observe=[&](const PaletteBatch *src,const LiveHit &event,double at) {
+                return interrupted->present(bank,frame,actors,src,{event},nullptr,0,at,true);
+            };
+            check(observe(up.source,hit,release-.005)==up.source,"early release");
+            std::vector<JointMatrix> prior(up.source->data(),up.source->data()+up.source->used());
+            hit.knockdown=false;
+            a.time=.072f;
+            a.yaw=3.068f;
+            a.z-=.046f;
+            const auto step=sample(release+.012);
+            check(step.complete && step.source && step.display!=step.source &&
+                  step.display->used()==prior.size(),"missing fall to retreat");
+            for (size_t j=0;j<prior.size();++j)
+                for (int k=0;k<12;k++)
+                    check(std::abs(prior[j].v[k]-step.display->data()[j].v[k])<.08f,"fall to retreat snapped");
+            check(observe(step.source,hit,release+.012)!=step.source,"missing interruption setup");
+            auto fresh=hit;
+            fresh.key=release+.013;
+            fresh.hit.at=release+.253;
+            fresh.knockdown=true;
+            check(observe(step.source,fresh,release+.013)==step.source,"new hit lost priority");
+            check(observe(step.source,hit,release+.014)==step.source,"interrupted link revived");
+            std::memcpy(prior.data(),step.display->data(),prior.size()*sizeof(JointMatrix));
+            const auto paused=sample(release+.012);
+            check(paused.complete && !std::memcmp(prior.data(),paused.display->data(),prior.size()*sizeof(JointMatrix)),
+                  "retreat advanced on pause");
+            for (int i=1;i<=12;++i) {
+                a.time+=.017f;
+                const auto moving=sample(release+.012+.017*i);
+                check(moving.complete && moving.source && (i<12 || moving.display==moving.source),
+                      "recovery link lingered");
+            }
+            links->clear();
+            const auto reopened=sample(release+.23);
+            check(reopened.complete && reopened.display==reopened.source,"stale hit replayed on restore");
+            a.z+=.046f;
+            a.clip="walk";
+            a.time=0;
+            a.yaw=0;
             hit.knockdown=true;
             draw.clear();
         }

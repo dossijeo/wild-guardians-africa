@@ -43,7 +43,7 @@ class BeastLinks {
         float lookTurn = 0, turn = 0, corner = 0, x = 0, z = 0;
         double stalled = -1, arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
-        bool clothOnly = false, pivot = false;
+        bool clothOnly = false, pivot = false, rising = false;
     };
     std::array<Slot, 128> slots{};
     // Joint indices and inverse-bind pivot are immutable for this resident
@@ -352,11 +352,31 @@ class BeastLinks {
         const bool retarget = travelling && attack(prev) && clip == Clip::walk && distance2 > .000001f;
         if ((retarget || (clip == prev && !attack(clip) && previousStance == actor.stance)) &&
             distance2 < 1.f && (s.corner || distance2 > .000001f) && dt > 0) {
+            // Limit the adjustment to boar and buffalo retreat strides.
+            // Share the excess yaw between the first two moving samples.
+            // Resume the original arc on the next advancing sample, even
+            // if the new route bends again. Paused draws keep the pose.
+            const bool exit = clip == Clip::run && actor.stance == State::leave && !s.span &&
+                              (kind == 3 || kind == 4);
+            if (exit) s.corner = std::clamp(s.corner, -2.2f, 2.2f);
             const float arc = std::remainder(s.last.heading + s.corner - key.heading, 6.2831853f);
             const float limit = float(dt * (clip == Clip::run ? 15. : 11.));
             // Preserve a near half-turn until it decays below the normal cap.
-            const float cap = retarget ? 3.141593f : std::max(2.2f, std::abs(s.corner));
-            s.corner = std::clamp(arc - std::clamp(arc, -limit, limit), -cap, cap);
+            // A boar may enter Running stationary after striking. Preserve
+            // the full reversal when the first stride arrives one tick later.
+            const bool delayed = kind == 3 && clip == Clip::run && actor.stance == State::leave &&
+                                 s.span && s.at == s.start && !s.turn && !s.corner && attack(s.from.clip) &&
+                                 dt <= .05 && std::abs(arc) > 2.6f &&
+                                 dx*std::sin(key.heading)+dz*std::cos(key.heading) > .996f*std::sqrt(distance2);
+            const float cap = (retarget || delayed) ? 3.141593f : std::max(2.2f, std::abs(s.corner));
+            const float remaining = arc - std::clamp(arc, -limit, limit);
+            s.corner = std::clamp(remaining, -cap, cap);
+            if (exit && remaining != s.corner) {
+                // Ease in only above half a radian of excess.
+                const float extra = std::abs(remaining) - cap;
+                if (extra > .5f)
+                    s.corner += std::copysign(std::min(extra * .5f, 2.f * (extra - .5f)), remaining);
+            }
         } else if (dt != 0 || clip != prev || previousStance != actor.stance ||
                    distance2 != 0 || key.heading != s.last.heading) {
             s.corner = 0;
@@ -458,8 +478,8 @@ class BeastLinks {
                     // A retreat may reverse a walk or a strike on its first
                     // moving frame. Carry the bearing over the running link
                     // without delaying the root or changing an attack's aim.
-                    if ((prev == Clip::walk || attack(prev)) && clip == Clip::run && actor.stance == State::leave &&
-                        dt > 0 && distance2 > .000001f && distance2 < 1.f) {
+                    if ((prev == Clip::walk || attack(prev)) && clip == Clip::run &&
+                        (actor.stance == State::leave || s.rising) && dt > 0 && distance2 > .000001f && distance2 < 1.f) {
                         s.turn = std::remainder(s.from.heading - key.heading, 6.2831853f);
                         // A reversal should not finish a bend the body never showed.
                         // Retire only the part that shortens the new turn, without
@@ -997,10 +1017,23 @@ class BeastLinks {
             bool blocked = actor.motionId || !actor.bones.empty();
             for (size_t j = 0; j < count; j++)
                 blocked |= physical[j].id == id;
-            for (auto &hit : hits)
-                blocked |= hit.id == id;
             if (blocked)
                 continue;
+            bool ending = false, resumed = false;
+            for (const auto &hit : hits) {
+                if (hit.id != id) continue;
+#if defined(WILD_CAMPAIGN_FRAMES) && (defined(WILD_CPP_HOST) || defined(__EMSCRIPTEN__))
+                const double left = hit.hit.at + motion::knockdown::seconds - now;
+                if (actor.clip == "run" && left <= .1200001) {
+                    ending = hit.knockdown && left >= -1e-6 && bool(bank.impact(actor.model));
+                    // At most one publication gap plus the longest run link.
+                    resumed = !hit.knockdown && left <= 1e-6 && left >= -.315001;
+                }
+#endif
+                blocked = !ending && !resumed;
+                break;
+            }
+            if (blocked) continue;
             Slot *free = nullptr;
             for (auto &s : slots) {
                 if (s.id == id) {
@@ -1010,7 +1043,29 @@ class BeastLinks {
                 if (!s.id && !free)
                     free = &s;
             }
-            if (!free || !observe(*free, actor, now, frame, input->origin(i)[1]))
+            if (!free) continue;
+            if (ending) {
+                // GuardianFall finishes at Walking 0. Remember only that
+                // anchor, never replace a sample owned by the fall.
+                *free = {};
+                free->id = id;
+                free->species = species(actor.model);
+                free->seen = generation;
+                free->at = free->since = now;
+                free->last.clip = Clip::walk;
+                free->last.heading = actor.yaw;
+                free->x = actor.x;
+                free->z = actor.z;
+                free->rising = true;
+                continue;
+            }
+            // A stale event alone must never start a link on restore.
+            if (resumed && (!free->rising || (free->last.clip == Clip::run && !free->span) ||
+                            free->id != id || free->species != species(actor.model) ||
+                            now < free->at || now - free->at > .1200001))
+                continue;
+            if (free->rising && !resumed) *free = {};
+            if (!observe(*free, actor, now, frame, input->origin(i)[1]))
                 continue;
             source[i] = &actor;
             active[i] = free;
