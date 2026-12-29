@@ -132,7 +132,7 @@ for (let seed=1;seed<=240;++seed) {
     if(i%6===0)p.alive=false;
     return p;
   });
-  const crates=[{id:'crate-1',sourcePlantId:'plant-0',delivered:seed%4!==0},{id:'crate-2',delivered:true}];
+  const crates=[{id:'crate-1',sourcePlantId:'plant-0',centerId:'structure-1',delivered:seed%4!==0},{id:'crate-2',delivered:true}];
   const structures=seed%3?[{id:'structure-1',kind:'center',status:'intact',hp:600}]:[];
   const score={opportunity:seed%9,productive:(seed%13)/7,delivered:seed%160,seedBasis:seed%40,
     wages:seed%61,repairs:seed%14,exposed:seed%7,losses:seed%3,threat:(seed%6)/4,eventsCompleted:seed%5};

@@ -158,6 +158,8 @@ struct NativeSession::State {
         if (workforce::hire(draft,order,workforce::model::terms,servingCenter) != workforce::HireResult::accepted)
             return false;
 
+        if (!extra && workforce::coins(draft.at("ledger"))<dawn::startupCost(game)) return false;
+
         // A daily shift can retain workers still finishing a previous job.
         // Match by identity, not by the size of yesterday's roster.
         std::unordered_set<std::string> retained;
@@ -373,6 +375,12 @@ struct NativeSession::State {
             director.reconcile(game,note.empty() && action!="start" && action!="advance" &&
                 action!="tutorialUpdate" && action!="microSchedule" && action!="microSettle" && action!="microDisable");
         auto reply=workdayView(game,std::move(actors));
+        if (reply.at("hiring")==true) reply["hiringReserve"]=dawn::startupCost(game);
+        // Keep the sowing hint when a second center is out of budget.
+        auto &defense=reply.at("defense");
+        if (defense.contains("unservedCrate") && activeCenter(game) &&
+            !dawn::canPlace(game,false,workforce::model::centerPrice))
+            defense.erase("unservedCrate");
         if (game.contains("wildMicro") && game.at("wildMicro").contains("ticket"))
             reply["microevent"]=game.at("wildMicro").at("ticket");
         reply.update(extra);

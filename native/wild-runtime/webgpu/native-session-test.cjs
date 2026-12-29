@@ -476,6 +476,61 @@ module.exports = async function verifyNative(page, dir) {
         });
       }, island);
       console.log('Isolated delivery',recovery);
+      // After losing one of two centers the remaining box cannot pay for
+      // tomorrow's seed. Check both the native quote and the reopened HUD.
+      const payroll=await page.evaluate(async stranded=>{
+        const {campaignChannel}=await import('./campaign-channel.mjs');
+        const channel=campaignChannel({initialTerrain:false});
+        const send=async order=>(await channel.send(order)).state;
+        const {balance,entries}=stranded.ledger;
+        entries.profit.n=String(Number(entries.profit.n)+64-Number(balance.n));
+        balance.n='64';
+        Object.assign(stranded,{time:599.875,elapsed:60599.875,nightPlan:{at:360,done:true}});
+        try {
+          await send({action:'start',snapshot:JSON.stringify(stranded)});
+          const dawn=await send({action:'advance',seconds:.25,requestId:1});
+          if(!dawn.hiring || dawn.money!==64 || dawn.hiringReserve!==5) throw Error('Wrong seed reserve');
+          const refused=await send({action:'hire',crew:[0,0,1,1]});
+          if(!refused.note || refused.money!==64 || !refused.hiring) throw Error('Spent seed reserve');
+          return (await send({action:'save'})).save;
+        } finally {await channel.send({action:'close'});}
+      },island.stranded);
+      await page.evaluate(async snapshot=>{
+        const hud=window.presentation.hud;
+        const session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+          back(){throw Error('Closed payroll');},onError:e=>{window.payrollFailure=e;},
+          onState:(state,input)=>{if(input?.action==='hire') window.payrollReply={state,crew:input.crew};}});
+        window.payrollSession=session;
+        const start=await session.ready;
+        if(!start.hiring || start.hiringReserve!==5 || start.money!==64) throw Error('Lost payroll on reload');
+        await hud.settlePlacement();
+        await hud.settleActors();
+        for (const id of [0,72,73,80]) {
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if (window.payrollFailure) throw window.payrollFailure;
+          if (id && hud.hireInput(id)) throw Error('Excess payroll enabled');
+        }
+      },payroll);
+      if(process.env.WILD_HUD_PNG)
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-payroll.png')});
+      // Hiring pauses simulation. Confirm through the modal's normal input
+      // handler, since the free-play command channel is blocked until paid.
+      await page.keyboard.press('Shift+Digit4');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(()=>window.payrollFailure || window.payrollReply,undefined,{timeout:10000});
+      const balance=await page.evaluate(async()=>{
+        try {
+          if(window.payrollFailure) throw window.payrollFailure;
+          const {state:paid,crew}=window.payrollReply;
+          if(JSON.stringify(crew)!=='[0,0,1,0]') throw Error('Wrong daily crew');
+          if(paid.note || paid.money!==34 || paid.hiring || paid.defense.unservedCrate)
+            throw Error('Wrong payroll or unfunded construction hint');
+          return paid.money;
+        } finally {window.payrollSession.close();await window.presentation.finish();}
+      });
+      console.log('Reopened payroll with seed reserve, paid balance',balance);
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
       if (process.env.WILD_HUD_PNG) {
         const image=await page.evaluate(async snapshot=>{
           const hud=window.presentation.hud;

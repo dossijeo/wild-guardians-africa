@@ -283,6 +283,7 @@ class LiveWorld {
         game.workers = j.at("workers");
         h.youngWage = j.at("wages").at(0);
         h.olderWage = j.at("wages").at(1);
+        h.hiringReserve = j.value("hiringReserve", 0);
         h.hiring = j.at("hiring");
         h.center = j.at("center");
         h.extra = j.at("extra");

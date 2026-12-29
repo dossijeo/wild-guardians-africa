@@ -179,7 +179,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, emotions, village, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, guide, wages, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
+    publish({actors, emotions, village, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -212,6 +212,7 @@ export function actorStream(
         const key = hiring ? 'hiringNarration' : 'presentation';
         state.tutorial = {[key]: tutorial?.[key] ?? null};
         state.hiring = !!hiring;
+        if (hiring && Number.isInteger(hiringReserve)) state.hiringReserve = hiringReserve;
         if (hiring && Array.isArray(wages)) state.wages = wages.slice(0, 2);
         state.english = !!english;
       }

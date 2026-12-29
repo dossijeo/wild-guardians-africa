@@ -319,6 +319,12 @@ int main() {
         check(!hiring.hire(80) && hiring.count(0)==1, "reject unaffordable standalone hiring");
         ui.begin(); hiring.drawControls(ui,1280,720,40);
         check(hiring.hire(80), "standalone hire uses last visible balance");
+        state["hiringReserve"]=5;
+        check(hiring.apply(state,false), "seed money published");
+        ui.begin(); hiring.drawControls(ui,1280,720,44);
+        check(!hiring.hire(80) && hiring.count(0)==1, "do not spend seed money on wages");
+        ui.begin(); hiring.drawControls(ui,1280,720,45);
+        check(hiring.hire(80), "accept exact cost with seed money left");
         check(!hiring.hire(84) && hiring.leaving() && !hiring.leaveAccepted(), "back opens leave confirmation");
         ui.begin(); hiring.drawControls(ui,1280,720,0);
         check(!hiring.hire(80) && hiring.leaving() && hiring.count(0)==1, "hidden hire cannot confirm leave");

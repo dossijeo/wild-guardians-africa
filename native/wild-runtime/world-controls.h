@@ -29,7 +29,7 @@ struct LiveHud {
     bool available = false, active = false, busy = false, paused = false, hiring = false, center = false,
          raid = false, extra = false;
     int speed = 1;
-    int youngWage = 40, olderWage = 30;
+    int youngWage = 40, olderWage = 30, hiringReserve = 0;
     std::vector<LiveTarget> beasts, crops;
     std::vector<LiveTarget> blessings, repairs;
     // Orden WebGPU: shield, growth, multiply, attack.
@@ -892,7 +892,7 @@ class WorldControls {
         }
         if (id == 80) {
             const auto bill = hireQuote();
-            if (bill.payable(standaloneHiring ? hiringBalance : game->money))
+            if (bill.payable(hireFunds()))
                 action = live.hiring ? "hire" : "extra";
             return true;
         }
@@ -1114,6 +1114,10 @@ class WorldControls {
     wild::campaign::workforce::Quote hireQuote() const {
         return wild::campaign::workforce::quote(crew, live.youngWage, live.olderWage,
                                                 live.hiring ? 0 : std::max(0., game->time));
+    }
+    int hireFunds() const {
+        const int balance = standaloneHiring ? hiringBalance : game->money;
+        return live.hiring ? balance - live.hiringReserve : balance;
     }
     int hireCost() const { return hireQuote().cost; }
     bool pickGround(float x, float y) { return groundAt(x, y, pointX, pointZ); }
@@ -1603,9 +1607,12 @@ class WorldControls {
             const float available = grid.w - 2 * grid.pad;
             const auto bill = hireQuote();
             text((english ? "Cost " : "Coste ") + std::to_string(bill.cost) + "  ·  " +
-                     (english ? "Balance " : "Saldo ") + std::to_string(game->money),
+                     (english ? "Balance " : "Saldo ") + std::to_string(game->money) +
+                     (live.hiring && live.hiringReserve > 0
+                          ? (english ? "  ·  Reserved " : "  ·  Reserva ") + std::to_string(live.hiringReserve)
+                          : std::string{}),
                  W / 2, footer - 14, compactHiring() ? 13.f : 16.f, available,
-                 bill.ended || bill.cost > game->money ? 0x9c2012ff : 0x451e0fff);
+                 bill.ended || bill.cost > hireFunds() ? 0x9c2012ff : 0x451e0fff);
             for (const auto &i : items) {
                 if ((i.id >= 60 && i.id < 64) || (i.id >= 70 && i.id < 74)) {
                     auto r = i.r;
@@ -1613,7 +1620,7 @@ class WorldControls {
                     if (showFocus && liveFocus == i.id)
                         ui.sprite("focus", r.x, r.y, r.w, r.h);
                 } else if (i.id == 80)
-                    button(i, english ? "Confirm" : "Confirmar", true, bill.payable(game->money));
+                    button(i, english ? "Confirm" : "Confirmar", true, bill.payable(hireFunds()));
                 else if (i.id == 81)
                     button(i, english ? "Cancel" : "Cancelar");
                 else if (i.id == 84)

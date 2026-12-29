@@ -2,6 +2,7 @@
 #include "shift.h"
 #include "micro-economy.h"
 #include "view.h"
+#include "wall-defense.h"
 #include <cmath>
 #include <limits>
 
@@ -83,13 +84,56 @@ inline void retire(Json &game) {
     }),plants.end());
 }
 
-inline int minimum(const Json &game) {
-    const auto &p=game.at("plants");
-    const bool resources=!game.at("crates").empty() ||
-        std::any_of(p.begin(),p.end(),[](const auto &row){return row.at("alive")==true && !workforce::present(row,"blessing");});
+inline int cheapestSeed() {
     int seed=model::crops[0].cost;
     for (const auto &crop:model::crops) seed=std::min(seed,crop.cost);
-    return (activeCenter(game)?0:model::centerPrice)+std::min(model::terms.young,model::terms.older)+(resources?0:seed);
+    return seed;
+}
+
+// Once service has been resolved, a null center is a stranded asset, not
+// a day's work. If the last center fell, rebuilding can restore service.
+template<class Usable> inline bool anyProduce(const Json &game,Usable usable) {
+    for (const auto &crate:game.at("crates"))
+        if (!workforce::present(crate,"delivered") && usable(crate)) return true;
+    for (const auto &p:game.at("plants"))
+        if (p.at("alive")==true && !workforce::present(p,"blessing") && usable(p)) return true;
+    return false;
+}
+
+inline bool hasProduce(const Json &game,bool center) {
+    return anyProduce(game,[&](const Json &row) {
+        return !center || workforce::present(row,"centerId");
+    });
+}
+
+// Keep enough cash for the first productive order after paying the crew.
+// Only a standing center makes a wall refund available before sowing.
+inline int startupCost(const Json &game) {
+    const bool center=activeCenter(game)!=nullptr;
+    int seed=hasProduce(game,center)?0:cheapestSeed();
+    if (center && seed) {
+        for (const auto &s:game.at("structures")) {
+            if (s.at("kind")!="wall") continue;
+            seed=std::max(0,seed-walls::refund(s));
+            if (!seed) break;
+        }
+    }
+    return (center?0:model::centerPrice)+seed;
+}
+
+inline int minimum(const Json &game) {
+    return startupCost(game)+std::min(model::terms.young,model::terms.older);
+}
+
+// The normal reserve remains in force for discretionary purchases. Never
+// demand a second wage for restoring basic production in a paid shift.
+inline bool canPlace(const Json &game,bool plant,int price) {
+    const auto balance=workforce::coins(game.at("ledger"));
+    if (balance<price) return false;
+    if (balance-price>=std::min(model::terms.young,model::terms.older)) return true;
+    if (game.at("hiringPaidDay")!=game.at("day")) return false;
+    if (plant) return price==cheapestSeed() && !hasProduce(game,true);
+    return !activeCenter(game) && balance>=startupCost(game);
 }
 
 // Apply only to surviving crops. Sampling order and the persisted draw
@@ -162,10 +206,15 @@ inline void reassignFarm(Json &game,Service service) {
     workforce::rebuildTasks(game,service.find);
 }
 
-inline void beginShift(Json &game,Service service) {
+inline void openHiring(Json &game,Service service) {
     game["hiringPaidDay"]=nullptr;
-    reassignFarm(game,service);
+    workforce::rebuildTasks(game,service.find);
     game.at("pauses").push_back("hiring");
+}
+
+inline void beginShift(Json &game,Service service) {
+    service.bind(game);
+    openHiring(game,service);
 }
 
 inline bool continuePostgame(Json &game,Service service) {
@@ -201,6 +250,8 @@ inline void closeNight(Json &game,Service service) {
     }),workers.end());
     applyWeather(game);
     for (auto key:{"eventPlan","nightPlan","dayPlan"}) game[key]=nullptr;
+    // Price the shift against the current terrain before deciding defeat.
+    service.bind(game);
     if (workforce::coins(game.at("ledger"))<minimum(game)) {
         game["result"]="defeat";
         workforce::publishEvent(game,{{"type","GameOver"}});
@@ -211,7 +262,7 @@ inline void closeNight(Json &game,Service service) {
         workforce::publishEvent(game,{{"type","CampaignWon"}});
         return;
     }
-    beginShift(game,service);
+    openHiring(game,service);
     workforce::publishEvent(game,{{"type","Dawn"},{"completedNights",game.at("completedNights")},{"result",nullptr}});
 }
 } // namespace wild::campaign::dawn

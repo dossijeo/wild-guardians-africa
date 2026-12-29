@@ -24,6 +24,23 @@ int main() try {
             workforce::contains(state.at("pauses"),"hiring")!=(!loss && !won))
             throw std::logic_error("Incorrect campaign outcome");
     }
+    {
+        Json game={{"plants",Json::array()},{"crates",Json::array()},
+                   {"structures",Json::array({{{"kind","center"},{"status","intact"}},
+                                               {{"kind","wall"},{"status","intact"},{"hp",40},{"maxHp",100},{"cost",10}}})}};
+        const int wages=std::min(workforce::model::terms.young,workforce::model::terms.older);
+        const int seed=dawn::cheapestSeed();
+        auto &wall=game.at("structures").back();
+        if (dawn::minimum(game)!=wages+std::max(0,seed-4)) throw std::logic_error("Missed partial refund");
+        wall["hp"]=100;
+        if (dawn::minimum(game)!=wages+std::max(0,seed-10)) throw std::logic_error("Refund also paid payroll");
+        wall["status"]="ruined";
+        if (dawn::minimum(game)!=wages+seed) throw std::logic_error("Spent ruined wall");
+        wall["status"]="intact";
+        game.at("structures").front()["status"]="ruined";
+        if (dawn::minimum(game)!=wages+seed+workforce::model::centerPrice)
+            throw std::logic_error("Counted unavailable salvage");
+    }
     std::string line;
     while (std::getline(std::cin,line)) {
         auto game=Json::parse(line);

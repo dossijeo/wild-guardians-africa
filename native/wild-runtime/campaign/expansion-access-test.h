@@ -84,6 +84,100 @@ void parallelShift(Replay &run,nlohmann::json shift,std::int64_t income) {
     }
 }
 
+// Start the same real two-bank snapshot just before dawn with a balanced
+// test endowment. Gross cash, a reachable seed and a stranded box differ.
+template<class Replay>
+void startupBudget(Replay &run,const nlohmann::json &night) {
+    using Json=nlohmann::json;
+    auto require=[](bool pass,const char *reason) {
+        if (!pass) throw std::runtime_error(std::string("Dawn budget: ")+reason);
+    };
+    struct Case { int money; bool crate; bool noCenter=false,reachable=false; };
+    constexpr Case cases[]={{29,true},{30,true},{34,true},{35,true},{30,false},{35,false},
+                     {64,false},{65,false},{65,true},{829,true},{830,true},{859,true},{860,true},
+                     {829,true,true},{830,true,true},{834,true,true},{835,true,true},{834,false,true},{835,false,true},{30,true,false,true}};
+    for (Case test:cases) {
+        auto slot=night;
+        if (!test.crate) slot["crates"]=Json::array();
+        if (test.noCenter)
+            slot.at("structures").back().update({{"status","ruined"},{"hp",0},{"transitionMicros",0}});
+        if (test.reachable) {
+            const auto &s=slot.at("structures").back();
+            slot.at("crates").front().update({{"x",s.at("x").get<double>()-6},{"z",s.at("z")}});
+        }
+        auto &ledger=slot.at("ledger");
+        auto &grant=ledger.at("entries").at("profit").at("n");
+        grant=std::to_string(std::stoll(grant.get<std::string>())+test.money-workforce::coins(ledger));
+        ledger.at("balance")["n"]=std::to_string(test.money);
+        run.start(slot);
+        auto day=run.send({{"action","advance"},{"seconds",.25}});
+        require(day.at("day")==102,"calendar stopped");
+        const int startup=test.noCenter?(test.crate?800:805):(test.reachable?0:5);
+        if (test.money<30+startup) {
+            require(day.at("result")=="defeat" && day.at("hiring")==false,"unavailable crop counted");
+            continue;
+        }
+        require(day.at("hiring")==true && day.at("hiringReserve")==startup,"wrong start budget");
+        if (test.money==35) {
+            const auto resumed=run.start(run.save());
+            require(resumed.at("hiringReserve")==5,"lost seed on reload");
+        }
+        if (test.money==64) {
+            const auto refused=run.send({{"action","hire"},{"crew",{0,0,1,1}}});
+            require(refused.at("hiring")==true && refused.at("money")==64 && refused.at("note")!="",
+                    "payroll consumed seed money");
+        }
+        const auto paid=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
+        require(paid.at("hiring")==false && paid.at("money")==test.money-30,"minimum hire failed");
+        if (test.crate && !test.noCenter && !test.reachable)
+            require(paid.at("defense").value("unservedCrate",false)==(test.money>=860),"unaffordable hint");
+        if (test.reachable) {
+            require(run.save().at("tasks").size()==1,"lost a reachable pickup");
+        } else if (test.noCenter) {
+            if (test.crate) {
+                const auto before=run.save();
+                const auto &site=slot.at("structures").back();
+                const auto x=site.at("x").get<double>(),z=site.at("z").get<double>();
+                const auto remote=run.send({{"action","center"},{"x",x},{"z",z}});
+                const auto after=run.save();
+                if (test.money>=835) {
+                    require(remote.at("note")=="" && remote.at("money")==5 && after.at("tasks").empty() &&
+                            after.at("crates").front().at("centerId").is_null(),"wrong bank with seed budget");
+                    const auto planted=run.send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z}});
+                    require(planted.at("note")=="" && planted.at("money")==0,"lost seed on other bank");
+                    continue;
+                }
+                require(remote.at("note")=="rejected" && remote.at("money")==test.money-30,
+                        "unreachable crate consumed last funds");
+                for (auto key:{"ledger","structures","tasks","workers","crates","suppressed","nextId"})
+                    require(before.at(key)==after.at(key),"rejected site mutated farm");
+                if (test.money==834) run.start(after);
+            }
+            const auto r=run.send({{"action","center"},{"x",-90.},{"z",22.}});
+            require(r.at("note")=="" && r.at("money")==test.money-830,"missing first center");
+            if (test.crate) require(run.save().at("tasks").size()==1,"missing restored pickup");
+            else {
+                const auto p=run.send({{"action","plant"},{"crop",0},{"x",-87.},{"z",25.}});
+                require(p.at("note")=="" && p.at("money")==0,"missing first seed after center");
+            }
+        } else if (test.money>=829) {
+            const auto r=run.send({{"action","center"},{"x",-90.},{"z",22.}});
+            const bool bought=test.money>=860;
+            require((r.at("note")=="")==bought && r.at("money")==test.money-30-(bought?800:0),
+                    "optional center spent the reserve");
+        } else {
+            const auto &s=slot.at("structures").back();
+            const auto x=s.at("x").get<double>(),z=s.at("z").get<double>();
+            const auto seed=run.send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z}});
+            require(seed.at("note")=="" && seed.at("money")==test.money-35,"could not start farming");
+            const auto repeat=run.send({{"action","plant"},{"crop",0},{"x",x-4},{"z",z}});
+            require(repeat.at("note")=="rejected" && repeat.at("money")==test.money-35,
+                    "second seed spent the reserve");
+        }
+    }
+    std::cout<<"Startup budget: 20 canyon cases with accessible, stranded and missing produce\n";
+}
+
 // Start the alarm on a real carrying frame. The prepared target order and
 // health ensure the local center falls while the distant one survives.
 template<class Replay>
@@ -163,6 +257,7 @@ void lostSupplier(Replay &run,nlohmann::json cargo,nlohmann::json *sample) {
     check(shift.at("hiringPaidDay")==102 && shift.at("tasks").empty() &&
           !workforce::present(shift.at("crates").front(),"centerId"),"payroll reassigned stranded cargo");
     parallelShift(run,shift,income);
+    startupBudget(run,state);
     std::cout<<"Independent farm: drop, loss, 2 reloads, replacement +"<<income<<", stranded through hiring\n";
 }
 

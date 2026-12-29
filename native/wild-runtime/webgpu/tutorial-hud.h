@@ -56,6 +56,9 @@ class TutorialHud {
             const auto &p = t.at(state.at("hiring").get<bool>() ? "hiringNarration" : "presentation");
             if (hiring_) {
                 presentation_.apply(std::nullopt);
+                staff_.live.hiringReserve = state.value("hiringReserve", 0);
+                if (staff_.live.hiringReserve < 0)
+                    return false;
                 if (state.contains("wages")) {
                     const auto &wages = state.at("wages");
                     if (!wages.is_array() || wages.size() != 2)

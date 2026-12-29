@@ -72,7 +72,18 @@ struct Candidate {
     double cost;
 };
 
-std::optional<Candidate> chooseCenter(const Json &game,Point request) {
+// At the last center, spending the seed money is only safe if this very
+// footprint leaves a round trip to a surviving crop or undelivered crate.
+bool restoresProduction(const Json &game,const Plot &plot,Point entrance) {
+    spatial::Foundation proposal{{},{plot.hull},plot.remove};
+    if (!proposal.overlay() || !proposal.clear(entrance)) return false;
+    return dawn::anyProduce(game,[&](const Json &row) {
+        const auto at=location(row);
+        return proposal.clear(at) && std::isfinite(proposal.route(entrance,at));
+    });
+}
+
+std::optional<Candidate> chooseCenter(const Json &game,Point request,bool requireProduce=false) {
     std::optional<Candidate> best;
     for (const auto &v : game.at("villages")) {
         const auto id=v.at("id").get<std::string>();
@@ -104,8 +115,10 @@ std::optional<Candidate> chooseCenter(const Json &game,Point request) {
         } else if (!valid(plot)) continue;
         if (!inLessonRange(game,plot.at)) continue;
         auto entry=location(v.contains("entry")?v.at("entry"):v);
-        const auto cost=plot.route(entry,servicePoint(plot.at,plot.high[0]-plot.at[0]));
-        if (std::isfinite(cost) && (!best || cost<best->cost || (cost==best->cost && id<best->village)))
+        const auto entrance=servicePoint(plot.at,plot.high[0]-plot.at[0]);
+        const auto cost=plot.route(entry,entrance);
+        if (!std::isfinite(cost) || (requireProduce && !restoresProduction(game,plot,entrance))) continue;
+        if (!best || cost<best->cost || (cost==best->cost && id<best->village))
             best=Candidate{std::move(plot),id,culture,cost};
     }
     return best;
@@ -471,7 +484,7 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
     const auto &spec=model::crops[crop];
     const int price=plant ? spec.cost : model::centerPrice;
     const auto &ledger=game.at("ledger");
-    if (workforce::coins(ledger)<price+std::min(model::terms.young,model::terms.older) ||
+    if (!dawn::canPlace(game,plant,price) ||
         ledger.at("entries").contains(command) || workforce::contains(game.at("commandIds"),command)) return false;
     // Keep requests in the active region until the sector streamer can open
     // remote neighborhoods. A missing chunk is never evidence of free space.
@@ -511,7 +524,8 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         if (step=="plant") step="hire";
         commitProps(draft,plot.remove);
     } else {
-        const auto plan=chooseCenter(game,at);
+        const bool requireProduce=workforce::coins(draft.at("ledger"))<dawn::cheapestSeed();
+        const auto plan=chooseCenter(game,at,requireProduce);
         if (!plan) return false;
         auto [x,z]=plan->plot.at;
         const auto nextSequence=game.at("sequence").get<std::uint64_t>();

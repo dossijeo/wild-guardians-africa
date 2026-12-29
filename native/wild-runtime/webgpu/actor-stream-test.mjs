@@ -355,13 +355,15 @@ test('tutorial projects only the selected reading, never the persistent profile'
   const tutorial = {presentation,hiringNarration,profileRecords:['private']};
   s.publish({...state(1,0),tutorial});
   s.present();
-  s.publish({...state(1,0),tutorial,hiring:true}, undefined, true);
+  s.publish({...state(1,0),tutorial,hiring:true,hiringReserve:5}, undefined, true);
   s.present();
   s.publish(state(1,0));
   s.present();
   assert.deepEqual(calls[0].state.tutorial,{presentation});
   assert.equal(calls[0].state.english,false);
   assert.deepEqual(calls[1].state.tutorial,{hiringNarration});
+  assert.equal(calls[1].state.hiringReserve,5);
+  assert.equal(calls[2].state.hiringReserve,undefined);
   assert.equal(calls[1].state.english,true);
   assert.equal('tutorial' in calls[2].state,false);
   s.close();
