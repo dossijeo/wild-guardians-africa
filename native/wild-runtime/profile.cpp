@@ -21,6 +21,7 @@
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 namespace {
+constexpr size_t maxCampaignBytes = 64u * 1024u * 1024u;
 void require(bool ok) {
     if (!ok)
         throw std::runtime_error("Invalid campaign or preferences");
@@ -237,6 +238,8 @@ fs::path Profile::previewPath(const std::string &id) const {
 Campaign Profile::saveCopy(const std::string &snapshot) const {
     // The engine assigns a fresh UUID. Its bootstrap compares serialized
     // spatial state, so even sorting the keys breaks a valid checkpoint.
+    // Never publish a slot that load() cannot read back.
+    require(snapshot.size() <= maxCampaignBytes);
     const auto state = parse(snapshot);
 #ifdef WILD_CPP_HOST
     require(state.value("wildSession", 0) == 1);
@@ -259,7 +262,7 @@ Campaign Profile::saveCopy(const std::string &snapshot) const {
 }
 Campaign Profile::load(const std::string &id) const {
     const auto file = slot(root, id);
-    auto c = decode(bytes(file, 64 * 1024 * 1024));
+    auto c = decode(bytes(file, maxCampaignBytes));
     require(id == c.id);
     c.updated = fs::last_write_time(file).time_since_epoch().count();
     return c;
@@ -268,7 +271,7 @@ Campaign Profile::importCopy(const fs::path &path) const {
     return prepareImport(path)->finish();
 }
 std::unique_ptr<PendingCampaign> Profile::prepareImport(const fs::path &path) const {
-    auto c = decode(bytes(path, 64 * 1024 * 1024));
+    auto c = decode(bytes(path, maxCampaignBytes));
     const auto dest = slot(root, c.id);
     if (fs::exists(dest)) {
         auto existing = load(c.id);

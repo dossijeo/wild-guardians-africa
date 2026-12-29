@@ -142,5 +142,12 @@ int main() {
     check(photos.saveCopy(snapshot).snapshot == snapshot);
     rejects([&] { photos.saveCopy(snapshot); });
     check(callbacks == 1 && photos.load(id).snapshot == snapshot);
+    // Whitespace keeps the JSON valid. A different profile avoids a
+    // duplicate slot rejection masking an oversized write.
+    Profile limited{temp / "oversized"};
+    limited.onCopy = [&](const fs::path &) { ++callbacks; };
+    snapshot.resize(64u * 1024u * 1024u + 1u, ' ');
+    rejects([&] { limited.saveCopy(snapshot); });
+    check(callbacks == 1 && limited.list(damaged).empty() && !damaged);
     std::puts("profile=ok");
 }
