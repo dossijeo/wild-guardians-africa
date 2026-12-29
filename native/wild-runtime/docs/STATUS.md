@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**343 · Horarios y cobro de refuerzos.** La campaña publica en `shiftEnds` los dos finales de turno del calendario. La autoridad y los controles de Windows, Android y WebGPU usan esos plazos para decidir qué perfiles se pueden contratar y calcular el precio. Se redondea una vez sobre el total de la nómina.
+
+Con `WILD_REMOTE_CREW` y la partida de dos aldeas de `WILD_EXPANSION_SAVES`, la prueba de Edge comprueba el saldo y la plantilla un microsegundo antes, en el instante del cierre y un microsegundo después. Con el calendario actual, el último refuerzo mayor de cada turno cuesta una moneda justo antes del cierre. A los 250 segundos ya se rechaza el primer perfil y el segundo aún cuesta cinco monedas. A los 300 se oculta la opción de refuerzos.
+
 **342 · Gestos del guía e importación web.** El guía lee los gestos y las poses de voz desde archivos o regiones del APK. Con `SDL_LOGGING=app=debug`, la línea `Guardian voice poses ready` muestra el tamaño de ambas tablas. En Windows, `--smoke-lesson` con la lección de crecimiento debe iniciar la locución una vez y omitirla al reabrir la lectura. En Android, con la traza activa, `WG_SLOW_RECORD` separa la preparación del dibujo cuando juntos superan 50 ms.
 
 En WebGPU, el selector comprueba cada importación con una sesión temporal antes de crear la ranura. Con `WILD_NATIVE_HARVEST` apuntando a las dos partidas de `--farm-saves`, `play-test.cjs` abre ambas, rechaza una copia sin aldeas y otras dos con un gesto incompleto o caducado. Las tres ranuras válidas se conservan y las cuatro sesiones temporales se cierran. El archivo sin aldeas se rechaza antes de iniciar una sesión.

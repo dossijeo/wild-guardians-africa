@@ -204,7 +204,9 @@ inline Json workdayView(const Json &game, Json actors) {
     return {{"day",game.at("day")},{"nights",game.at("completedNights")},{"time",game.at("time")},
         {"elapsed",game.at("elapsed")},{"money",workforce::coins(game.at("ledger"))},{"center",rules.center},
         {"hiring",workforce::contains(game.at("pauses"),"hiring")},
-        {"extra",rules.center && game.at("hiringPaidDay")==game.at("day") && rules.peaceful},
+        {"extra",rules.center && game.at("hiringPaidDay")==game.at("day") && rules.peaceful &&
+                 game.at("time")<std::max(terms.ends[0],terms.ends[1])},
+        {"shiftEnds",terms.ends},
         {"wages",Json::array({terms.young,terms.older})},{"energy",energyPercent(energy,workforce::model::blessing.maximum)},
         {"raid",rules.raid},{"pauses",game.at("pauses")},{"workers",game.at("workers").size()},
         {"actors",std::move(actors)},{"result",game.at("result")},{"placed",std::move(placed)},

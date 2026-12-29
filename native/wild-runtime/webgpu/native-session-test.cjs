@@ -1007,6 +1007,36 @@ module.exports = async function verifyNative(page, dir) {
         } finally {await next.send({action:'close'});}
       },load('crew'));
       console.log('Native remote hire',JSON.stringify(hire));
+      // Move only the test clock across each cutoff, with the daytime alarm
+      // already resolved. The host publishes the timetable and bills the order.
+      const charges = await page.evaluate(async ({snapshot, targetId}) => {
+        const {campaignChannel} = await import('./campaign-channel.mjs');
+        const source = JSON.parse(snapshot), charges = [];
+        for (const [time, profile, expected] of [
+          [249.999999,2,1], [250,2,0], [250.000001,2,0], [250,3,5],
+          [299.999999,3,1], [300,3,0], [300.000001,3,0]
+        ]) {
+          const copy = {...source, time, elapsed: source.elapsed - source.time + time,
+                        dayPlan: {...source.dayPlan, done: true}};
+          const channel = campaignChannel({initialTerrain:false});
+          try {
+            const {state: start} = await channel.send({action:'start', snapshot:JSON.stringify(copy)});
+            if (start.note || start.time !== time || JSON.stringify(start.shiftEnds) !== '[250,300]' ||
+                start.extra !== (time < 300)) throw Error('Wrong reinforcement window at '+time);
+            const crew = [0,0,0,0];
+            crew[profile] = 1;
+            const {state: end} = await channel.send({action:'extra', targetId, crew});
+            const paid = start.money - end.money;
+            if (paid !== expected || (expected ? end.note : end.note !== 'rejected') ||
+                end.workers !== start.workers + Number(expected > 0))
+              throw Error('Wrong reinforcement at '+time+' for profile '+profile+': '+paid+' '+end.note);
+            charges.push(paid);
+            await channel.send({action:'close'});
+          } finally { channel.terminate(); }
+        }
+        return charges;
+      }, {snapshot:load('crew'), targetId:hire.center});
+      console.log('Native shift boundary charges',JSON.stringify(charges));
       // Exercise the WebAssembly HUD, not just the native channel above.
       // Select the remote center on the map, then verify the saved assignment.
       const sheet = await page.evaluate(async ({snapshot,paid,target}) => {

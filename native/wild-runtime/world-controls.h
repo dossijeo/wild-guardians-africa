@@ -34,6 +34,7 @@ struct LiveHud {
          raid = false, extra = false;
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
+    wild::campaign::workforce::ShiftEnds shiftEnds = wild::campaign::workforce::referenceShifts;
     std::vector<LiveTarget> beasts, crops, harvest, staffCenters;
     std::vector<LiveTarget> blessings, repairs, removals, wood;
     struct BlessingTerms { int growth, harvest, wall, neighbor; };
@@ -998,7 +999,7 @@ class WorldControls {
         }
         if (id >= 70 && id < 74) {
             int i = id - 70;
-            if ((live.hiring || game->time < wild::campaign::workforce::ends[i]) && crew[i] < 999)
+            if ((live.hiring || game->time < live.shiftEnds[i % 2]) && crew[i] < 999)
                 crew[i]++;
             return true;
         }
@@ -1260,7 +1261,7 @@ class WorldControls {
     }
     wild::campaign::workforce::Quote hireQuote() const {
         return wild::campaign::workforce::quote(crew, live.youngWage, live.olderWage,
-                                                live.hiring ? 0 : std::max(0., game->time));
+                                                live.hiring ? 0 : std::max(0., game->time), live.shiftEnds);
     }
     int crewReserve() const { return live.hiring ? live.hiringReserve : live.extraReserve; }
     int hireFunds() const {

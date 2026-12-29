@@ -61,7 +61,7 @@ inline constexpr FarmPower farmPower{$farm_power};
 inline constexpr double spellSeconds[] = {$durations};
 inline constexpr double shieldRadius=$shield_radius, shieldCooldown=$shield_cooldown;
 inline constexpr double gestureEnd = $gesture_end;
-inline constexpr Terms terms{$terms};
+inline constexpr Terms terms{$terms, {calendar::maleEnd, calendar::femaleEnd}};
 inline constexpr double runThreshold = $run_threshold;
 inline constexpr double workerRadius = $worker_radius;
 inline constexpr double exitSeconds = $exit_seconds;

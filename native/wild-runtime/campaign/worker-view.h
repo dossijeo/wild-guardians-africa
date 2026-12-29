@@ -9,10 +9,7 @@ struct FarmMarkers { double sow, drop, pick, pour, end; };
 struct WorkerClips { const char *profile; double speed; bool bonus; Clip clips[count]; FarmMarkers markers; };
 #include "hiring-data.inc"
 inline constexpr int wageFloor=minimumWage(terms.young,terms.older);
-// The lightweight quotation header is also used by clients without campaign data.
-static_assert(ends[0]==calendar::maleEnd && ends[2]==calendar::maleEnd &&
-              ends[1]==calendar::femaleEnd && ends[3]==calendar::femaleEnd,
-              "Update the shared hiring schedule and invoice denominator");
+static_assert(invoicePeriod(terms.ends) > 0, "Shift lengths exceed invoice arithmetic");
 
 // The same work duration drives the task and its animation. Picking up an
 // existing crate uses the harvest clip, but has a shorter service time.

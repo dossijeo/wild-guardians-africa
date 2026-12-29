@@ -565,6 +565,14 @@ int main() {
     check(c.testHireCost() == 40, "full day young wage");
     g.time = 100;
     check(c.testHireCost() == 24, "prorated young wage");
+    wild::readShiftEnds(c.live,nlohmann::json{{"shiftEnds",{200,280}}});
+    check(c.testHireCost() == 20, "server shift sets prorated fee");
+    g.time = 200;
+    press(70);
+    check(c.crew[0] == 1, "cannot increase a closed shift");
+    wild::readShiftEnds(c.live,nlohmann::json::object());
+    g.time = 100;
+    check(c.testHireCost() == 24, "reference session does not inherit last shift");
     press(71);
     press(72);
     press(73);

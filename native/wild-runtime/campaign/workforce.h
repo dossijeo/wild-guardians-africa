@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,7 +14,16 @@ namespace wild::campaign::workforce {
 // Slots in player commands and in the HUD. The simulation allocates the
 // older profiles first, preserving the order used in campaign saves.
 using Crew = std::array<int, 4>;
-inline constexpr Crew ends{250, 300, 250, 300};
+// Male and female shifts are the same for both age groups. Only the
+// comparison host and standalone controls lack a campaign timetable.
+using ShiftEnds = std::array<int, 2>;
+inline constexpr ShiftEnds referenceShifts{250, 300};
+inline constexpr std::int64_t invoicePeriod(ShiftEnds shifts) {
+    if (shifts[0] <= 0 || shifts[1] <= 0) return 0;
+    const auto period = std::lcm<std::int64_t>(shifts[0], shifts[1]);
+    // The decimal boundary check below accumulates up to ten times the rate.
+    return period <= std::numeric_limits<std::int64_t>::max() / std::numeric_limits<int>::max() / 10 ? period : 0;
+}
 inline constexpr Crew allocationOrder{2, 3, 0, 1};
 inline constexpr std::array<const char *, 4> names{"youngMale", "youngFemale", "olderMale", "olderFemale"};
 
@@ -26,15 +36,14 @@ struct Quote {
     bool payable(int balance) const { return count > 0 && !ended && cost <= balance; }
 };
 
-// A fraction of a shift is discounted on the whole invoice. Both shifts
-// divide 1500. For a decimal time T the discount is floor(T * rate / 1500).
+// Discount the whole invoice once. The common period is the least
+// common multiple of the two shift durations.
 // Only calculate decimal digits when rounding could change the last coin.
-inline std::int64_t discount(double time, std::int64_t rate) {
+inline std::int64_t discount(double time, std::int64_t rate, std::int64_t period) {
     if (!rate || time == 0) return 0;
     const auto product = time * double(rate);
-    const auto approx = std::int64_t(product / 1500);
-    if (product < 1000.) return 0;
-    if (std::abs(std::remainder(product, 1500.)) > 2 * product * std::numeric_limits<double>::epsilon())
+    const auto approx = std::int64_t(product / double(period));
+    if (std::abs(std::remainder(product, double(period))) > 2 * product * std::numeric_limits<double>::epsilon())
         return approx;
     char text[48];
     auto result = std::to_chars(text, text + sizeof(text), time, std::chars_format::fixed);
@@ -44,27 +53,29 @@ inline std::int64_t discount(double time, std::int64_t rate) {
     if (point != result.ptr)
         for (auto p = result.ptr; p != point + 1;)
             fraction = (fraction + (*--p - '0') * rate) / 10;
-    return (std::int64_t(time) * rate + fraction) / 1500;
+    return (std::int64_t(time) * rate + fraction) / period;
 }
 
-inline Quote quote(const Crew &crew, int young, int older, double time) {
-    if (!std::isfinite(time) || time < 0 || young < 0 || older < 0)
+inline Quote quote(const Crew &crew, int young, int older, double time, ShiftEnds shifts = referenceShifts) {
+    const auto period = invoicePeriod(shifts);
+    if (!period || !std::isfinite(time) || time < 0 || young < 0 || older < 0)
         throw std::invalid_argument("Invalid hiring conditions");
     Quote result;
     std::int64_t full = 0, rate = 0;
     for (unsigned i = 0; i < crew.size(); ++i) {
         if (crew[i] < 0 || crew[i] > 999) throw std::invalid_argument("Invalid worker count");
         result.count += crew[i];
-        if (time >= ends[i]) {
+        const auto end = shifts[i % 2];
+        if (time >= end) {
             if (crew[i]) result.ended = true;
             continue;
         }
         const auto wage = std::int64_t(crew[i]) * (i < 2 ? young : older);
         full += wage;
-        rate += wage * (1500 / ends[i]);
+        if (full > std::numeric_limits<int>::max()) throw std::overflow_error("Hiring cost out of range");
+        rate += wage * (period / end);
     }
-    if (full > std::numeric_limits<int>::max()) throw std::overflow_error("Hiring cost out of range");
-    result.cost = int(full - discount(time, rate));
+    result.cost = int(full - discount(time, rate, period));
     return result;
 }
 

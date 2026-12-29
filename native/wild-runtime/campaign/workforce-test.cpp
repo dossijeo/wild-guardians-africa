@@ -5,6 +5,16 @@ using namespace wild::campaign::workforce;
 
 // The reference runner supplies the same campaign inputs to both implementations.
 int main() {
+    // Alternative working day. Charge a single rounded invoice even if
+    // neither shift divides the previous timetable's common denominator.
+    constexpr ShiftEnds hours{240, 280};
+    static_assert(invoicePeriod(hours) == 1680 && !invoicePeriod({0, 280}));
+    const auto price = [&](double t) { return quote({1,1,1,1}, 40, 30, t, hours); };
+    if (price(120).cost != 75 || price(std::nextafter(120., 0.)).cost != 76 ||
+        price(std::nextafter(120., 121.)).cost != 75 || !price(240).ended ||
+        quote({0,1,0,1}, 40, 30, 240, hours).cost != 10 ||
+        quote({0,0,0,1}, 40, 30, 279, hours).ended ||
+        !quote({0,0,0,1}, 40, 30, 280, hours).ended) return 4;
     Crew crew;
     int young, older;
     size_t n;

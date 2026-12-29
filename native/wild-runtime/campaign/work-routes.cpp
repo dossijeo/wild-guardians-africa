@@ -34,7 +34,7 @@ double rank(Key n) {
 bool onDuty(const Json &game,const Json &w) {
     if (present(w,"incapacitated") || w.at("contractDay")!=game.at("day") || present(w,"seekingShelter")) return false;
     for (size_t i=0;i<names.size();++i)
-        if (w.at("profile")==names[i]) return game.at("time")<ends[i];
+        if (w.at("profile")==names[i]) return game.at("time")<model::terms.ends[i%2];
     throw std::invalid_argument("Unknown shift");
 }
 
@@ -701,7 +701,7 @@ void WorkRoutes::advanceMicros(Json &game,Arrivals &arrivals,std::uint64_t &next
     while (delta>0) {
         const auto now=ticks(game.at("time"));
         Tick dt=std::min<Tick>(100'000,delta);
-        for (double end:ends) if (now<ticks(end)) dt=std::min(dt,ticks(end)-now);
+        for (double end:model::terms.ends) if (now<ticks(end)) dt=std::min(dt,ticks(end)-now);
         for (const auto &effect:game.at("spells")) {
             const auto remaining=ticks(effect.at("remaining"));
             if (remaining>0) dt=std::min(dt,remaining);
@@ -722,7 +722,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simt
     elapsed=at;
     const auto now=simtime::ticks(time);
     time=simtime::seconds(now+delta);
-    for (double end:ends) if (now+delta==simtime::ticks(end)) changed();
+    for (double end:model::terms.ends) if (now+delta==simtime::ticks(end)) changed();
     const double seconds=simtime::seconds(delta);
     if (now<model::calendar::daySeconds*simtime::second && grow(game,seconds,fertility)) changed();
     moveGates(game,delta);

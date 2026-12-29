@@ -69,6 +69,9 @@ class Tables(unittest.TestCase):
         self.assertEqual((calendar["male_end"], calendar["female_end"]), (250, 300))
         self.assertEqual((calendar["morning"], calendar["daylight_span"]), (115, 420))
         self.assertEqual((calendar["night_start"], calendar["night_span"]), (323, 225))
+        self.balance["workers"].update(male_shift_end="16:41", female_shift_end="18:17")
+        shifts = TOOLS["calendar"](self.balance, candidate, active)
+        self.assertEqual((shifts["male_end"], shifts["female_end"]), (240, 280))
         self.balance["raids"]["night_window"] = ["20:05", "04:05"]
         changed = TOOLS["calendar"](self.balance, candidate, active)
         self.assertEqual((changed["night_start"], changed["night_span"]), (325, 200))

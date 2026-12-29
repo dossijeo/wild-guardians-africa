@@ -30,6 +30,7 @@ class ActionHud {
             live.extra = h.value("extra", false);
             live.raid = h.value("raid", false);
             live.message = h.value("note", std::string{});
+            readShiftEnds(live, h);
             if (h.contains("wages")) {
                 live.youngWage = h.at("wages").at(0);
                 live.olderWage = h.at("wages").at(1);

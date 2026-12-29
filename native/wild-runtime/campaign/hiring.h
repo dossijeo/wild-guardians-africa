@@ -10,6 +10,7 @@ using Json = nlohmann::json;
 struct Terms {
     int young, older;
     double dailyRun;
+    ShiftEnds ends = referenceShifts;
 };
 
 enum class HireResult { accepted, duplicate, unavailable, closedCenter, empty, expired, insufficient };
@@ -62,7 +63,7 @@ inline HireResult plan(const Json &game, const HireOrder &order, Terms terms, Ro
         (!order.additional && paid)) return HireResult::duplicate;
     const double time = order.additional ? game.at("time").get<double>() : 0.;
     if (order.additional) {
-        if (!paid || present(game,"raid") || present(game,"result") || time >= *std::max_element(ends.begin(),ends.end())) return HireResult::unavailable;
+        if (!paid || present(game,"raid") || present(game,"result") || time >= std::max(terms.ends[0],terms.ends[1])) return HireResult::unavailable;
         for (const auto &p : pauses)
             if (p != "menu" && p != "tutorial-action") return HireResult::unavailable;
     } else if (!contains(pauses, "hiring")) return HireResult::unavailable;
@@ -79,7 +80,7 @@ inline HireResult plan(const Json &game, const HireOrder &order, Terms terms, Ro
     }
     if (order.additional && !byId.count(order.center)) return HireResult::closedCenter;
     Roster next;
-    next.bill = quote(order.selection, terms.young, terms.older, time);
+    next.bill = quote(order.selection, terms.young, terms.older, time, terms.ends);
     if (!next.bill.count) return HireResult::empty;
     if (next.bill.ended) return HireResult::expired;
     if (coins(ledger) < next.bill.cost) return HireResult::insufficient;

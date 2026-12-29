@@ -3,6 +3,22 @@
 #include <unordered_set>
 
 namespace wild {
+template <class Json> void readShiftEnds(LiveHud &h, const Json &state) {
+    using namespace campaign::workforce;
+    const auto it = state.find("shiftEnds");
+    if (it == state.end()) {
+        h.shiftEnds = referenceShifts;
+        return;
+    }
+    if (!it->is_array() || it->size() != 2) throw std::invalid_argument("Invalid shift schedule");
+    for (const auto &end : *it)
+        if (!end.is_number_integer() || end <= 0 || end > std::numeric_limits<int>::max())
+            throw std::invalid_argument("Invalid shift end");
+    const auto shifts = it->template get<ShiftEnds>();
+    if (!invoicePeriod(shifts)) throw std::invalid_argument("Invalid shift period");
+    h.shiftEnds = shifts;
+}
+
 template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &d, Height height) {
     d.at("unlocked").get_to(h.unlocked);
     d.at("enabled").get_to(h.enabled);
