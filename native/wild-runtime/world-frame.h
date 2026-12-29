@@ -56,6 +56,7 @@ struct WorldActor {
             Step to = Step::none;
             float age = 0, target = 0, time = 0;
         } redirect{};
+        bool otherFoot = false; // Presentation phase only, carried through one run.
         bool pickupDash = false; // Direct escape while lifting, never a delayed gate restart.
     } step{};
     float sociability() const { return (temperament & 255) / 255.f; }

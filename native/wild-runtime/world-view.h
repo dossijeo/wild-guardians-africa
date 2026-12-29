@@ -124,6 +124,7 @@ class WorldView {
 
   public:
     WorldRenderer renderer;
+    void setTutorialDensity(float density) { tutorial.panel().setDensity(density); }
     bool active = false;
     float gardenOpacity() const { return reveal.gardenOpacity(); }
     int campaignMovie() const { return live.movie(); }

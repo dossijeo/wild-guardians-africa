@@ -216,6 +216,17 @@ struct Screen {
             return false;
         // A gesture takes over from the current view, even halfway through a guided flight.
         const auto seq = actors.tutorial.goal ? actors.tutorial.goal->sequence : 0;
+        if (action == 7) {
+            // Escape drops the site. Keep the last orbit, before temporary
+            // roof clearance, unless a newer manual gesture already owns it.
+            if (!seq || travel.sequence != seq || !actors.flight) return false;
+            if (manualSequence != seq) {
+                manualCamera = orbitCamera;
+                cameraDirty = false;
+            }
+            manualSequence = 0;
+            return true;
+        }
         auto cam = manualCamera && manualSequence == seq ? *manualCamera : orbitCamera;
         switch (action) {
         case 1: wild::panCamera(cam, homeX, homeZ, dx, dy); break;

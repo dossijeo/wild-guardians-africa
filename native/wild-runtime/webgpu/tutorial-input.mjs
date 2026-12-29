@@ -19,7 +19,13 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   }
   function place(kind, point) {
     if (!tool || current || pending || closed) return;
-    if (kind === 3) return submit({action: 'tutorialGuide', toolKind: tool});
+    if (kind === 3) {
+      // A repeated shortcut gets a new sequence even for the same site.
+      // Let the current reach finish before accepting another focus request.
+      const weight = active && site ? hud.guideFlight?.() : -1;
+      if (weight >= 0 && weight < 1000) return;
+      return submit({action: 'tutorialGuide', toolKind: tool});
+    }
     if (kind === 5) {
       site = null;
       active = false;
@@ -192,6 +198,8 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
           site && k === 'enter' ? 4 : active && k === 'escape' ? 5 : 0;
       if (kind) {
         e.preventDefault();
+        // Hold the guide orbit before placement clears its sequence.
+        if (kind === 5 && site) hud.camera?.(7);
         place(kind);
       }
       return;

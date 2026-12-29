@@ -607,6 +607,7 @@ int main(int argc, char **argv) {
 #endif
     NightSmoke nightProbe;
     const char *nightPath = nullptr;
+    bool smokeEnglish = false;
     bool smoke = false;
     bool smokeInput = false, smokeGarden = false, smokeOpening = false, skipOpening = false;
     for (int i = 1; i < argc; ++i) {
@@ -626,7 +627,9 @@ int main(int argc, char **argv) {
             nightProbe.expectedPick = !std::strcmp(argv[i], "--smoke-harvest-before") ? 1 : 0;
             nightPath = argv[++i];
         }
-        else if (std::strcmp(argv[i], "--smoke-lesson") == 0 && !nightPath && i + 1 < argc) {
+        else if ((!std::strcmp(argv[i], "--smoke-lesson") || !std::strcmp(argv[i], "--smoke-lesson-en")) &&
+                 !nightPath && i + 1 < argc) {
+            smokeEnglish = !std::strcmp(argv[i], "--smoke-lesson-en");
             nightProbe.lesson = true;
             nightPath = argv[++i];
         }
@@ -671,6 +674,8 @@ int main(int argc, char **argv) {
         return 1;
     if (smokeInput)
         app.wildMenu.reduced = true;
+    if (nightProbe.lesson)
+        app.wildMenu.english = smokeEnglish;
     if (smokeGarden || smokeOpening || nightPath) {
         try {
             const auto temp = std::filesystem::temp_directory_path() /
@@ -681,7 +686,7 @@ int main(int argc, char **argv) {
             test.root = temp;
             app.profile.root = temp;
             if (nightPath)
-                app.loading.begin(app.profile, LoadingScreen::Source::Import, Preferences{}, {},
+                app.loading.begin(app.profile, LoadingScreen::Source::Import, Preferences::from(app.wildMenu), {},
                                   std::filesystem::u8path(nightPath), false);
             else
                 app.loading.begin(app.profile, smokeOpening ? LoadingScreen::Source::Village : LoadingScreen::Source::New,
@@ -723,6 +728,8 @@ int main(int argc, char **argv) {
                 fail("tamaño de ventana");
                 return 1;
             }
+            if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED)
+                app.world.setTutorialDensity(SDL_GetWindowDisplayScale(app.window));
             if (pixelW > 0 && pixelH > 0)
                 app.wildMenu.resize(pixelW, pixelH);
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
@@ -941,8 +948,10 @@ int main(int argc, char **argv) {
         const Uint64 loadStart = trace.now();
         if (app.loading.active) {
             try {
-                if (app.loading.poll() && !smokeGarden)
+                if (app.loading.poll() && !smokeGarden) {
+                    app.world.setTutorialDensity(SDL_GetWindowDisplayScale(app.window));
                     app.world.begin(app.loading.snapshot(), app.loading.nightFactor());
+                }
                 app.world.poll();
             } catch (const std::exception &e) {
                 app.loadingFailed(e);

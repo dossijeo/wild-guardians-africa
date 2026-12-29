@@ -36,6 +36,7 @@ struct LiveHud {
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
     bool suggestPlanting = false;
+    int raidWave = -1;
     HudClock dayClock;
     wild::campaign::workforce::ShiftEnds shiftEnds = wild::campaign::workforce::referenceShifts;
     std::vector<LiveTarget> beasts, crops, harvest, staffCenters;
@@ -662,7 +663,7 @@ class WorldControls {
         const bool held = mouse || touchCount() || livePointer || rotateKeys[0] || rotateKeys[1] ||
                           arrows[0] || arrows[1] || arrows[2] || arrows[3];
         const bool blocked = held || modal() || tool || cameraFocus.moving();
-        if (live.active && eventFrame.notify(live.raid,!live.beasts.empty(),blocked || live.paused))
+        if (live.active && eventFrame.notify(live,camera,width,height,blocked || live.paused))
             focusRaid();
         if (blocked) eventFrame.cancel();
         if (cameraFocus.moving())

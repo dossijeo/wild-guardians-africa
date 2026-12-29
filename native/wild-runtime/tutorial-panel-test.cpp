@@ -121,6 +121,32 @@ int main(int argc, char **argv) {
             CHECK(p.resolved(request->ticket));
             CHECK(p.view()->text == record.text);
         }
+    for (const auto &record : records) {
+        TutorialPresentation reading;
+        reading.apply(TutorialView{record.id, record.variant, record.lang, record.text, true, true});
+        TutorialPanel mobile(reading);
+        mobile.setDensity(2.625f);
+        const auto layout = mobile.prepare(2424, 1080, 2100, false);
+        CHECK(layout.portrait().w >= 390 && mobile.fontSize() >= 38);
+        CHECK(layout.origin.x >= 0 && layout.origin.x + layout.origin.w <= mobile.panel().x);
+        CHECK(mobile.panel().x + mobile.panel().w < 2100 && mobile.skipButton().w > 120);
+        CHECK(mobile.prepare(2424, 1080, 2100, true).origin.x == layout.origin.x);
+        mobile.resize(960, 540, 778);
+        CHECK(mobile.guardian().x >= 0 && mobile.panel().x + mobile.panel().w < 778);
+        CHECK(mobile.panel().y > 0 && mobile.pageCount() > 0);
+        // Return to the phone surface and tap beyond the old 65 px hitbox.
+        CHECK(mobile.prepare(2424, 1080, 2100, false).reading);
+        const auto skip = mobile.skipButton();
+        SDL_Event tap{};
+        tap.type = SDL_EVENT_FINGER_DOWN;
+        tap.tfinger.fingerID = 37;
+        tap.tfinger.x = (skip.x + .8f * skip.w) / 2424.f;
+        tap.tfinger.y = (skip.y + skip.h * .5f) / 1080.f;
+        CHECK(!mobile.event(tap));
+        tap.type = SDL_EVENT_FINGER_UP;
+        auto dismissed = mobile.event(tap);
+        CHECK(dismissed && dismissed->skip && !mobile.event(tap));
+    }
     TutorialPresentation p;
     p.apply(TutorialView{"intro", "", "es", "Texto", true});
     TutorialPanel panel(p);
@@ -128,6 +154,13 @@ int main(int argc, char **argv) {
     CHECK(!panel.prepare(1280, 239, 0, false).reading);
     CHECK(panel.prepare(1280, 720, 920, false).reading);
     CHECK(panel.panel().x + panel.panel().w <= 920.f);
+    CHECK(panel.guardian().w > 200 && panel.fontSize() >= 20);
+    panel.resize(1920, 1080);
+    const auto normal = panel.guardian();
+    panel.setDensity(2);
+    CHECK(panel.guardian().w > normal.w && panel.fontSize() >= 30);
+    panel.setDensity(1);
+    CHECK(panel.guardian().w == normal.w);
     panel.resize(390, 844);
     std::string longText;
     for (int i = 0; i < 180; ++i)

@@ -272,7 +272,7 @@ inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noex
         (a.step.from==Step::water || a.step.from==Step::harvest) && p.step.from==a.step.from &&
         a.step.redirect.to==Step::none
             ? resumedWork(a.step.from, workerStep(p.clip), workerStep(a.clip), p.step.age) :
-        a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;
+        a.step.from==Step::box && p.clip=="idle" && !a.step.pickupDash ? releaseAge(p.load.release) : 0.f;
     a.step.age += (start - a.step.age)*tail;
     // Keep the established alarm interpolation in interruptWork.
     if (a.step.pickupDash) return;
@@ -331,7 +331,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
                                p.load.release>0 && p.load.release<1;
         if (a.clip=="idle" && (waiting || releasing) && travel==0 && span<=.125f) {
             a.load=p.load;
-            if (waiting) {
+            if (waiting && !p.load.release) {
                 a.load.lastPhase=p.step.phase;
                 a.load.planted=p.step.planted;
             }
@@ -343,6 +343,16 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
             return;
         }
         if (a.clip!="run") return;
+        // A route may open before the hands have finished releasing.
+        // Freeze the displayed Idle subframe as the origin of this dash.
+        if (releasing && !resumeOnly && span<=.125f && (span>0 || travel==0)) {
+            const float age=travel>0 ? span : 0.f;
+            a.load=p.load;
+            a.step={Step::box,p.time,a.time+stepDuration(Step::box,Step::run)-.035f-age,
+                    age,p.load.planted,Step::box,p.step.haltAge,p.step.haltTarget};
+            a.step.pickupDash=true;
+            return;
+        }
         if (waiting && travel==0 && p.time==a.time) {
             a.step=p.step;
             a.load=p.load;
@@ -365,6 +375,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         const bool resume = p.clip=="run" && p.step.pickupDash && p.step.from==Step::box &&
             p.step.age<stepDuration(Step::box,Step::run) && (span>0 || (travel==0 && p.time==a.time));
         if (!start && !resume) return;
+        if (resume && p.load.release>0) a.load=p.load;
     }
     projectStep(a,p,span);
     if (pathLook) followPath(a,p,span,dx*dx+dz*dz);

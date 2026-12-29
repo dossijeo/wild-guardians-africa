@@ -314,7 +314,11 @@ struct CratePoses {
             const auto frame = normal.mix < .5f ? normal.a : normal.b;
             return {frame, rise + unsigned(step + .5f) * loaded, ease(a.load.planted)};
         }
-        if (a.clip == "idle" && a.load.release > 0 && a.load.release < 1) {
+        return a.clip == "idle" ? releasePose(a,normal) : normal;
+    }
+    Sample releasePose(const WorldActor &a, Sample normal) const noexcept {
+        const auto standing = rise + riseSteps * loaded;
+        if (a.load.release > 0 && a.load.release < 1) {
             float t = a.load.release;
             if (t < .34f) {
                 unsigned k = unsigned(std::clamp(a.load.lastPhase * 30.f + .5f, 0.f, 87.f));

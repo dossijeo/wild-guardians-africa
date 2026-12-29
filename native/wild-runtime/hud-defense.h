@@ -41,6 +41,7 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     d.at("cost").get_to(h.cost);
     h.seedPrices.fill(0);
     if (d.contains("seedPrices")) d.at("seedPrices").get_to(h.seedPrices);
+    h.raidWave = d.value("waveIndex", -1);
     h.canCenter = d.at("canCenter");
     h.unservedCrate = d.value("unservedCrate",false);
     h.canWall = d.at("canWall");

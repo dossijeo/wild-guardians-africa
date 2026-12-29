@@ -26,7 +26,16 @@ struct TutorialLayout {
 class TutorialPanel {
     TutorialPresentation &presentation_;
     int w_ = 1, h_ = 1, page_ = 0, held_ = 0;
-    float dockLeft_ = 0;
+    float dockLeft_ = 0, density_ = 1, scale_ = 1;
+    // The HUD is already scaled. The portrait, flight anchor and dialogue
+    // are drawn in surface pixels. WebGPU supplies CSS pixels directly.
+    static float dialogueScale(int w, int h, float dock, float density) {
+        const float available = dock > 0 ? dock : w * .8f;
+        const float preferred = std::max({20.f / 17.f, h / 780.f, density * (15.f / 17.f)});
+        return std::clamp(std::min({preferred, h / 390.f, available / 620.f}), 14.f / 17.f, preferred);
+    }
+    static bool compact(int w, int h, float dock) { return w < 690 || h > w || (dock > 0 && dock < 490); }
+    bool compact() const { return compact(w_, h_, dockLeft_); }
     SDL_FingerID finger_ = 0;
     bool touch_ = false;
     std::optional<TutorialView> layout_;
@@ -46,7 +55,7 @@ class TutorialPanel {
         auto r = panel();
         const auto maxChars =
             std::max<std::size_t>(10, static_cast<std::size_t>(textWidth() / (fontSize() * .565f)));
-        const int linesPerPage = std::max(1, int((r.h - 22) / lineHeight()));
+        const int linesPerPage = std::max(1, int((r.h - 22 * scale_) / lineHeight()));
         std::istringstream input(presentation_.view()->text);
         std::string word, line;
         std::vector<std::string> lines;
@@ -105,10 +114,17 @@ class TutorialPanel {
 
   public:
     explicit TutorialPanel(TutorialPresentation &p) : presentation_(p) {}
+    void setDensity(float density) {
+        if (!(density > 0) || density == density_) return;
+        density_ = density;
+        resize(w_, h_, dockLeft_);
+    }
     void resize(int w, int h, float dockLeft = 0) {
         w = std::max(1, w);
         h = std::max(1, h);
-        if (w == w_ && h == h_ && dockLeft_ == dockLeft)
+        const float scale = compact(w, h, dockLeft)
+            ? 1.f : dialogueScale(w, h, dockLeft, density_);
+        if (w == w_ && h == h_ && dockLeft_ == dockLeft && scale_ == scale)
             return;
         // A new message can arrive with a resize. Only restore the reading
         // offset of the same message, never that of the previous one.
@@ -122,6 +138,7 @@ class TutorialPanel {
                 while (words >> word)
                     ++oldWords;
             }
+        scale_ = scale;
         dockLeft_ = dockLeft;
         w_ = w;
         h_ = h;
@@ -142,16 +159,26 @@ class TutorialPanel {
             seen += count;
         }
     }
-    float fontSize() const { return w_ < 960 ? 14.f : 17.f; }
-    float lineHeight() const { return fontSize() + 4; }
+    float fontSize() const { return compact() ? 14.f : 17.f * scale_; }
+    float lineHeight() const { return fontSize() + 4 * scale_; }
     bool stacked() const {
         return w_ < 690 || h_ > w_ || (dockLeft_ > 0 && dockLeft_ < guideSizeBasic() + 246.f);
     }
     float guideSizeBasic() const { return std::clamp(h_ * .24f, 102.f, 204.f); }
     float guideSize() const {
-        return stacked() ? std::clamp(.24f * w_, 70.f, 108.f) : std::clamp(h_ * .24f, 102.f, 204.f);
+        if (!compact()) return std::min(h_ * .38f, 178.f * scale_);
+        return stacked() ? std::clamp(.24f * w_, 70.f, 108.f) : guideSizeBasic();
     }
     TutorialPanelRect panel() const {
+        const float k = scale_;
+        if (!compact()) {
+            const float right = (dockLeft_ > 0 ? dockLeft_ : w_ * .8f) - 12 * k;
+            const float left = guideSize() + 8 * k;
+            const float width = std::min(680 * k, right - left);
+            const float height = 108 * k;
+            return {std::min(right - width, (w_ - width) * .5f + guideSize() * .5f),
+                    h_ - height - 12 * k, width, height};
+        }
         const float side =
             h_ > w_ * 1.08f ? std::clamp(w_ * .20f, 60.f, 82.f) : std::clamp(w_ * .15f, 96.f, 128.f);
         const float right = stacked() ? w_ - side - 16.f : (dockLeft_ > 0 ? dockLeft_ - 12.f : w_ - 272.f);
@@ -178,7 +205,7 @@ class TutorialPanel {
     }
     TutorialPanelRect skipButton() const {
         auto r = panel();
-        return {r.x, r.y, canSkip() ? 65.f : 0.f, r.h};
+        return {r.x, r.y, canSkip() ? 65.f * scale_ : 0.f, r.h};
     }
     TutorialPanelRect button() const {
         auto r = panel();
@@ -188,7 +215,7 @@ class TutorialPanel {
     float dock() const { return dockLeft_; }
     float textWidth() const {
         auto r = button();
-        return std::max(50.f, r.w - std::min(108.f, r.w * .10f + 42.f));
+        return std::max(50.f, r.w - std::min(108.f * scale_, r.w * .10f + 42.f * scale_));
     }
     float firstLine(std::size_t count) const {
         const auto r = panel();
@@ -210,22 +237,23 @@ class TutorialPanel {
         auto r = panel(), b = button();
         const auto &v = *presentation_.view();
         ui.sprite("panel", r.x, r.y, r.w, r.h);
+        const float k = scale_;
         float y = firstLine(pages_[page_].size());
         for (const auto &line : pages_[page_]) {
-            ui.text(line, b.x + b.w * .5f - 14.f, y, fontSize(), textWidth());
+            ui.text(line, b.x + b.w * .5f - 14.f * k, y, fontSize(), textWidth());
             y += lineHeight();
         }
         // The entire message is the advance target. Keep the visual affordance small.
-        const float x = r.x + r.w - std::clamp(r.w * .066f, 28.f, 46.f);
+        const float x = r.x + r.w - std::clamp(r.w * .066f, 28.f * k, 46.f * k);
         const float mid = r.y + r.h * .5f;
-        ui.sprite("forward-icon", x - 9, mid - (pages_.size() > 1 ? 16 : 8), 18, 16,
+        ui.sprite("forward-icon", x - 9 * k, mid - (pages_.size() > 1 ? 16 : 8) * k, 18 * k, 16 * k,
                   presentation_.waiting() ? 0xffffff66 : 0xffffffff);
         if (pages_.size() > 1)
-            ui.text(std::to_string(page_ + 1) + "/" + std::to_string(pages_.size()), x, mid + 11, 12, 30,
+            ui.text(std::to_string(page_ + 1) + "/" + std::to_string(pages_.size()), x, mid + 11 * k, 12 * k, 30 * k,
                     0xffdb94ff);
         if (canSkip()) {
             auto skip = skipButton();
-            ui.text(v.language == "es" ? "Omitir" : "Skip", skip.x + skip.w * .62f, mid, 13, 44, 0xffdb94ff);
+            ui.text(v.language == "es" ? "Omitir" : "Skip", skip.x + skip.w * .62f, mid, 13 * k, 44 * k, 0xffdb94ff);
         }
     }
     void cancelPointer() {

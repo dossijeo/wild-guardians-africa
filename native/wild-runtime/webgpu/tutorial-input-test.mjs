@@ -180,6 +180,41 @@ test('placement uses only the current tool and a confirmed site', async () => {
   f.input.close();
 });
 
+test('a second placement shortcut keeps an in-flight guide on the same confirmed site', async () => {
+  for (const [tool, key] of [['center', 'b'], ['plant', 'c']]) {
+    const f = fixture();
+    const base = {day: 1, center: tool === 'plant', hiring: false, placed: {plants: []},
+                  tutorial: {presentation: null}};
+    const guide = {toolKind: tool, sequence: 10,
+                   target: {target: tool + '-site', position: [10, 3, 5]}};
+    const press = k => f.win.emit('keydown', {key: k});
+    let weight = -1;
+    f.hud.guideFlight = () => weight;
+    f.input.publish(base);
+    press(key);
+    f.input.publish({...base, guide});
+    f.resolve();
+    await tick();
+    for (weight of [0, 500, 999]) {
+      press(key);
+      assert.equal(f.sends.length, 1);
+      assert.equal(f.interrupt, 1);
+    }
+    weight = 1000;
+    press(key);
+    assert.equal(f.sends.length, 2);
+    f.resolve();
+    await tick();
+    weight = 500;
+    press('Escape');
+    press(key);
+    assert.equal(f.sends.length, 3);
+    f.resolve();
+    await tick();
+    f.input.close();
+  }
+});
+
 test('manual voice dismissal allows terrain input without a guardian target', async () => {
   const f = fixture();
   const base = {day: 1, center: true, hiring: false, placed: {plants: []}, tutorial: {presentation: null}};
@@ -224,6 +259,24 @@ test('manual voice dismissal allows terrain input without a guardian target', as
   emit('pointerup', 24);
   assert.equal(active, false);
   f.input.close();
+});
+
+test('Escape holds the guide orbit before clearing the site and leaves reset available', () => {
+  for (const tool of ['center', 'plant']) for (const suggested of [false, true]) {
+    const f = fixture();
+    const events = [];
+    f.hud.camera = action => { events.push(action); return true; };
+    f.hud.placement = (_, active) => events.push(active ? 'start' : 'clear');
+    const target = suggested ? {target: tool + '-site', position: [10, 3, 5]} : null;
+    f.input.publish({day: 1, center: tool === 'plant', hiring: false, placed: {plants: []},
+                     tutorial: {presentation: null}, guide: {toolKind: tool, sequence: 10, target}});
+    f.win.emit('keydown', {key: 'Escape'});
+    f.win.emit('keydown', {key: 'Escape'});
+    f.win.emit('keydown', {key: 'r'});
+    assert.deepEqual(events, suggested ? ['start', 7, 'clear', 0] : ['start', 'clear', 0]);
+    assert.deepEqual(f.sends, []);
+    f.input.close();
+  }
 });
 
 test('camera moves never place a building, including a return to the start', () => {

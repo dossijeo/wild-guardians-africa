@@ -1013,12 +1013,17 @@ int main() {
                     {"crops",Rows::array()},{"beasts",Rows::array()},{"blessings",Rows::array()},
                     {"repairs",{{"repair-1",target.x,target.z,1.2,true}}},
                     {"removals",{{target.id,target.x,target.z,1.2,true,6,true}}}};
+    defense["waveIndex"]=2;
+    wild::readHudDefense(c.live,defense,[&](float x,float z){return f.heightAt(x,z);});
+    check(c.live.raidWave==2,"shared defense wave");
+    defense.erase("waveIndex");
     defense["seedPrices"]={10,6,6,8,5,100,12,150};
     auto loadDefense = [&] {
         wild::readHudDefense(c.live,defense,[&](float x,float z){return f.heightAt(x,z);});
     };
     defense["blessingTerms"]={{"growth",17},{"harvest",24},{"wall",26},{"neighbor",9}};
     loadDefense();
+    check(c.live.raidWave==-1,"legacy defense clears wave");
     check(c.live.blessingSummary(true,false)[0]=="Crecimiento cercano +17%, valor +24%" &&
           c.live.blessingSummary(false,true)[0]=="Damage to this segment -26%" &&
           c.live.blessingSummary(false,true)[1]=="Damage to adjacent segments -9%",
@@ -1357,6 +1362,30 @@ int main() {
     focused.focusCenter(14, 3);
     check(focused.camera.x == 14 && focused.camera.z == 3, "reduced motion focuses immediately");
     {
+        for (auto size : {std::pair{1920,1080}, {390,844}}) {
+            wild::render::EventFrame alert;
+            WorldCamera view{83,.18f,-11.1f,.5f,.72f,size.first>size.second ? 25.f : 38.75f};
+            LiveHud live;
+            live.raid=true;
+            live.raidWave=0;
+            live.beasts={{"next",83,0,1.275f,1,true}};
+            auto notify=[&](bool blocked=false) {
+                return alert.notify(live,view,size.first,size.second,blocked);
+            };
+            check(!notify(),"loaded raid stays still");
+            ++live.raidWave;
+            check(notify() && !notify(),"second flank once per wave");
+            live.beasts.push_back({"visible",83,0,-11.1f,1,true});
+            ++live.raidWave;
+            check(!notify(),"visible threat preserves camera");
+            live.beasts.pop_back();
+            check(!notify(),"removing target does not rearm");
+            ++live.raidWave;
+            check(!notify(true) && !notify(),"no delayed takeover");
+            alert.interrupt();
+            ++live.raidWave;
+            check(!notify(),"manual orbit precedes next wave");
+        }
         WorldControls raid;
         raid.open(village,g,p);
         raid.live.active = true;

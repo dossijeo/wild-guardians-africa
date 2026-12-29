@@ -1,6 +1,6 @@
 #pragma once
 #include "world-frame.h"
-#include "world-scene.h"
+#include "world-camera.h"
 #include <algorithm>
 #include <cmath>
 
@@ -14,14 +14,37 @@ struct EventFrame {
     bool moving() const { return age < 1; }
     void cancel() { age = 1; }
     void interrupt() { cancel(); manual = true; }
-    bool notify(bool active, bool targets, bool blocked) {
-        if (!active) {
+    int lastWave = -1;
+    template<class Hud>
+    bool notify(const Hud &live, const WorldCamera &cam, int w, int h, bool blocked) {
+        if (!live.raid) {
             if (raid) cancel();
+            lastWave = -1;
             armed = true;
+            return false;
         }
-        if (!active || !armed || !targets) return false;
+        // Only a published wave change may renew the alert. Loading a save,
+        // reordering a pack or losing one target is not a new wave.
+        const bool changed = lastWave >= 0 && live.raidWave > lastWave;
+        lastWave = live.raidWave;
+        if (live.beasts.empty()) return false;
+        const bool first = armed;
         armed = false;
-        return !blocked && !manual && !moving();
+        if (blocked || manual || moving()) return false;
+        if (first) return true;
+        if (!changed) return false;
+        WorldScene scene{};
+        float vp[16];
+        if (!worldView(cam.x,cam.y,cam.z,cam.yaw,cam.pitch,cam.distance,w,h,scene,vp)) return false;
+        bool eligible = false;
+        for (const auto &b : live.beasts) {
+            if (!b.eligible) continue;
+            eligible = true;
+            float x, y;
+            if (worldNdc(vp,b.x,b.y+1.1f,b.z,x,y) && std::abs(x)<.76f && std::abs(y)<.70f)
+                return false;
+        }
+        return eligible;
     }
     void advance(WorldCamera &cam, float dt, bool reduced) {
         if (!moving()) return;

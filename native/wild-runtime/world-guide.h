@@ -85,10 +85,16 @@ struct GuideTravel {
     float elapsed = 0;
     bool reduced = false;
 
+    // Last automatic offset in world space. Manual input owns the camera
+    // immediately, but the guide still needs to finish the same arc.
+    struct Offset { float x, y, z, age; };
+    std::optional<Offset> offset;
+
     float seconds() const { return reduced ? 0.f : elapsed; }
 
     // Hiding the HUD suspends the current target. Losing it ends this trip.
     bool update(std::uint64_t target, bool hidden, float dt, bool reduceMotion = false) {
+        if (!target || target != sequence || reduceMotion) offset.reset();
         reduced = reduceMotion;
         dt = std::isfinite(dt) ? std::clamp(dt, 0.f, .1f) : 0.f;
         elapsed += dt;
@@ -116,19 +122,25 @@ struct GuideTravel {
     }
     template<class Rect, class Height>
     std::optional<GuideFlight> flight(const std::optional<Cue> &cue, const WorldCamera &cam,
-                                     const Rect &origin, Height ground, const CameraFocus *focus = nullptr) const {
+                                     const Rect &origin, Height ground, const CameraFocus *focus = nullptr) {
         if (!cue) return {};
         // Project the flight relative to the moving camera. Otherwise the
         // interpolated world position can cross behind the eye during a pan.
         // Keep the real target for the arm and marker throughout the trip.
-        if (focus && focus->framing && !reduced && age < .85f &&
-            focus->destX == cue->x && focus->destZ == cue->z) {
-            auto projected = *cue;
-            projected.x = cam.x;
-            projected.z = cam.z;
-            if (focus->moving()) projected.y += ground(cam.x, cam.z) - ground(cue->x, cue->z);
-            auto result = guideFlight(projected.x, projected.y, projected.z, cam, cue->width, cue->height,
-                                      origin, age, seconds(), reduced, ground, true);
+        if (reduced || age >= .85f) offset.reset();
+        const bool automatic = focus && focus->framing && !reduced && age < .85f &&
+                               focus->destX == cue->x && focus->destZ == cue->z;
+        if (automatic) {
+            const float dy = focus->moving() ? ground(cam.x, cam.z) - ground(cue->x, cue->z) : 0.f;
+            offset = Offset{cam.x - cue->x, dy, cam.z - cue->z, age};
+        }
+        if (offset) {
+            const float t = std::clamp((age - offset->age) / (.85f - offset->age), 0.f, 1.f);
+            const float weight = 1.f - t*t*(3.f - 2.f*t);
+            const float x = automatic ? cam.x : cue->x + weight * offset->x;
+            const float z = automatic ? cam.z : cue->z + weight * offset->z;
+            auto result = guideFlight(x, cue->y + weight * offset->y, z, cam, cue->width, cue->height,
+                                      origin, age, seconds(), reduced, ground, weight);
             result.targetX = cue->x;
             result.targetY = cue->y;
             result.targetZ = cue->z;

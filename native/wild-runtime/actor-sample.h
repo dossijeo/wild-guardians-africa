@@ -111,6 +111,12 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const bool holdEnd = person && !live && !entity.sampleId &&
         (clip->name == "Fall" || clip->name == "Plant" || clip->name == "Water" || clip->name == "Harvest");
     time = clip->loop && !fieldPlant && !holdEnd ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
+    if (entity.step.otherFoot && person && !live && !entity.sampleId && !entity.recoveryExit &&
+        entity.step.from==WorldActor::Step::none && clip->name=="Run" && clip->loop &&
+        clip->frames==21 && std::abs(clip->duration-2./3.)<.00001) {
+        time += .5*clip->duration;
+        if (time>=clip->duration) time-=clip->duration;
+    }
     const bool landing = person && !live && !entity.sampleId && entity.recoveryExit > 0 &&
                          clip->name == "Idle" && clip->layers == 1 && clip->loop && clip->frames == 115 &&
                          clip->bones.size() == 28 && clip->times.front() == 0;

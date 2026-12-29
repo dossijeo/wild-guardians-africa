@@ -58,6 +58,46 @@ int main() {
         SDL_SetMainReady();
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(0), SDL_GetError());
+        // A fresh run may lead with the other foot, but never changes the
+        // published time or carries another actor's choice across a reorder.
+        for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+            using namespace wild::acting;
+            VillageScene scene;
+            WorldActor walk;
+            walk.id="runner"; walk.clip="walk"; walk.time=.32f; walk.faceTraits=3; walk.model=model;
+            const VillageScene::Options raid{true,false,false,true,1};
+            auto publish=[&](WorldActor p,WorldActor a,VillageScene::Options h) {
+                std::vector<WorldEffect> effects;
+                auto other=p;other.id="neighbor";
+                std::vector<WorldActor> before{other,p},after{a};
+                scene.present(J::object(),14.,h,{.04,0,true},before,after,effects,[](float,float){return 0.f;});
+                return after.front();
+            };
+            auto run=walk;run.clip="run";run.time=0;
+            auto start=publish(walk,run,raid);
+            check(start.step.otherFoot && start.time==0 && start.step.from==Step::none,"Wrong leading foot");
+            auto paused=raid;paused.paused=true;
+            check(publish(start,run,paused).step.otherFoot && !publish(walk,run,paused).step.otherFoot,
+                  "Pause changed foot selection");
+            auto second=walk;second.time=.92f;
+            auto middle=run;middle.time=.4f;
+            check(!publish(second,middle,raid).step.otherFoot,"Changed foot at ambiguous contact");
+            middle.time=.46f;
+            check(publish(second,middle,raid).step.otherFoot,"Missed opposing support");
+            auto turn=run;turn.yaw=1.2f;
+            check(!publish(walk,turn,raid).step.otherFoot,"Changed foot on reversal");
+            auto active=walk;active.step.from=Step::rest;
+            check(!publish(active,run,raid).step.otherFoot,"Interrupted an active step");
+            auto changed=run;changed.id="other";
+            check(!publish(start,changed,raid).step.otherFoot,"Inherited stride");
+            auto prior=start;
+            for (float time:{.04f,.32f,.64f,.013f}) {
+                run.time=time;
+                prior=publish(prior,run,raid);
+                check(prior.step.otherFoot && prior.time==time,"Lost foot choice at loop");
+            }
+            check(!publish(prior,walk,raid).step.otherFoot,"Kept stride after run");
+        }
         // A confirmed escape drops the attachment but keeps the interrupted pickup pose.
         for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
             using namespace wild::acting;
@@ -139,6 +179,31 @@ int main() {
                 check(stopped.step.halt==Step::box && stopped.load.release>0 &&
                       stopped.load.lastPhase==lift.time && stopped.load.rise==lift.load.rise &&
                       !stopped.load.carry, "Blocked escape lost the pose");
+                for (int waitMs : {40,120,240,320,349}) {
+                    auto waiting=stopped;
+                    for (int t=40;t<waitMs;t+=40) {
+                        auto idle=blocked;
+                        idle.time=.001f*std::min(t+40,waitMs);
+                        waiting=publish(waiting,idle,raid,{.001*std::min(40,waitMs-t),0,true});
+                    }
+                    const auto again=publish(waiting,run,raid,tick);
+                    check(again.step.pickupDash && !again.load.carry && again.time==run.time &&
+                          again.step.phase==waiting.time && again.load.release==waiting.load.release,
+                          "Restart lost interrupted release");
+                    auto edge=again;
+                    interpolateStep(waiting,edge,1);
+                    check(edge.step.age==0 && edge.load.lastPhase==lift.time,
+                          "Restart advanced before the first displacement");
+                    const auto held=publish(waiting,ready,raid,{0,0,true});
+                    const auto back=publish(held,blocked,raid,tick);
+                    check(held.step.age==0 && held.step.pickupDash && back.load.lastPhase==lift.time &&
+                          back.load.release>waiting.load.release,"Second hold rewound the lift");
+                    check(!publish(waiting,ready,paused,{0,0,true}).step.pickupDash,
+                          "Pause started a new launch");
+                    auto other=waiting;
+                    other.id="replacement";
+                    check(!publish(other,run,raid,tick).step.pickupDash,"Another worker inherited the wait");
+                }
                 for(int n=0;n<9;++n) stopped=publish(stopped,blocked,raid,tick);
                 check(!stopped.step.pickupDash && !stopped.load.carry, "Blocked escape never settled");
                 auto edge=resumed;

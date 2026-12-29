@@ -118,6 +118,22 @@ class VillageScene {
         return window.previousShown && window.gap >= 0 && window.gap <= .25 && speed < 5
             ? std::min(.25f, float(window.gap) + window.remaining) : 0.f;
     }
+    // Walk_Skip has two strides in 2.875 s, Run one in 2/3 s. Only swap
+    // support in the common interior of the four rigs' opposing strides.
+    // Keep that choice across the loop without changing the route clock.
+    static bool otherFoot(const WorldActor &p,const WorldActor &a,bool start) noexcept {
+        if (a.id.empty() || a.id!=p.id || a.model!=p.model || a.faceTraits!=p.faceTraits ||
+            !worker(p) || p.step.from!=WorldActor::Step::none || a.step.from!=WorldActor::Step::none)
+            return false;
+        if (p.clip=="run") return p.step.otherFoot;
+        if (!start || p.clip!="walk" || p.time<0 || p.time>2.875f ||
+            std::abs(std::remainder(a.yaw-p.yaw,6.2831853f))>.08f ||
+            std::abs(a.x-p.x)>.25f || std::abs(a.z-p.z)>.25f)
+            return false;
+        const float foot=p.time>=1.4375f ? p.time-1.4375f : p.time;
+        return (foot>=.215f && foot<=.54f && a.time>=0 && a.time<=.20f) ||
+               (foot>=.88f && foot<=1.17f && a.time>=.43f && a.time<=.51f);
+    }
     static void workers(const Json &j, double elapsed, Options h, Interval window,
                         const std::vector<WorldActor> &before, std::vector<WorldActor> &after) {
         if (h.speed >= 5) return;
@@ -138,6 +154,15 @@ class VillageScene {
             if (bridge) projectWorkerTransition(row, before, span, !h.paused || window.gap==0);
             else if (escape && (row.clip=="run" || row.clip=="idle"))
                 projectWorkerTransition(row,before,span,false,true,h.paused);
+            if (continuous && h.raid && row.clip=="run") {
+                const auto slot=size_t(&row-after.data());
+                const auto *prior=slot<before.size() ? &before[slot] : nullptr;
+                if (!prior || prior->id!=row.id) {
+                    const auto i=std::find_if(before.begin(),before.end(),[&](const auto &p){return p.id==row.id;});
+                    prior=i==before.end() ? nullptr : &*i;
+                }
+                if (prior) row.step.otherFoot=otherFoot(*prior,row,!h.paused && span<=.125f);
+            }
             // Only idle observers follow a cast. Keep route and crop
             // focus continuous for workers already on task.
             row.load.field = active && !h.raid && fieldTask(row);

@@ -48,7 +48,7 @@ class ActionHud {
                   float dt, bool reduced, bool blocked, bool paused) const {
         if (!available) { frame.cancel(); return false; }
         blocked = blocked || controls.targeting() || modal();
-        if (frame.notify(controls.live.raid,!controls.live.beasts.empty(),blocked || paused))
+        if (frame.notify(controls.live,cam,width,height,blocked || paused))
             frame.alert(cam,*controls.threat(),controls.live.beasts,width,height);
         if (blocked) frame.cancel();
         if (!frame.moving()) return false;

@@ -107,6 +107,38 @@ int main() {
                 const auto cancelled = *travel.flight(cue,cam,origin,flat,&focus);
                 assert(manual.x==cancelled.x && manual.y==cancelled.y && manual.z==cancelled.z);
             }
+    // Tiny wheel delta during a 12 m lateral pan. SDL cancels the focus,
+    // web omits it. Neither should teleport the guide to the real marker.
+    for (bool web : {false,true})
+        for (float distance : {8.5f,25.f}) {
+            WorldCamera cam{12,0,0,0,.72f,distance};
+            const Rect origin{8.8f,457.8f,172.8f,172.8f};
+            wild::render::CameraFocus focus;
+            wild::render::GuideTravel travel;
+            focus.start(cam,0,0,false,true);
+            std::optional<wild::render::GuideTravel::Cue> cue = {{true,0,0,0,1280,720}};
+            for (int i=0; i<3; ++i) focus.advance(cam,.1f);
+            for (int i=0; i<6; ++i) travel.update(1,false,.05f);
+            const auto prior = *travel.flight(cue,cam,origin,flat,&focus);
+            const auto a = wild::render::projectGuide(prior.x,prior.y,prior.z,cam,1280,720);
+            focus.cancel();
+            cam.distance *= 1.0012f;
+            travel.update(1,false,1.f/60);
+            const auto next = *travel.flight(cue,cam,origin,flat,web ? nullptr : &focus);
+            const auto b = wild::render::projectGuide(next.x,next.y,next.z,cam,1280,720);
+            assert(a && b && std::abs(a->x-b->x)<25 && next.targetX==0 && next.targetZ==0);
+            auto interrupted = travel;
+            interrupted.update(2,false,.05f);
+            const auto fresh = *interrupted.flight(cue,cam,origin,flat);
+            assert(fresh.x==interrupted.pose(*cue,cam,1280,720,origin,flat).x);
+            interrupted = travel;
+            interrupted.update(1,false,.05f,true);
+            assert(interrupted.flight(cue,cam,origin,flat)->weight==1);
+            for (int i=0; i<11; ++i) travel.update(1,false,.05f);
+            const auto end = *travel.flight(cue,cam,origin,flat);
+            const auto ref = travel.pose(*cue,cam,1280,720,origin,flat);
+            assert(end.x==ref.x && end.y==ref.y && end.z==ref.z && end.scale==ref.scale);
+        }
     auto z = wild::guideFlight(0, 2, 0, c, 1280, 0, p, 0, 7, false, height);
     assert(std::isfinite(z.x) && std::isfinite(z.y) && std::isfinite(z.z));
 }

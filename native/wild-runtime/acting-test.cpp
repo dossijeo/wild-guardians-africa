@@ -1918,6 +1918,23 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
         projectWorkerTransition(moving,{queued},gap);
         check(moving.step.from==Step::none,"Rewind acquired a gate anchor");
     }
+    for (float phase : {0.f,.14f,.38f,.62f}) {
+        WorldActor runner;
+        runner.model=model; runner.faceTraits=3; runner.clip="run"; runner.time=phase;
+        runner.step.otherFoot=true;
+        wild::actors::Sample swapped{},standard{};
+        check(wild::actors::sample(data,runner,swapped,&shared),"Missing escape phase");
+        runner.step.otherFoot=false;
+        runner.time=std::fmod(phase+1.f/3,2.f/3);
+        // The same key may round to the end of one interval or the beginning
+        // of the next. Compare the interpolated position in the Run palette.
+        auto key=[](const wild::actors::Sample &s) {
+            return double(s.lowerA)+(double(s.lowerB)-s.lowerA)*s.fraction;
+        };
+        check(wild::actors::sample(data,runner,standard,&shared) &&
+              std::abs(key(standard)-key(swapped))<.00001*CratePoses::skeleton,
+              "Escape changed cadence");
+    }
     // An alarm or delivery can pre-empt a pickup before the box reaches the chest.
     for (bool moving : {false,true}) {
         WorldActor picked;
@@ -1953,10 +1970,21 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
                     next.time+=.04f;
                     projectWorkerTransition(next,{out},.04f);
                     const auto &run=data.clips.at(shared.stepIndex[unsigned(Step::run)-1]);
-                    const auto first=shared.offset(run,3,0);
+                    const auto first=shared.offset(run,moving ? 3 : 2,0);
                     check(next.step.pickupDash && wild::actors::sample(data,next,sample,&shared) &&
-                          sample.lowerB>=first && sample.lowerB<first+run.frames*CratePoses::skeleton,
-                          "Feet held still during escape");
+                          (moving ? sample.lowerB>=first && sample.lowerB<first+run.frames*CratePoses::skeleton
+                                  : sample.lowerB==first),
+                          "Wrong push-off during escape");
+                    if (!moving) {
+                        auto opposite=next;
+                        opposite.step.target+=.5f*run.duration;
+                        check(wild::actors::sample(data,opposite,sample,&shared) &&
+                              sample.lowerB==shared.offset(run,2,10),"Opposite recovery foot");
+                        auto crossing=next;
+                        crossing.step.target+=.25f*run.duration;
+                        check(wild::actors::sample(data,crossing,sample,&shared) &&
+                              sample.lowerB>=shared.offset(run,3,0),"Forced support across stride");
+                    }
                     auto still=out;
                     still.z=lift.z;
                     still.step={};

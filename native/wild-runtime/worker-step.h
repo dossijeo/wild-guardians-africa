@@ -162,11 +162,12 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     };
     // Both the outward and the interrupted path use the very same anchors.
     auto launch = [&](const ActorClip &stride, Step step, float target, unsigned origin,
-                      float begin, float span, float u, float last = 0.f, float firstKey = .16f) -> Sample {
+                      float begin, float span, float u, float last = 0.f, float firstKey = .16f, int support = -1) -> Sample {
         for (unsigned l = 3; l > 0; --l) {
             float k = begin + (1 - begin) * (l == 3 ? firstKey : l == 2 ? .50f : .82f);
             float time = target - (1 - k) * span * (step == Step::walk ? 1.5f : 1.f);
-            const auto next = at(stride, time, l);
+            const auto next = l == 3 && support >= 0 ? poses.offset(stride, 2, unsigned(support))
+                                                   : at(stride, time, l);
             if (u <= k) {
                 const float mix = (u-last)/(k-last);
                 return l == 3 && begin > 0 ? turn(origin,next,mix) : Sample{origin,next,mix};
@@ -270,13 +271,35 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         // The root already moves at evacuation speed. Resolve the visible
         // lift pair, then lower the arms while taking the first step.
         if (cue.pickupDash && to==Step::run) {
-            const auto pose = poses.launchPose(cue.planted,a.load.rise,cue.phase,cue.haltAge,cue.haltTarget);
+            Sample pose{};
+            if (a.load.release>0) {
+                // In the final 49 ms the release already includes Idle breathing.
+                Sample rest{};
+                if (a.load.release>=.86f) {
+                    const auto id=poses.stepIndex[unsigned(Step::rest)-1];
+                    if (id>=asset.clips.size()) return normal;
+                    const auto &idle=asset.clips[id];
+                    const auto key=index(idle,cue.phase);
+                    rest={poses.offset(idle,0,key.a),poses.offset(idle,0,key.b),key.mix};
+                }
+                pose=poses.releasePose(a,rest);
+            } else {
+                pose=poses.launchPose(cue.planted,a.load.rise,cue.phase,cue.haltAge,cue.haltTarget);
+            }
             const bool right = pose.mix>=.5f;
             constexpr float resolve=.016f;
             if (cue.age<resolve)
                 return {pose.a,pose.b,pose.mix+(float(right)-pose.mix)*(cue.age/resolve)};
+            // From a stationary pickup use the planted recovery foot only
+            // when the next stride rolls onto that same side of the cycle.
+            int support = -1;
+            if (cue.planted == 1 && !a.load.release && clip.frames == 21) {
+                const auto key = nearestFrame(index(clip,cue.target-settle));
+                if (key >= 18 || key == 0) support = 0;
+                else if (key >= 8 && key <= 10) support = 10;
+            }
             return launch(clip,to,cue.target,right ? pose.b : pose.a,0,settle-resolve,
-                          (cue.age-resolve)/(settle-resolve),0,.275f);
+                          (cue.age-resolve)/(settle-resolve),0,support < 0 ? .275f : .30f,support);
         }
         const float progress = (cue.age-.012f)/(.30f*(settle-.012f));
         if (progress < 1)

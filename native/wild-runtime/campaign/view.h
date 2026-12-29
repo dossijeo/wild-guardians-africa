@@ -107,6 +107,8 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         out.at("effects").push_back(Json::array({kind,effect.at("x"),effect.at("z"),effect.at("radius"),
                                                 seconds-left,seconds}));
     }
+    if (rules.raid && game.at("raid").contains("waveIndex"))
+        out["waveIndex"] = game.at("raid").at("waveIndex");
     if (rules.raid) for (const auto &a : game.at("raid").at("animals")) {
         if (a.at("status") == "gone") continue;
         const bool available = attackable(a,now);
