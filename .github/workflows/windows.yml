@@ -110,11 +110,39 @@ jobs:
               $lines = 0
               $sharedImageLines = 0
               $deviceErrorLines = 0
+              # Keep the order of the first surface failures without disclosing log text.
+              $surfaceTrace = @()
+              $markers = [ordered]@{
+                d3d = 'd3d|dxgi'
+                vulkan = 'vulkan|vk_error_'
+                dawn = 'dawn'
+                create = 'create|allocat'
+                import = 'import|openShared'
+                access = 'beginAccess|endAccess|produce|representation'
+                copy = 'copy|readback'
+                present = '\bpresent|swap[_ ]?chain'
+                unsupported = 'not supported|unsupported|not implemented|incompatible'
+                invalid = 'invalid|validation error'
+                memory = 'out[_ ]?of[_ ]?((host|device)[_ ]?)?memory'
+                lost = 'device[_ ]?(lost|removed|hung|reset)'
+                noMailbox = 'non.existent mailbox|mailbox.*not found'
+                format = 'format_not_supported|unsupported format'
+                extension = 'extension_not_present|feature_not_present'
+                handle = 'invalid_external_handle|shared handle'
+              }
               $exits = @(
                 Get-Content -LiteralPath $gpuLog -ErrorAction Stop | ForEach-Object {
                   $lines++
-                  if ($_ -match 'shared[_ ]?image|swap[_ ]?chain') { $sharedImageLines++ }
-                  if ($_ -match 'DXGI_ERROR_|VK_ERROR_|device[_ ]?(lost|removed)') { $deviceErrorLines++ }
+                  $surface = $_ -match 'shared[_ ]?image|swap[_ ]?chain'
+                  $device = $_ -match 'DXGI_ERROR_|VK_ERROR_|device[_ ]?(lost|removed)'
+                  if ($surface) { $sharedImageLines++ }
+                  if ($device) { $deviceErrorLines++ }
+                  if (($surface -or $device) -and $surfaceTrace.Count -lt 12) {
+                    $tags = @(foreach ($tag in $markers.Keys) { if ($_ -match $markers[$tag]) { $tag } })
+                    if ($surface) { $tags += 'surface' }
+                    if ($device) { $tags += 'device' }
+                    $surfaceTrace += "$lines=$($tags -join '+')"
+                  }
                   if ($_ -match 'gpu_process_host\.cc[^\]]*\]\s*GPU process exited unexpectedly:\s*exit_code=(-?\d+)') {
                     $Matches[1]
                   }
@@ -122,6 +150,7 @@ jobs:
               )
               $gpuEvidence = "logLines=$lines unexpectedExits=$($exits.Count) codes=$(($exits | Select-Object -First 5) -join ',')"
               $gpuEvidence += " sharedImageOrSwapChainLines=$sharedImageLines deviceErrorLines=$deviceErrorLines"
+              $gpuEvidence += " lineMarkers=$($surfaceTrace -join ',')"
             } catch {
               $gpuEvidence = 'browser log unavailable'
             }
