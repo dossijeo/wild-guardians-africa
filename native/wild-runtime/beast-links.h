@@ -39,7 +39,7 @@ class BeastLinks {
         Key last{}, from{};
         unsigned cached = 0;
         float pending = 0;
-        float turn = 0, corner = 0, x = 0, z = 0;
+        float lookTurn = 0, turn = 0, corner = 0, x = 0, z = 0;
         double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
         bool clothOnly = false, pivot = false;
@@ -170,7 +170,14 @@ class BeastLinks {
         }
         return w;
     }
-    static void hold(Slot &s, float w, float orientation) noexcept {
+    static float retreatLook(const Slot &s, double w) noexcept {
+        if (!s.span || !s.lookTurn) return 0;
+        // The neck anticipates the reversal, then absorbs the fastest
+        // part of the hip turn. Both endpoints retain the authored aim.
+        const double t=std::clamp((s.at-s.start)/s.span,0.,1.);
+        return float((w-t)*s.lookTurn);
+    }
+    static void hold(Slot &s, float w, float orientation, float look) noexcept {
         if (w >= 1.f) {
             s.from = s.last;
             s.cached = 0;
@@ -185,6 +192,7 @@ class BeastLinks {
         };
         auto key = w > 0 ? s.last : s.from;
         key.head = blend(s.from.head,s.last.head);
+        key.head.yaw += look;
         key.chest = blend(s.from.chest,s.last.chest);
         key.lead = s.from.lead + w*(s.last.lead-s.from.lead);
         key.drag = s.from.drag + w*(s.last.drag-s.from.drag);
@@ -370,7 +378,9 @@ class BeastLinks {
                       s.last.phase >= .65f && s.last.phase <= .95f;
             const float previous = float(progress(s));
             const float orientation = float(bearing(s, previous));
+            const float look = retreatLook(s, previous);
             s.span = 0;
+            s.lookTurn = 0;
             if (prev != Clip::none &&
                 (stopping || departing || gait || repeat || (prev != clip && (attack(clip) || attack(prev))))) {
                 const auto window = duration(clip, kind);
@@ -378,7 +388,7 @@ class BeastLinks {
                 // as an uninterrupted attack. Backdate the blend below and
                 // keep its absolute deadline, even on a delayed first sample.
                 if (!attack(clip) || actor.time < window) {
-                    hold(s, previous, orientation);
+                    hold(s, previous, orientation, look);
                     // Late strikes and interruptions use the published aim immediately.
                     s.turn = (gait || stopping || departing) && !attack(clip)
                                  ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
@@ -401,6 +411,14 @@ class BeastLinks {
                     if (cancelPivot) {
                         s.corner = 0;
                         s.turn = std::remainder(s.from.heading - key.heading, 6.2831853f);
+                    }
+                    // A partially interpolated yaw already spreads the turn.
+                    // Engage only when the first stride agrees with the exit.
+                    if (attack(s.from.clip) && clip==Clip::run && actor.stance==State::leave &&
+                        std::abs(s.turn)>1.95f && distance2>.000001f) {
+                        const float dot = (dx*std::sin(key.heading)+dz*std::cos(key.heading))/std::sqrt(distance2);
+                        const float aligned = std::clamp((dot-.996f)/.003f,0.f,1.f);
+                        s.lookTurn = .42f*aligned*std::min(1.f,(std::abs(s.turn)-1.95f)*1.25f)*s.turn;
                     }
                     s.span = window;
                     s.start = now - (attack(clip) ? actor.time : 0);
@@ -719,6 +737,7 @@ class BeastLinks {
         const auto &a = s.span ? s.from.head : s.last.head, &b = s.last.head;
         Inclination head{a.pitch + float(w) * (b.pitch - a.pitch), a.yaw + float(w) * (b.yaw - a.yaw),
                          a.roll + float(w) * (b.roll - a.roll)};
+        head.yaw += retreatLook(s,w);
         if (head.pitch || head.yaw || head.roll) {
             if (!chain.apply(joints.data(), count, float(state.heading), head))
                 return false;

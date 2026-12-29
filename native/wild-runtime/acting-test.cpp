@@ -1348,6 +1348,45 @@ static void beasts(const fs::path& path) {
         check(canonical(clock+.24) && calls==allocation_test::calls,"Retreat failed to settle");
         clock+=1;
     }
+    // Compare opposite reversals at the same authored phase. Subtract
+    // the hip turn so the result measures the neck, not root motion.
+    for (double age : {.04,.12}) {
+        for (int sign : {-1,1}) {
+            links->clear();
+            draw.clear();
+            for(auto &a:actors){
+                a.clip="Weapon_Combo_2"; a.stance=State::none; a.time=.36f; a.yaw=0;
+            }
+            show(clock);
+            for(auto &a:actors){
+                a.clip="run"; a.stance=State::leave; a.time=.04f;
+                a.yaw=sign*3.08f; a.x+=.152f*std::sin(a.yaw); a.z+=.152f*std::cos(a.yaw);
+            }
+            show(clock+.04);
+            for(auto &a:actors){a.time+=float(age);a.x+=float(age*3.8)*std::sin(a.yaw);a.z+=float(age*3.8)*std::cos(a.yaw);}
+            out=show(clock+.04+age);
+            if (sign<0) std::memcpy(original.data(),out->data(),original.size()*64);
+            else for (size_t i=0;i<actors.size();++i) {
+                const auto resident=bank.share(actors[i].model);
+                const auto &names=resident->asset.jointNames;
+                auto delta=[&](const char *name) {
+                    const auto it=std::find(names.begin(),names.end(),name);
+                    check(it!=names.end(),"Missing retreat joint");
+                    const auto j=out->offset(i)+size_t(it-names.begin());
+                    const auto &a=original[j].v, &b=out->data()[j].v;
+                    float dot=0,cross=0;
+                    for(int k:{0,4,8}) {
+                        dot+=a[k]*b[k]+a[k+2]*b[k+2];
+                        cross+=a[k+2]*b[k]-a[k]*b[k+2];
+                    }
+                    return std::atan2(cross,dot);
+                };
+                const float neck=std::remainder(delta("Head")-delta("Hips"),6.2831853f);
+                check((age<.08?neck:-neck)>.09f && std::abs(neck)<.28f,"Lost retreat head counterturn");
+            }
+            clock+=1;
+        }
+    }
     // Reverse an unfinished route bend with a moving retreat.
     for (float turn : {-1.35f, 1.35f}) for (int ms : {10,20,40}) {
         links->clear();
