@@ -351,8 +351,7 @@ class AndroidSession {
                     if (action == "erase") profile.erase(menu.slotId);
                     refresh();
                     if (menu.screen == "library") menu.show("library", menu.slotsError ? "retry" : "crops");
-                    else menu.show("continue", action == "erase" ? "back" : menu.slotsError ? "retry" :
-                                               menu.slots.empty() ? "import" : "load-" + menu.slots.front().id);
+                    else menu.show("continue", action == "erase" ? "back" : menu.continueFocus());
                 }
             } catch (const std::exception &error) {
                 cancelGeneration();

@@ -325,9 +325,7 @@ struct App {
                 else if (id == "erase")
                     m.show("continue", "back");
                 else
-                    m.show("continue", m.slotsError      ? "retry"
-                                       : m.slots.empty() ? "import"
-                                                         : "load-" + m.slots.front().id);
+                    m.show("continue", m.continueFocus());
             } else if (id == "ga" || id == "banga" || id == "bangaAuthors") {
                 if (!license.open(id, en))
                     throw std::runtime_error("License unavailable");

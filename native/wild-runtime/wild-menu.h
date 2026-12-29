@@ -26,6 +26,12 @@ struct WildMenu {
     std::vector<WildSlot> slots;
     bool slotsError = false;
     int unlocked = 0;
+    // A partial list still has playable rows. Keep retry reachable without
+    // stealing the default action from the most recent readable save.
+    std::string continueFocus() const {
+        if (!slots.empty()) return "load-" + slots.front().id;
+        return slotsError ? "retry" : "import";
+    }
     void show(const std::string &page, const std::string &focusId) {
         screen = page;
         focus = focusId;
@@ -917,7 +923,7 @@ struct WildMenu {
             else if (id == "continue") {
                 slotPage = 0;
                 action = "retry";
-                go("continue", slotsError ? "retry" : slots.empty() ? "import" : "load-" + slots.front().id);
+                go("continue", continueFocus());
             } else if (id == "options")
                 go("options", "language");
             else if (id == "library") {

@@ -40,9 +40,7 @@ struct SlotMenu {
         } catch (const nlohmann::json::exception &) {
             return false;
         }
-        next.show("continue", failed               ? "retry"
-                              : next.slots.empty() ? "import"
-                                                   : "load-" + next.slots.front().id);
+        next.show("continue", next.continueFocus());
         menu = std::move(next);
         return true;
     }

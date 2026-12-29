@@ -181,7 +181,12 @@ static void menuFlows() {
     key(menu, SDLK_RETURN);
     check(menu.screen == "continue" && menu.action == "retry", "open saves requests list");
     menu.action.clear();
-    menu.focus = "import";
+    check(menu.focus == "import", "empty list defaults to import");
+    menu.slotsError = true;
+    menu.show("continue", menu.continueFocus());
+    check(menu.focus == "retry", "no readable slot defaults to retry");
+    menu.slotsError = false;
+    menu.show("continue", menu.continueFocus());
     key(menu, SDLK_RETURN);
     check(menu.action == "import", "import with empty list");
     menu.action.clear();
@@ -217,6 +222,14 @@ static void menuFlows() {
     check(menu.action == "erase" && menu.slotId == "e" && menu.screen == "continue", "delete after guard");
     menu.action.clear();
     menu.slotsError = true;
+    menu.show("home", "continue");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "retry" && menu.focus == "load-a", "refresh keeps most recent readable slot");
+    menu.action.clear();
+    menu.show("continue", menu.continueFocus());
+    key(menu, SDLK_RETURN);
+    check(menu.slotsError && menu.action == "load" && menu.slotId == "a", "partial read loads first valid slot");
+    menu.action.clear();
     menu.show("continue", "load-e");
     key(menu, SDLK_RETURN);
     check(menu.action == "load" && menu.slotId == "e", "valid slot usable on partial read error");
