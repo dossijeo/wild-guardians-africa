@@ -1,5 +1,6 @@
 #pragma once
 #include "actor-assets.h"
+#include "guardian-eyes.h"
 
 namespace wild::acting {
 // The wooden elbow socket overlaps the cloak in bind space. On the original
@@ -63,7 +64,7 @@ inline bool guardianElbow(uint8_t *vertex) noexcept {
     std::memcpy(vertex + 40, result, sizeof result);
     return true;
 }
-inline size_t guardianArms(const ActorPackage &asset, ActorUpload &upload, std::vector<uint8_t> &copy) {
+inline size_t prepareGuardianBody(const ActorPackage &asset, ActorUpload &upload, std::vector<uint8_t> &copy) {
     if (!asset.pointing || asset.clips.empty() || asset.meshes.empty() || upload.vertices.slices.empty())
         return 0;
     const auto &m = asset.meshes.front();
@@ -73,14 +74,17 @@ inline size_t guardianArms(const ActorPackage &asset, ActorUpload &upload, std::
         return 0;
     for (const auto &clip : asset.clips) {
         const auto &b = clip.bones;
-        if (b.size() != 37 || b[14] != "ArmL" || b[15] != "ForearmL" || b[16] != "HandL" || b[18] != "ArmR" ||
+        if (b.size() != 37 || b[2] != "Head" || b[3] != "EyeL" || b[4] != "EyeR" ||
+            b[14] != "ArmL" || b[15] != "ForearmL" || b[16] != "HandL" || b[18] != "ArmR" ||
             b[19] != "ForearmR" || b[20] != "HandR")
             return 0;
     }
     copy.assign(slice.data, slice.data + slice.length);
     size_t count = 0;
-    for (size_t i = 0; i < m.vertices; i++)
-        count += guardianElbow(copy.data() + 60 * i);
+    for (size_t i = 0; i < m.vertices; i++) {
+        auto *vertex = copy.data() + 60 * i;
+        if (guardianElbow(vertex) || guardianIris(vertex)) ++count;
+    }
     slice.data = copy.data();
     return count;
 }

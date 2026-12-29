@@ -182,12 +182,28 @@ static void guardianSockets(const fs::path &path) {
     castFrames(asset,upload);
     const auto *old=upload.vertices.slices.front().data;
     std::vector<uint8_t> copy;
-    check(guardianArms(asset,upload,copy)>0,"guardian arm profile");
+    check(prepareGuardianBody(asset,upload,copy)>0,"guardian body profile");
     check(upload.vertices.slices.front().data==copy.data(),"arm upload lifetime");
-    int socket[2]={};
+    int socket[2]={}, eyes[2]={};
     for(size_t i=0;i<copy.size();i+=60) {
         const auto *v=copy.data()+i;
-        check(!std::memcmp(old+i,v,32) && !std::memcmp(old+i+56,v+56,4),"guardian surface changed");
+        if (std::memcmp(old+i,v,24)) {
+            float before[6], after[6];
+            uint16_t joints[2];
+            std::memcpy(before,old+i,24);
+            std::memcpy(after,v,24);
+            std::memcpy(joints,v+32,4);
+            const int eye=before[0]>0?1:0;
+            check(!std::memcmp(old+i+24,v+24,36) && joints[0]==3+eye && joints[1]==2 &&
+                  before[1]>.24f && before[1]<.32f && after[1]==before[1],"guardian eye isolation");
+            const float dx=(after[0]-before[0])*(eye?1:-1);
+            check(dx>0 && dx<.017f,"guardian gaze direction");
+            const float length=after[3]*after[3]+after[4]*after[4]+after[5]*after[5];
+            check(std::abs(length-1)<.001f,"guardian eye normal");
+            ++eyes[eye];
+            continue;
+        }
+        check(!std::memcmp(old+i+24,v+24,8) && !std::memcmp(old+i+56,v+56,4),"guardian surface changed");
         uint16_t joints[4],original[4];
         float w[4],ow[4],p[3];
         std::memcpy(joints,v+32,8); std::memcpy(w,v+40,16);
@@ -211,6 +227,31 @@ static void guardianSockets(const fs::path &path) {
         }
     }
     check(socket[0] && socket[1],"missing elbow coverage");
+    check(eyes[0]==39 && eyes[1]==37,"guardian eye coverage");
+    using Vec=GuardianRig::Vec;
+    auto vertex=[](const uint8_t *base,Uint32 index) {
+        Vec point;
+        std::memcpy(point.data(),base+60*index,12);
+        return point;
+    };
+    // Two UV islands meet at this point on the right iris.
+    auto iris=vertex(copy.data(),475);
+    check(iris==vertex(copy.data(),480) && iris[0]>.057f && iris[0]<.062f,"guardian iris seam");
+    const auto *indices=upload.indices.slices.front().data;
+    for (Uint32 i=0;i<asset.meshes.front().indices;i+=3) {
+        Uint32 face[3];
+        std::memcpy(face,indices+4*i,12);
+        auto normal=[&](const uint8_t *base){
+            auto a=vertex(base,face[0]);
+            return GuardianRig::cross(GuardianRig::sub(vertex(base,face[1]),a),
+                                      GuardianRig::sub(vertex(base,face[2]),a));
+        };
+        auto a=normal(old),b=normal(copy.data());
+        if (a==b) continue;
+        float aa=GuardianRig::dot(a,a),bb=GuardianRig::dot(b,b);
+        check(bb>.35f*aa && bb<6.f*aa && GuardianRig::dot(a,b)>.96f*std::sqrt(aa*bb),
+              "guardian eye triangle folded or stretched");
+    }
 }
 static void guardian(const fs::path &path) {
     GuardianRig rig;

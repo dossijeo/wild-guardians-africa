@@ -32,7 +32,7 @@ struct Preparation {
         static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
 
         if (model == "guardian") {
-            wild::acting::guardianArms(data, source, guardianBody);
+            wild::acting::prepareGuardianBody(data, source, guardianBody);
             wild::acting::casting::prepare(data, source, spellPalette);
         }
         if (model == "youngFemale")
