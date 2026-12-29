@@ -979,6 +979,16 @@ inline float speechOpening(float rest, float cue) noexcept {
     return rest + cue*std::clamp(1.f-2.f*rest,0.f,1.f);
 }
 
+inline bool eyeTarget(const WorldActor &a,const WorldActor &b,float &target) noexcept {
+    const float ha=socialEyeHeight(a),hb=socialEyeHeight(b);
+    const float dx=b.x-a.x,dz=b.z-a.z,rangeSq=dx*dx+dz*dz;
+    if (ha>0 && hb>0 && rangeSq>.01f) {
+        target=std::clamp(std::atan2((b.y-a.y)+(hb-ha),std::sqrt(rangeSq)),-.19f,.19f);
+        return true;
+    }
+    return false;
+}
+
 // The talker waits for the response, lets go of the smile, then answers it.
 // Do not replace the listener's recognition nod or the existing eye lead.
 inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float familiarity,float blinkRoom=1.f) noexcept {
@@ -993,10 +1003,8 @@ inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float famili
     b.torsoTilt-=.024f*familiarity*beat(u,.46f,.68f,.74f,1.04f);
     const float trust=std::clamp((familiarity-.35f)/.30f,0.f,1.f);
     a.blink=std::max(a.blink,blinkRoom*.84f*trust*trust*(3-2*trust)*beat(u,.49f,.57f,.58f,.72f));
-    const float ha=socialEyeHeight(a),hb=socialEyeHeight(b);
-    const float dx=b.x-a.x,dz=b.z-a.z,rangeSq=dx*dx+dz*dz;
-    if (ha>0 && hb>0 && rangeSq>.01f) {
-        const float target=std::clamp(std::atan2((b.y-a.y)+(hb-ha),std::sqrt(rangeSq)),-.19f,.19f);
+    float target;
+    if (eyeTarget(a,b,target)) {
         socialFocus(a,t,target,.055f);
         socialFocus(b,u*(1.65f/(2.05f-delay)),-target,-.07f,trust*trust*(3-2*trust));
     }

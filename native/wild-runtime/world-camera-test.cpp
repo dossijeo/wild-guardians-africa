@@ -9,6 +9,7 @@ void check(bool v, const char *s) {
 }
 #include "world-camera-motion.h"
 #include "webgpu/camera-solids.h"
+#include "world-guide.h"
 static void canyonZoom() {
     struct Mesh { const void *vertices; size_t vertexCount; };
     for (int slot : {2,3,4}) {
@@ -49,6 +50,48 @@ static void canyonZoom() {
                     web.present(reset,biome,frame.items,1920,1080);
                     check(eye(aimed)-top>z && std::abs(eye(aimed)-eye(reset))<.0001f,"mesa focus");
                 }
+                for (float yaw : {0.f,1.21f,-2.4f}) {
+                    auto &p=frame.chunks[0].props[0];
+                    p.yaw=yaw;
+                    const float sn=std::sin(yaw),cs=std::cos(yaw);
+                    const float gx=orbit.x*cs-19*sn, gz=-orbit.x*sn-19*cs;
+                    WorldCamera cam{0,0,0,yaw,.4107963f,21};
+                    wild::render::CameraFocus focus;
+                    auto plan=[&](bool guide,bool reduced) {
+                        focus.start(cam,gx,gz,reduced,guide);
+                        focus.clearCanyon(cam,0,frame.cameraObstacles,frame.chunks);
+                    };
+                    plan(false,false);
+                    check(!focus.lift,"non-guide camera moved");
+                    cam.yaw=yaw+3.14159265f;
+                    plan(true,false);
+                    check(!focus.lift,"rock behind target changed focus");
+                    cam.yaw=yaw;
+                    plan(true,false);
+                    const float tilt=focus.lift;
+                    check(tilt>0,"canyon marker hidden");
+                    if (!yaw) {
+                        auto alt=focus;alt.lift=0;
+                        alt.clearCanyon(cam,0,web.catalog,web.rocks);
+                        check(alt.lift==tilt,"retained web props missed canyon focus");
+                    }
+                    auto interrupted=cam;
+                    focus.advance(interrupted,.1f);
+                    check(interrupted.pitch>cam.pitch && interrupted.pitch<cam.pitch+tilt,"guide pitch jumped");
+                    focus.cancel();
+                    check(!focus.moving() && !focus.framing && !focus.lift,"guide kept manual pitch");
+                    for (bool reduced : {false,true}) {
+                        plan(true,reduced);
+                        auto view=cam;
+                        for (int k=0;k<(reduced?1:40);++k) focus.advance(view,.016f);
+                        check(view.x==gx && view.z==gz && view.yaw==yaw && view.distance==cam.distance &&
+                              view.pitch==cam.pitch+tilt,"guide lost destination");
+                        const float edge=19-z;
+                        check(view.distance*std::cos(view.pitch)<edge ||
+                              std::tan(view.pitch)*edge>top,"blocked marker after guide pan");
+                    }
+                    p.yaw=0;
+                }
                 float last=eye(display);
                 for (int i=1;i<=800;++i) {
                     display=orbit;
@@ -61,6 +104,28 @@ static void canyonZoom() {
             } else check(eye(display)==eye(orbit),"savanna tree lifted camera");
         }
     }
+}
+static void canyonGuide() {
+    // First centre of the Swahili village. A rotated spire hides both
+    // the marker and the guide at the end of the original automatic pan.
+    WorldFrame frame{};
+    frame.biome=4;
+    frame.chunks.resize(1);
+    frame.chunks[0].props.push_back({11.679867f,28.631575f,40.266788f,.837034f,5.382602f,7.174215f,3});
+    frame.cameraObstacles.props[3]={8.019f,8.572f,27.f};
+    WorldCamera cam{0,0,0,1.114f,.64f,65};
+    auto plan=[&]() {
+        wild::render::CameraFocus focus;
+        focus.start(cam,-27.914009f,20.295039f,false,true);
+        focus.clearCanyon(cam,3.708148f,frame.cameraObstacles,frame.chunks);
+        return cam.pitch+focus.lift;
+    };
+    check(std::abs(plan()-.92264f)<.001f,"spire occluded first centre");
+    cam.pitch=1.1f;
+    check(plan()==cam.pitch,"clear high view moved");
+    cam.pitch=.64f;
+    cam.distance=25;
+    check(plan()==cam.pitch,"rock beyond camera moved guide view");
 }
 static void obstacleCamera() {
     WorldFrame frame{};
@@ -132,6 +197,7 @@ int main() {
     try {
         obstacleCamera();
         canyonZoom();
+        canyonGuide();
         for (auto wh : {std::pair<int, int>{1280, 720}, {390, 844}, {740, 360}})
             for (float yaw : {0.f, 1.f})
                 for (float pitch : {0.f, 1.48f, -1.50f, 3.f}) {

@@ -353,14 +353,14 @@ class VillageScene {
                 continue;
             if (exitNotice.at >= 0 && actor.faceTraits == exitNotice.face && actor.id == exitNotice.id)
                 departing = i;
-            if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null()) {
+            if (h.enabled && rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null()) {
                 const auto pose = rests->find(actor.id);
                 if (pose != rests->end()) {
                     actor.restTurn = pose->at(0);
                     actor.restTilt = pose->at(1);
                 }
             }
-            if (holdRest > 0) {
+            if (h.enabled && holdRest > 0) {
                 const auto *old = i<before.size() && before[i].id==actor.id ? &before[i] : nullptr;
                 if (!old) {
                     for (const auto &row : before)
@@ -478,13 +478,7 @@ class VillageScene {
                 ? std::max(0.f,spirit->time-castWait)*(.70f/(.70f-castWait)) : spirit->time;
             const float breath = p.mouth;
             const float down = p.gazeY;
-            const float focus = lookAt(p, spirit->x, spirit->z, t, .22f);
-            // Reduced motion still follows a visible summon with the eyes.
-            // Keep the idle jaw, head and shoulders at their authored pose.
-            if (!h.enabled) {
-                p.mouth = breath;
-                p.glance = p.lift = p.torsoTurn = p.torsoTilt = 0;
-            }
+            const float focus = lookAt(p, spirit->x, spirit->z, t, .22f, !h.enabled);
             if (socialEyeHeight(p) > 0) {
                 // Keep the surprised mouth. Share vertical tracking between
                 // the chin and pupils, including casts lower down a slope.
@@ -528,10 +522,11 @@ class VillageScene {
             }
             if (!interrupted) shownAffinity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
             const float familiarity = shownAffinity;
-            lookAt(a, b.x, b.z, t, .055f);
+            const float lead=lookAt(a, b.x, b.z, t, .055f, !h.enabled);
             const float delay = std::max(.26f,.60f-.30f*b.sociability()-.15f*familiarity);
             // Fit even a hesitant reply inside the reserved 2.1 seconds.
-            lookAt(b, a.x, a.z, (t-delay)*(1.65f/(2.05f-delay)), -.07f);
+            const float answerAge=(t-delay)*(1.65f/(2.05f-delay));
+            const float answerFocus=lookAt(b, a.x, a.z, answerAge, -.07f, !h.enabled);
             auto warmth = [familiarity](const WorldActor &p) {
                 const float base = .32f+.66f*p.sociability();
                 return base + (1-base)*.76f*familiarity;
@@ -542,7 +537,18 @@ class VillageScene {
             // Brief recognition nod, after the eyes have met. Never alter the root.
             const float phase = std::clamp((t-delay-.33f)/.52f,0.f,1.f);
             const float nod = std::sin(3.14159265f*phase);
-            b.lift -= .13f*familiarity*nod*nod;
+            if (!h.enabled) {
+                // Keep the familiar smile timing without using a head turn or nod.
+                auto hello=[](const WorldActor &p,float t) {
+                    return wild::acting::beat(t,.17f,.59f-.20f*p.energy(),1.1f,1.65f);
+                };
+                a.smile=hello(a,t)*warmth(a);
+                b.smile=hello(b,answerAge)*warmth(b);
+                float target=0;
+                wild::acting::eyeTarget(a,b,target);
+                a.gazeY=lead*std::clamp(3.2f*target,-.52f,.28f);
+                b.gazeY=answerFocus*std::clamp(-3.2f*target,-.52f,.28f);
+            } else b.lift -= .13f*familiarity*nod*nod;
             if (!acting) {
                 a.mouth = std::max(a.mouth,.18f*a.smile);
                 b.mouth = std::max(b.mouth,.12f*b.smile);

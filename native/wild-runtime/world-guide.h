@@ -50,6 +50,41 @@ struct CameraFocus {
         destZ = tz;
         age = reduced ? focusDuration : 0.f;
     }
+    // Plan once, on guide acquisition. Manual input cancels this pitch
+    // adjustment along with the pan. Never steer through a target's own box.
+    template<class Chunks>
+    void clearCanyon(const WorldCamera &cam, float ground, const CameraObstacles &catalog,
+                     const Chunks &chunks) {
+        if (!framing || !std::isfinite(ground) || !(cam.distance > 0)) return;
+        const float sx=std::sin(cam.yaw), sz=std::cos(cam.yaw);
+        const float reach=cam.distance*std::cos(initialPitch+lift);
+        for (const auto &chunk : chunks) for (const auto &p : chunk.props) {
+            if (p.slot<2 || p.slot>4 || !(p.scale>0)) continue;
+            const auto &box=catalog.props[p.slot];
+            if (!(box.top>0)) continue;
+            const float top=p.y+box.top*p.scale-ground;
+            const float x=p.x-destX, z=p.z-destZ;
+            const float limit=reach+(box.x+box.z)*p.scale;
+            if (!(top>0) || std::abs(x)>limit || std::abs(z)>limit) continue;
+            const float c=std::cos(p.yaw), s=std::sin(p.yaw);
+            float enter=0, leave=reach;
+            auto slab=[&](float center,float dir,float half) {
+                if (std::abs(dir)<1.e-6f) return std::abs(center)<=half;
+                const float a=(center-half)/dir, b=(center+half)/dir;
+                enter=std::max(enter,std::min(a,b));
+                leave=std::min(leave,std::max(a,b));
+                return enter<leave;
+            };
+            if (!slab(x*c-z*s,sx*c-sz*s,box.x*p.scale) ||
+                !slab(x*s+z*c,sx*s+sz*c,box.z*p.scale) || !(enter>0)) continue;
+            // Either see over the top, or shorten the horizontal projection
+            // until the eye is on the marker side of the obstruction.
+            const float edge=std::max(.01f,enter-.8f);
+            const float pitch=std::min({1.37f,std::atan2(top+.45f,edge),
+                                        std::acos(std::min(1.f,edge/cam.distance))});
+            lift=std::max(lift,pitch-initialPitch);
+        }
+    }
     void advance(WorldCamera &cam, float dt) {
         if (std::isfinite(dt))
             age = std::min(focusDuration, age + std::clamp(dt, 0.f, .1f));

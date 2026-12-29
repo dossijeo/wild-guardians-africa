@@ -1766,6 +1766,16 @@ int main() {
             sample(at);grow.erase("village");sample(at+.4);
             check(unseen(world.actors()[0]),"Fast local gaze");
             hud.speed=1;
+            grow["actors"]=J::array({J::array({"worker-1","youngMale","idle",2,3,.8,.2,0}),
+                                      J::array({"worker-2","youngFemale","idle",4,3,-.8,.2,0})});
+            grow["rests"]={{"worker-1",J::array({.08,.04})},{"worker-2",J::array({-.08,-.04})}};
+            grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",1260.},{"affinity",.92}};
+            sample(1260.);sample(1261.);
+            const auto &pair=world.actors();
+            check(still(pair[0]) && still(pair[1]) && !pair[0].restTurn && !pair[1].restTilt &&
+                  pair[0].gazeY<-.1f && pair[1].gazeY>.1f && pair[0].gazeX>.9f && pair[1].gazeX<-.9f,
+                  "Reduced pair nodded or looked past partner");
+            grow.erase("exchange");grow.erase("rests");
             grow["actors"]=priorActors;grow["gesture"]=priorGesture;
         }
         sample(1300.); sample(1300.7);
@@ -1775,7 +1785,7 @@ int main() {
         sample(1302.); sample(1302.7);
         const auto observer=world.actors()[1];
         check(unseen(world.actors()[0]) && still(observer) && observer.gazeY<0 &&
-              observer.gazeX<0,"Reduced observer missed visible summon");
+              observer.gazeX<-.8f,"Reduced observer missed visible summon");
         hud.paused=true;
         sample(1302.7);
         check(still(world.actors()[1]) && world.actors()[1].gazeX==observer.gazeX &&

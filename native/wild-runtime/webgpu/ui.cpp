@@ -1099,8 +1099,12 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             modal || layout.reading, actors.summoned(), goal.has_value()},
             delta, actors.reducedMotion());
         if (cue) {
-            if (cue->started)
+            if (cue->started) {
                 screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced, true);
+                if (screen->biome==4)
+                    screen->guideFocus.clearCanyon(cam,ground(cue->x,cue->z),screen->solids.catalog,
+                                                   screen->solids.rocks);
+            }
             if (screen->manualSequence != travel.sequence) {
                 screen->guideFocus.advance(cam, delta);
                 if (!wild::liftCamera(cam, ground)) return 0;
