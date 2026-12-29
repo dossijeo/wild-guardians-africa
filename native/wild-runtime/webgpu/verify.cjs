@@ -13,15 +13,16 @@ const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
 const tutorialDir = process.env.WILD_TUTORIAL_SITES
   ? process.env.WILD_TUTORIAL_DIR || path.join(graphics, 'tutorial') : null;
 require('./stage-play.cjs').addRuntimeFiles((name, root, rel) => {
-  if (nativeSaves && name.startsWith('engine/') && !name.startsWith('engine/motion-packs/')) return;
   if (files.has('/' + name)) throw Error('Duplicate browser asset ' + name);
   files.set('/' + name, path.join(root, rel));
-}, graphics, simulation, actors, tutorialDir, require('../campaign-physics/web-resources.cjs').resources);
-if (nativeSaves) {
-  const worker = process.env.WILD_NATIVE_WORKER;
-  if (!worker) throw Error('Expected WILD_NATIVE_WORKER with the native campaign build');
-  for (const name of ['campaign-worker.mjs','wild-native-worker.mjs','wild-native-worker.wasm'])
-    files.set('/engine/' + name, path.join(worker, name));
+}, graphics, simulation, actors, tutorialDir, require('../campaign-physics/web-resources.cjs').resources,
+   nativeSaves ? process.env.WILD_NATIVE_WORKER || simulation : null);
+if (!nativeSaves) {
+  // The comparison worker and its companion modules are test inputs only.
+  for (const name of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'spatial-simd.wasm',
+                      'wild-campaign-physics.mjs', 'wild-campaign-physics.wasm',
+                      'content/destruction.json', 'content/worker-center-templates.json'])
+    files.set('/engine/' + name, path.join(simulation, name));
 }
 for (const f of files.values()) fs.accessSync(f);
 const types = {

@@ -52,10 +52,44 @@ inspect(root);
 const musicEnabled = fs.readFileSync(files.get('/event-catalog.mjs'), 'utf8').startsWith('export const musicEnabled = true;');
 assert.equal([...files.keys()].filter(p => p.startsWith('/music/')).length, musicEnabled ? 44 : 0);
 assert(!fs.readFileSync(files.get('/wild-webgpu.js'), 'utf8').includes('_wildProbe'));
-const spatialRequests = new Set();
+async function storedSlots({expected, photo = false}) {
+  const request = req => new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const db = await request(indexedDB.open('wild-runtime-native-campaigns'));
+  try {
+    const deadline = performance.now() + 10000;
+    for (;;) {
+      const tx = db.transaction(['rows', 'saves'], 'readonly');
+      const [rows, saves] = await Promise.all(['rows', 'saves'].map(n => request(tx.objectStore(n).getAll())));
+      if (rows.length === expected && saves.length === expected) {
+        for (const {key, row} of rows) {
+          const j = JSON.parse(saves.find(r => r.key === key).text);
+          if (j.slotId !== row.id || j.wildSession !== 1 || 'workerNativeAuthorityCheckpoint' in j)
+            throw Error('Expected native slot matching the summary');
+        }
+        if (!photo) return rows.map(({row}) => row.id);
+        const png = rows[0].preview;
+        if (!png || png.type !== 'image/png') throw Error('Missing PNG on committed save');
+        const bitmap = await createImageBitmap(png);
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const colors = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+        return [canvas.width, canvas.height, new Set(colors).size];
+      }
+      if (performance.now() > deadline) throw Error('Unexpected slot counts ' + [rows.length, saves.length]);
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+  } finally {
+    db.close();
+  }
+}
+const workerRequests = new Set();
 const server = http.createServer((req, res) => {
-  if (req.url === '/engine/spatial-savanna.wasm' || req.url === '/engine/spatial-simd.wasm')
-    spatialRequests.add(req.url);
+  if (req.url.startsWith('/engine/') && req.url.endsWith('.wasm')) workerRequests.add(req.url);
   const file = files.get(req.url);
   if (!file || req.headers.host !== '127.0.0.1:' + server.address().port) {
     res.writeHead(req.url === '/favicon.ico' ? 204 : 404).end();
@@ -271,31 +305,7 @@ async function run() {
         .every(id => playedEffects.includes(id)));
     await click(1218, 61);
     await click(640, 326);
-    const preview = await page.evaluate(async () => {
-      const store = (await import('./campaign-store.mjs')).campaignStore();
-      try {
-        // Wait for the IndexedDB commit itself. The input and PNG encoder
-        // can both finish after the first paint following the click.
-        const deadline = performance.now() + 10000;
-        let rows = await store.list();
-        while (!rows.length && performance.now() < deadline) {
-          await new Promise(resolve => setTimeout(resolve, 40));
-          rows = await store.list();
-        }
-        if (rows.length !== 1) throw Error('Expected one committed save, found ' + rows.length);
-        const png = await store.photo(rows[0].id);
-        if (!png || png.type !== 'image/png') throw Error('Missing PNG on committed save');
-        const bitmap = await createImageBitmap(png);
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        const colors = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
-        return [canvas.width, canvas.height, new Set(colors).size];
-      } finally {
-        store.close();
-      }
-    });
+    const preview = await page.evaluate(storedSlots, {expected: 1, photo: true});
     assert.deepEqual(preview.slice(0, 2), [256, 144]);
     assert(preview[2] > 128, 'Save preview is blank');
     async function leave() {
@@ -336,35 +346,32 @@ async function run() {
     await leave();
     assert.equal(
         paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
-    const fixtures = process.env.WILD_HARVEST_FIXTURES;
+    const fixtures = process.env.WILD_NATIVE_HARVEST;
     if (fixtures) {
-      for (const late of [false, true]) {
-        const name = late ? 'sabana714-mid-harvest' : 'sabana714-d3-before-paid-harvest';
-        const snapshot = JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(fixtures,name+'.json.gz'))));
-        await page.evaluate(async state => {
-          const {campaignStore} = await import('./campaign-store.mjs');
-          const store = campaignStore();
-          try {
-            state.slotId = crypto.randomUUID();
-            await store.save(JSON.stringify(state));
-          } finally {
-            store.close();
-          }
-          window.contacts.length = 0;
-          window.playedEffects.length = 0;
-        }, snapshot);
+      async function importSlot(snapshot) {
         await click(640, 495);
         await view('continue');
+        const selecting = page.waitForEvent('filechooser', {timeout: 5000});
+        await key('End'); // Import JSON is the final control on every page.
+        await key('Enter');
+        await (await selecting).setFiles({
+          name: 'farm.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot))
+        });
+      }
+      let count = 1;
+      for (const late of [false, true]) {
+        const name = late ? 'after-pick' : 'before-pick';
+        const snapshot = JSON.parse(fs.readFileSync(path.join(fixtures, name + '.json'), 'utf8'));
+        await page.evaluate(() => {
+          window.contacts.length = 0;
+          window.playedEffects.length = 0;
+        });
+        await importSlot(snapshot);
+        assert((await page.evaluate(storedSlots, {expected: ++count})).includes(snapshot.slotId));
+        await repaint();
         await key('Enter');
         await view('game');
-        await wait(() => state.day === 3);
-        if (!late) {
-          await wait(() => state.hiring);
-          await key('1');
-          await key('Enter');
-          await wait(() => !state.hiring && state.workers === 1);
-        }
-        await page.waitForFunction(() => contacts.some(e => e.kind === 'contact-stop'), null, {timeout: 60000});
+        await page.waitForFunction(() => contacts.some(e => e.kind === 'contact-stop'), null, {timeout: 15000});
         const result = await page.evaluate(() => ({markers:contacts.map(e=>e.kind), sounds:playedEffects}));
         console.log('Harvest', name, result);
         assert(result.markers.includes('contact-start'));
@@ -372,11 +379,26 @@ async function run() {
           assert.equal(list.filter(id => id === 'farm_harvest_pick').length, late ? 0 : 1);
           assert(!list.includes('farm_plant_pull') && !list.includes('eco_item_pickup'));
         }
+        // Both saves resume the harvest lesson. The guide owns input until
+        // its final page has been acknowledged.
+        await wait(() => state.reading === 'basic.harvest');
+        await dismiss('basic.harvest');
+        await wait(() => !state.reading);
         await leave();
       }
+      const invalid = JSON.parse(fs.readFileSync(path.join(fixtures, 'before-pick.json'), 'utf8'));
+      invalid.slotId = require('node:crypto').randomUUID();
+      delete invalid.villages;
+      const before = await page.evaluate(storedSlots, {expected: count});
+      const rejected = page.waitForEvent('console', {
+        predicate: m => m.type() === 'warning' && m.text().includes('Expected native campaign'), timeout: 8000
+      });
+      await importSlot(invalid);
+      await rejected;
+      assert.deepEqual(await page.evaluate(storedSlots, {expected: count}), before);
+      assert.equal(paths.filter(p => p === '/intro.mp4').length, openingRequests);
     }
-    // The Edge test client supports SIMD. Never download both planners.
-    assert.deepEqual([...spatialRequests], ['/engine/spatial-simd.wasm']);
+    assert.deepEqual([...workerRequests], ['/engine/wild-native-worker.wasm']);
     const counts = await page.evaluate(() => lifecycle);
     const sessions = fixtures ? 4 : 2;
     assert.deepEqual(counts, {started: sessions, closed: sessions});

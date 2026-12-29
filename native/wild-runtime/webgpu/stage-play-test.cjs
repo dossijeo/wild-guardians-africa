@@ -22,7 +22,14 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   put(g, 'verify.cjs');
   put(g, 'raid-motion.json');
   put(g, 'effects/unlisted.opus');
+  const clients = ['play.mjs', 'campaign-session.mjs', 'campaign-store.mjs'];
+  for (const n of clients) put(g, n, fs.readFileSync(path.join(__dirname, n)));
   for (const n of engineNames) put(e, n);
+  const entry = fs.readFileSync(path.resolve(__dirname, '../campaign-physics/native-worker.mjs'));
+  put(e, 'campaign-worker.mjs', entry);
+  put(e, 'wild-native-worker.wasm', Buffer.from('0061736d01000000', 'hex'));
+  put(e, 'spatial-simd.wasm');
+  put(e, 'wild-campaign-physics.mjs');
   for (const n of resources) put(e, 'motion-packs/' + n);
   put(e, 'campaign.cjs');
   for (const n of models) put(a, n + '.wga');
@@ -37,6 +44,18 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert(graphicsNames.includes('intro.mp4'));
   let count = stage(g, e, out, resources, env);
   assert(count > 100);
+  assert.deepEqual(fs.readdirSync(path.join(out, 'engine')).sort(), [...engineNames, 'motion-packs'].sort());
+  const stale = path.join(root, 'stale');
+  put(e, 'campaign-worker.mjs', 'old');
+  assert.throws(() => stage(g, e, stale, resources, env), /native campaign entry point/);
+  assert(!fs.existsSync(stale));
+  put(e, 'campaign-worker.mjs', entry);
+  for (const n of clients) {
+    put(g, n, 'old');
+    assert.throws(() => stage(g, e, stale, resources, env), /native campaign entry point/);
+    assert(!fs.existsSync(stale));
+    put(g, n, fs.readFileSync(path.join(__dirname, n)));
+  }
   assert.match(fs.readFileSync(path.join(out, 'licenses/bcdec.txt'), 'utf8'), /Sergii Kudlai/);
   assert.equal(fs.readdirSync(path.join(out, 'effects')).length, 31);
   assert(fs.existsSync(path.join(out, 'effects/farm_sow.opus')));

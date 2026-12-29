@@ -100,6 +100,27 @@ function click(c) {
   c.canvas.emit('pointerdown', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}});
   c.canvas.emit('pointerup', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}})
 }
+test('a native guide query keeps the placement tool and clock stopped until planting', async () => {
+  const c = context({tutorial: true});
+  const site = {...base, workers: 0, day: 1, center: true};
+  c.worker.reply({...site, tutorial: {profileRecords: [], presentation: null}}, [], ground);
+  await c.session.ready;
+  try {
+    const key = key => c.canvas.ownerDocument.defaultView.emit('keydown', {key, preventDefault() {}});
+    key('c');
+    await tick();
+    assert.equal(c.worker.sent.at(-1).command.action, 'tutorialGuide');
+    c.worker.reply({...site, guide: {toolKind: 'plant', target: {target: 'plant-site', position: [10, 3, 5]}}});
+    await tick();
+    assert.equal(c.session.playback.active, false);
+    key('Enter');
+    await tick();
+    assert.deepEqual(c.worker.sent.at(-1).command, {action: 'plant', x: 10, z: 5, crop: 0});
+    assert.deepEqual(c.errors, []);
+  } finally {
+    c.session.close();
+  }
+});
 test('effects follow replies once, never the initial snapshot, resize or teardown', async () => {
   const audio = [];
   const c = context({hud: {guideHit: () => 80, acceptEffects: ids => audio.push(...ids),

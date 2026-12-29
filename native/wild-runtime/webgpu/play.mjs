@@ -42,7 +42,7 @@ async function play() {
   const device = await adapter.requestDevice({requiredFeatures});
   const module = await createWildGpu({preinitializedWebGPUDevice: device});
   const bgra = navigator.gpu.getPreferredCanvasFormat() === 'bgra8unorm';
-  const store = campaignStore();
+  const store = campaignStore({native: true, module});
   let active = null, hud = null, stopped = false, frame = 0, resume = false;
   const controller = new AbortController(), signal = controller.signal;
   const resize = () => {

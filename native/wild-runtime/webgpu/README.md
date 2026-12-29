@@ -16,16 +16,18 @@ Los cambios de iluminación, deformación o color se hacen en [shaders](../shade
 
 Al abrir la portada solo se solicita su atlas, además del programa. La textura del selector se libera al salir de la selección. Al entrar en una partida se libera la portada y se prepara el HUD con el cielo. Volver tras la confirmación cierra el Worker, el audio y los recursos de la escena. El siguiente menú reutiliza el dispositivo WebGPU y la instancia WASM. El guardado en Continuar es explícito.
 
-La página de validación `index.html` se conserva en la carpeta de desarrollo. Para preparar una distribución estática, usa un directorio gráfico aparte con las mismas opciones del apartado de compilación y añade `-DWILD_WEB_PROBE=OFF`. Una vez compilado el Worker web en `$WEB`, ejecuta desde Wild Runtime lo siguiente. El destino `$PLAY` debe ser una ruta absoluta nueva con directorio padre existente.
+La página de validación `index.html` se conserva en la carpeta de desarrollo. Para preparar una distribución estática, usa un directorio gráfico aparte con las mismas opciones del apartado de compilación y añade `-DWILD_WEB_PROBE=OFF`. Configura el proyecto Emscripten `campaign-physics` en `$RULES` con `-DWILD_CPP_WORKER=ON`, `WILD_JSON_DIR` para json.hpp y `WILD_GENERATED_DIR` apuntando a la compilación nativa con los datos de movimiento y `generated/`. Usa como `$RUNTIME` el directorio que contiene `motion-packs/`. Desde Wild Runtime, compila el núcleo y prepara el paquete. El destino `$PLAY` debe ser una ruta absoluta nueva con directorio padre existente.
 
 ```sh
 cmake --build "$GPU_PLAY"
 cmake --build "$GPU_PLAY" --target wild-webgpu-actors wild-webgpu-tutorial
-node webgpu/stage-play.cjs "$GPU_PLAY" "$WEB" "$PLAY"
+cmake --build "$RULES" --target wild-native-worker
+export WILD_NATIVE_WORKER="$RULES/native-worker"
+node webgpu/stage-play.cjs "$GPU_PLAY" "$RUNTIME" "$PLAY"
 node webgpu/play-test.cjs "$PLAY" "$PLAYWRIGHT_CORE"
 ```
 
-El empaquetador coloca `play.html` como `index.html` del destino. Sirve solo esa carpeta por HTTPS o en un origen local de confianza. Usa los tipos MIME `application/wasm` para WASM y `text/javascript` para JS y MJS. Sirve `intro.mp4` con `video/mp4` y admite solicitudes HTTP por rango para que el navegador pueda reproducirlo progresivamente. El navegador necesita WebGPU y Web Crypto. El juego no necesita Node.js ni Three.js en ejecución. La campaña sigue usando JavaScript y WASM en un Worker. El servidor local del control de Edge y los scripts de compilación se ejecutan fuera del paquete.
+El empaquetador coloca `play.html` como `index.html` del destino. Sirve solo esa carpeta por HTTPS o en un origen local de confianza. Usa los tipos MIME `application/wasm` para WASM y `text/javascript` para JS y MJS. Sirve `intro.mp4` con `video/mp4` y admite solicitudes HTTP por rango para que el navegador pueda reproducirlo progresivamente. El navegador necesita WebGPU y Web Crypto. El juego no necesita Node.js ni Three.js en ejecución. El Worker ejecuta NativeSession en un único módulo WASM con SIMD. JavaScript conecta ese módulo con el navegador. El menú valida los archivos con el lector C++ y guarda en `wild-runtime-native-campaigns`. Las partidas del antiguo motor JS quedan en su almacén original. El empaquetador omite el motor de referencia y sus módulos espaciales. El servidor local del control de Edge y los scripts de compilación se ejecutan fuera del paquete.
 
 ## Apertura y descenso de cámara
 
@@ -55,7 +57,7 @@ El atlas `selector.wgu` se solicita al abrir el selector. Reutiliza el pipeline 
 
 ## Continuar
 
-Abre `slotMenu({module, canvas, store, english})` con el atlas y el cielo preparados, antes de cargar terreno. Usa la misma instancia de `campaignStore()` para la lista y para iniciar la campaña. Espera `ready` antes de enviar entrada. Llama a `resize(w,h)` con las dimensiones del lienzo en píxeles. La promesa `selection` entrega el UUID elegido o `null` al volver o llamar a `close()`. En ambos casos se retiran los listeners. El anfitrión mantiene la propiedad del almacén y del renderizador.
+Abre `slotMenu({module, canvas, store, english})` con el atlas y el cielo preparados, antes de cargar terreno. Usa la misma instancia de `campaignStore({native: true, module})` para la lista y para iniciar la campaña. Espera `ready` antes de enviar entrada. Llama a `resize(w,h)` con las dimensiones del lienzo en píxeles. La promesa `selection` entrega el UUID elegido o `null` al volver o llamar a `close()`. En ambos casos se retiran los listeners. El anfitrión mantiene la propiedad del almacén y del renderizador.
 
 El menú C++ de Windows y WebGPU comparte paginación, foco y confirmación de borrado. Solo cruzan a WASM los resúmenes de IndexedDB. Las partidas anteriores sin saldo en el resumen lo omiten hasta que se guarda una copia. Importar JSON admite archivos de hasta 64 MiB con identificador propio, sin reemplazar una partida existente. La validación completa del estado corresponde al motor al abrirlo.
 
@@ -73,9 +75,9 @@ En la ruta inglesa de validación se elige Crecimiento con el puntero. Pulsar fu
 
 ## Guardado local de campañas
 
-Para la sesión C++ de prueba, crea el almacén con `campaignStore({native:true, module})`. Pasa el módulo de WebGPU ya inicializado. Antes de escribir en IndexedDB, el módulo comprueba la estructura del guardado con `wild::campaign::nativeSlot`, igual que Windows. La sesión verifica el mundo y reconstruye las reservas al cargar. El filtro no repara ni elimina filas antiguas.
+Para la sesión C++ distribuible, crea el almacén con `campaignStore({native:true, module})`. Pasa el módulo de WebGPU ya inicializado. Antes de escribir en IndexedDB, el módulo comprueba la estructura del guardado con `wild::campaign::nativeSlot`, igual que Windows. La sesión verifica el mundo y reconstruye las reservas al cargar. El filtro no repara ni elimina filas antiguas.
 
-El anfitrión del cliente anterior crea un `store` con `campaignStore()` de `campaign-store.mjs` y lo comparte entre el menú y la sesión. En una partida nueva entrega `store` y `snapshot`. Para continuar entrega `store` y `slotId`, sin `snapshot`. La carga por identificador desactiva el tutorial por defecto. El anfitrión cierra el almacén al terminar de usarlo, después de las operaciones pendientes.
+Solo la prueba del cliente anterior usa `campaignStore()` sin parámetros. En ambos casos el menú y la sesión comparten el almacén. En una partida nueva entrega `store` y `snapshot`. Para continuar entrega `store` y `slotId`, sin `snapshot`. La carga nativa comprueba los datos del tutorial del guardado para reanudarlo cuando corresponda. El anfitrión cierra el almacén al terminar de usarlo, después de las operaciones pendientes.
 
 `store.list()` lee solo los resúmenes, ordenados por fecha de guardado local. Cada resumen incluye id, updated, day, nights, biome y culture. `store.load(id)` devuelve el texto original. `store.save(text)` añade una nueva copia con el UUID del motor. El texto y el resumen se añaden o se borran juntos en IndexedDB mediante una transacción. Las colisiones se rechazan. El anfitrión debe confirmar con el jugador antes de llamar a `store.erase(id)`.
 
@@ -190,7 +192,7 @@ cmake --build "$GPU"
 cmake --build "$GPU" --target wild-webgpu-actors
 ```
 
-Para la simulación, usar el directorio de compilación nativo con sus cabeceras de movimiento generadas, y un directorio de salida web nuevo. El primer bloque usa el compilador Emscripten y el segundo usa el compilador de escritorio. Los scripts de empaquetado y el servidor local de pruebas usan Node en desarrollo. En el navegador solo se necesitan archivos estáticos con tipos MIME de módulos JS y WebAssembly, servidos por HTTPS o localhost.
+Solo para comparar con la simulación anterior desde `verify.cjs`, usar el directorio de compilación nativo con sus cabeceras de movimiento generadas, y un directorio de salida web nuevo. El primer bloque usa el compilador Emscripten y el segundo usa el compilador de escritorio. Los scripts de empaquetado y el servidor local de pruebas usan Node en desarrollo. En el navegador solo se necesitan archivos estáticos con tipos MIME de módulos JS y WebAssembly, servidos por HTTPS o localhost.
 
 ```sh
 emcmake cmake -S campaign-physics -B "$PHYSICS" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -274,7 +276,7 @@ Windows y WASM comparten el catálogo de siete muestras, la atenuación desde el
 
 El navegador comparte el contexto de la narración y descarga las muestras bajo demanda. La caché de campo tiene un límite propio de 8 MiB decodificados. Una tarea nueva retira las voces de la anterior, incluso si su decodificación aún está en curso. Los sonidos breves caducan a los 250 ms. Al abrir un panel o pausar se interrumpe el audio de campo. Al volver, la regadera puede arrancar de nuevo si sigue activa. Los contactos ya emitidos quedan consumidos.
 
-Para incluir la cosecha desde dos guardados reales en `play-test.cjs`, define `WILD_HARVEST_FIXTURES` con el directorio de las pruebas que contiene `sabana714-d3-before-paid-harvest.json.gz` y `sabana714-mid-harvest.json.gz`. El control usa copias en el perfil temporal del navegador. Los guardados quedan fuera de la distribución.
+Para verificar el sonido de la cosecha al reabrir, ejecuta `wild-native-session-test --farm-saves DIRECTORIO_NUEVO` y asigna ese directorio a `WILD_NATIVE_HARVEST`. La prueba importa `before-pick.json` y `after-pick.json` por el selector del juego y comprueba el rechazo de una copia sin poblados. Usa un perfil temporal. Los guardados quedan fuera de la distribución.
 
 ### Despertar en una partida avanzada
 

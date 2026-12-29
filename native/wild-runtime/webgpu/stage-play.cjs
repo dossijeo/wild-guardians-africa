@@ -60,10 +60,7 @@ const models = [
   'youngMale', 'youngFemale', 'olderMale', 'olderFemale', 'buffalo', 'hyena', 'lion', 'rhino', 'warthog',
   'guardian'
 ];
-const engineNames = [
-  'campaign-worker.mjs', 'spatial-savanna.wasm', 'spatial-simd.wasm', 'wild-campaign-physics.mjs', 'wild-campaign-physics.wasm',
-  'content/destruction.json', 'content/worker-center-templates.json'
-];
+const engineNames = ['campaign-worker.mjs', 'wild-native-worker.mjs', 'wild-native-worker.wasm'];
 function musicFiles(g) {
   const marker = fs.readFileSync(path.join(g, 'event-catalog.mjs'), 'utf8').split(/\r?\n/, 1)[0];
   if (marker === 'export const musicEnabled = false;') return [];
@@ -81,7 +78,7 @@ function musicFiles(g) {
 }
 // Use the production allowlist in the browser harness too. Otherwise the
 // harness can silently serve modules that are missing from the release.
-function addRuntimeFiles(add, g, e, a, t, resources) {
+function addRuntimeFiles(add, g, e, a, t, resources, worker = e) {
   for (const n of graphicsNames) add(n, g, n);
   for (const n of musicFiles(g)) add(n, g, n);
   const pages = fs.readdirSync(g).filter(n => /^placed\d+\.wgl$/.test(n)).sort();
@@ -89,7 +86,8 @@ function addRuntimeFiles(add, g, e, a, t, resources) {
   for (const n of pages) add(n, g, n);
   for (const n of models) add('actors/' + n + '.wga', a, n + '.wga');
   add('actors/guardian.wgf', a, 'guardian.wgf');
-  for (const n of [...engineNames, ...resources.map(x => 'motion-packs/' + x)]) add('engine/' + n, e, n);
+  if (worker) for (const n of engineNames) add('engine/' + n, worker, n);
+  for (const n of resources) add('engine/motion-packs/' + n, e, 'motion-packs/' + n);
   if (!t) return;
   const indexFile = path.join(t, 'index.json');
   if (fs.lstatSync(indexFile).isSymbolicLink()) throw Error('Linked tutorial index');
@@ -106,11 +104,12 @@ function addRuntimeFiles(add, g, e, a, t, resources) {
 function stage(graphics, engine, dest, resources, env = process.env) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
   const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
+        worker = fs.realpathSync(env.WILD_NATIVE_WORKER || e),
         a = fs.realpathSync(env.WILD_ACTOR_DIR || path.join(g, 'actors')),
         t = fs.realpathSync(env.WILD_TUTORIAL_DIR || path.join(g, 'tutorial'));
   const out = path.join(fs.realpathSync(path.dirname(dest)), path.basename(dest));
   if (fs.existsSync(out)) throw Error('Destination already exists');
-  for (const source of [g, e, a, t]) {
+  for (const source of [g, e, a, t, worker]) {
     const rel = path.relative(source, out);
     if (!rel || (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)))
       throw Error('Destination overlaps source')
@@ -129,7 +128,16 @@ function stage(graphics, engine, dest, resources, env = process.env) {
   }
   add('index.html', g, 'play.html');
   add('licenses/bcdec.txt', path.resolve(__dirname, '../third_party/bcdec'), 'LICENSE.txt');
-  addRuntimeFiles(add, g, e, a, t, resources);
+  addRuntimeFiles(add, g, e, a, t, resources, worker);
+  // CMake copies these modules. An older client can lose tutorial focus or open the legacy store.
+  for (const [file, source] of [['play.mjs', 'play.mjs'],
+                                ['campaign-session.mjs', 'campaign-session.mjs'],
+                                ['campaign-store.mjs', 'campaign-store.mjs'],
+                                ['engine/campaign-worker.mjs', '../campaign-physics/native-worker.mjs']])
+    if (!fs.readFileSync(files.get(file)).equals(fs.readFileSync(path.resolve(__dirname, source))))
+      throw Error('Expected current native campaign entry point: ' + file);
+  if (!WebAssembly.validate(fs.readFileSync(files.get('engine/wild-native-worker.wasm'))))
+    throw Error('Invalid native campaign module');
   if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))
     throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
   fs.mkdirSync(out);

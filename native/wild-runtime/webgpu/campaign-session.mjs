@@ -91,6 +91,10 @@ export function campaignSession({
     try {
       const dismiss = input.action === 'tutorialDismiss';
       let state = await send(dismiss ? {...input, narrating: null} : input);
+      // A native guide query returns the placement hint without re-running
+      // the lesson. Its absence is not a dismissal or a clock resume.
+      if (input.action === 'tutorialGuide' && !state.tutorial && latest?.tutorial)
+        state = {...state, tutorial: {presentation: latest.tutorial.presentation, profileRecords: []}};
       if (dismiss && state.tutorial?.value === true && !state.tutorial.presentation && !state.note) {
         state = await send({action: 'tutorialUpdate', narrating: null});
         command = input;
