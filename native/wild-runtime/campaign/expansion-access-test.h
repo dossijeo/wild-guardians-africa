@@ -110,14 +110,18 @@ void harvestChoice(Replay &run,nlohmann::json night,nlohmann::json *sample) {
     ledger.at("balance")["n"]="830";
     run.start(night);
     auto step=[&] {return run.send({{"action","advance"},{"seconds",.25}});};
-    require(step().at("hiring")==true,"unavailable shift");
-    require(run.send({{"action","hire"},{"crew",{0,0,1,0}}}).at("money")==800,"hire");
+    const auto dawn=step();
+    require(dawn.at("waitingForCenter")==true && dawn.at("hiring")==false,"premature payroll");
+    const Json crew={{"action","hire"},{"crew",{0,0,1,0}}};
+    require(run.send(crew).at("note")=="rejected","unfunded crew without a center");
     const auto &site=buildings.back();
     require(run.send({{"action","center"},{"x",site.at("x")},{"z",site.at("z")}}).at("note")=="rejected",
             "funded unreachable crops");
     const auto placed=run.send({{"action","center"},{"x",-90.},{"z",22.}});
-    require(placed.at("money")==0,"missing local center");
-    require(placed.at("defense").at("harvest").size()==2,"unavailable crops");
+    require(placed.at("money")==30 && placed.at("hiring")==true,"missing local center");
+    const auto staffed=run.send(crew);
+    require(staffed.at("money")==0 && staffed.at("hiring")==false,"hire");
+    require(staffed.at("defense").at("harvest").size()==2,"unavailable crops");
     auto ready=run.save();
     ready.at("dayPlan")["done"]=true;
     require(ready.at("tasks").size()==2,"unclaimed tasks");
@@ -189,6 +193,45 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
             require(day.at("result")=="defeat" && day.at("hiring")==false,"unavailable crop counted");
             continue;
         }
+        if (test.noCenter) {
+            require(day.at("waitingForCenter")==true && day.at("hiring")==false &&
+                    !day.contains("hiringReserve"),"payroll before center");
+            const Json hire={{"action","hire"},{"crew",{0,0,1,0}}};
+            const auto rejected=run.send(hire);
+            require(rejected.at("note")=="rejected" && rejected.at("money")==test.money,
+                    "payroll without center");
+            if (test.crate) {
+                const auto before=run.save();
+                const auto &site=slot.at("structures").back();
+                const auto x=site.at("x").get<double>(),z=site.at("z").get<double>();
+                const auto remote=run.send({{"action","center"},{"x",x},{"z",z}});
+                const auto after=run.save();
+                if (test.money>=835) {
+                    require(remote.at("note")=="" && remote.at("money")==35 && remote.at("hiring")==true && remote.at("hiringReserve")==5 && after.at("tasks").empty() &&
+                            after.at("crates").front().at("centerId").is_null(),"wrong bank with seed budget");
+                    const auto paid=run.send(hire);
+                    require(paid.at("money")==5 && paid.at("hiring")==false,"missing remote payroll");
+                    const auto planted=run.send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z}});
+                    require(planted.at("note")=="" && planted.at("money")==0,"lost seed on other bank");
+                    continue;
+                }
+                require(remote.at("note")=="rejected" && remote.at("money")==test.money,
+                        "unreachable crate consumed last funds");
+                for (auto key:{"ledger","structures","tasks","workers","crates","suppressed","nextId"})
+                    require(before.at(key)==after.at(key),"rejected site mutated farm");
+                if (test.money==834) run.start(after);
+            }
+            const auto r=run.send({{"action","center"},{"x",-90.},{"z",22.}});
+            require(r.at("note")=="" && r.at("money")==test.money-800 && r.at("hiring")==true && r.at("hiringReserve")==startup-800,"missing first center");
+            const auto paid=run.send(hire);
+            require(paid.at("hiring")==false && paid.at("money")==test.money-830,"missing local payroll");
+            if (test.crate) require(run.save().at("tasks").size()==1,"missing restored pickup");
+            else {
+                const auto p=run.send({{"action","plant"},{"crop",0},{"x",-87.},{"z",25.}});
+                require(p.at("note")=="" && p.at("money")==0,"missing first seed after center");
+            }
+            continue;
+        }
         require(day.at("hiring")==true && day.at("hiringReserve")==startup,"wrong start budget");
         require(day.at("suggestPlanting")==false,"planting hint during hiring");
         if (test.money==35) {
@@ -204,7 +247,7 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
         }
         const auto paid=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
         require(paid.at("hiring")==false && paid.at("money")==test.money-30,"minimum hire failed");
-        if (test.noCenter || test.money<35)
+        if (test.money<35)
             require(paid.at("suggestPlanting")==false,"planting hint without center or seed funds");
         else if (!test.crate && test.money==35)
             require(paid.at("suggestPlanting")==true,"missing last affordable seed hint");
@@ -244,37 +287,10 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
             }
             run.start(before);
         }
-        if (test.crate && !test.noCenter && !test.reachable)
+        if (test.crate && !test.reachable)
             require(paid.at("defense").value("unservedCrate",false)==(test.money>=860),"unaffordable hint");
         if (test.reachable) {
             require(run.save().at("tasks").size()==1,"lost a reachable pickup");
-        } else if (test.noCenter) {
-            if (test.crate) {
-                const auto before=run.save();
-                const auto &site=slot.at("structures").back();
-                const auto x=site.at("x").get<double>(),z=site.at("z").get<double>();
-                const auto remote=run.send({{"action","center"},{"x",x},{"z",z}});
-                const auto after=run.save();
-                if (test.money>=835) {
-                    require(remote.at("note")=="" && remote.at("money")==5 && after.at("tasks").empty() &&
-                            after.at("crates").front().at("centerId").is_null(),"wrong bank with seed budget");
-                    const auto planted=run.send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z}});
-                    require(planted.at("note")=="" && planted.at("money")==0,"lost seed on other bank");
-                    continue;
-                }
-                require(remote.at("note")=="rejected" && remote.at("money")==test.money-30,
-                        "unreachable crate consumed last funds");
-                for (auto key:{"ledger","structures","tasks","workers","crates","suppressed","nextId"})
-                    require(before.at(key)==after.at(key),"rejected site mutated farm");
-                if (test.money==834) run.start(after);
-            }
-            const auto r=run.send({{"action","center"},{"x",-90.},{"z",22.}});
-            require(r.at("note")=="" && r.at("money")==test.money-830,"missing first center");
-            if (test.crate) require(run.save().at("tasks").size()==1,"missing restored pickup");
-            else {
-                const auto p=run.send({{"action","plant"},{"crop",0},{"x",-87.},{"z",25.}});
-                require(p.at("note")=="" && p.at("money")==0,"missing first seed after center");
-            }
         } else if (test.money>=829) {
             const auto r=run.send({{"action","center"},{"x",-90.},{"z",22.}});
             const bool bought=test.money>=860;
@@ -628,9 +644,18 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
                     ledger.at("balance")["n"]=std::to_string(balance+30);
                     run.start(night);
                     const auto dawn=run.send({{"action","advance"},{"seconds",.25}});
-                    check(dawn.at("day")==102 && dawn.at("hiringReserve")==(lost?805:5),"wrong dawn reserve");
-                    const auto paid=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
-                    check(paid.at("money")==balance && paid.at("hiring")==false,"wage not paid");
+                    check(dawn.at("day")==102 && dawn.at("waitingForCenter")==lost &&
+                          dawn.at("hiring")==!lost,"wrong dawn state");
+                    const Json hire={{"action","hire"},{"crew",{0,0,1,0}}};
+                    if (lost) {
+                        const auto rejected=run.send(hire);
+                        check(rejected.at("money")==balance+30 && rejected.at("note")=="rejected",
+                              "payroll charged before rebuilding");
+                    } else {
+                        check(dawn.at("hiringReserve")==5,"wrong dawn reserve");
+                        const auto paid=run.send(hire);
+                        check(paid.at("money")==balance && paid.at("hiring")==false,"wage not paid");
+                    }
                     const auto prior=run.save();
                     const auto quote=request(false,x,z);
                     const bool allow=balance-50000>=floor;
@@ -645,14 +670,19 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
                         for (auto k:{"slotId","savedAt"}) copy.at(k)=prior.at(k);
                         check(copy==prior,"rejected purchase changed the campaign");
                     }
-                    const int left=balance-(allow?50000:0);
+                    const int left=balance+(lost?30:0)-(allow?50000:0);
                     check(run.start(after).at("money")==left,"wrong balance after foundation reload");
                     const auto &center=night.at("structures").front();
                     const double cx=center.at("x"),cz=center.at("z");
-                    if (lost)
-                        check(run.send({{"action","center"},{"x",cx},{"z",cz}}).at("note")=="","rebuild blocked");
+                    if (lost) {
+                        const auto replacement=run.send({{"action","center"},{"x",cx},{"z",cz}});
+                        check(replacement.at("note")=="" && replacement.at("hiring")==true &&
+                              replacement.at("hiringReserve")==5,"rebuild blocked");
+                        const auto paid=run.send(hire);
+                        check(paid.at("money")==left-830 && paid.at("hiring")==false,"deferred wage not paid");
+                    }
                     const auto seed=run.send({{"action","plant"},{"crop",0},{"x",cx-6},{"z",cz}});
-                    check(seed.at("note")=="" && seed.at("money")==left-(lost?805:5),"seed blocked after expansion");
+                    check(seed.at("note")=="" && seed.at("money")==left-(lost?835:5),"seed blocked after expansion");
                 }
             }
             std::cout<<"Expansion budget: 8 offers, orders, reloads and sowings\n";

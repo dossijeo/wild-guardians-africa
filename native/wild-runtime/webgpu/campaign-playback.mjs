@@ -7,12 +7,14 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   if (!clock) throw Error('Campaign clock unavailable');
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
   let musicBlocked = true;
+  // Construction can stop the clock without disabling the placement HUD.
+  let waitingForCenter = false;
   // Match wild::FieldSpeed. A save, panel or repeated view is not a new
   // interval in which the player's explicit speed choice can be overwritten.
   let idleField = false, fastForwardAllowed = false, manualSpeed = false;
   function resolveSpeed() {
     if (manualSpeed) return;
-    const suspended = blocked || paused || panel || document.hidden;
+    const suspended = blocked || waitingForCenter || paused || panel || document.hidden;
     speed = fastForwardAllowed && (!suspended || speed === 5) ? 5 : 1;
   }
   let panel = false, issuing = false, onIdle;
@@ -22,11 +24,11 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
 
   function frame() {
     const now = performance.now();
-    module._wildClockFrame(clock, (now - previous) / 1000, +(blocked || paused || panel || document.hidden), speed);
+    module._wildClockFrame(clock, (now - previous) / 1000, +(blocked || waitingForCenter || paused || panel || document.hidden), speed);
     previous = now;
   }
   function schedule(delay = 0) {
-    if (clock && !busy && !issuing && !panel && !blocked && !paused && !document.hidden && timer === null)
+    if (clock && !busy && !issuing && !panel && !blocked && !waitingForCenter && !paused && !document.hidden && timer === null)
       timer = setTimeout(step, delay);
   }
   function changed(notify = false) {
@@ -50,6 +52,8 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     inRaid = state.raid === true;
     peacefulElapsed = state.raid === false && Number.isFinite(state.elapsed) ? state.elapsed : undefined;
     const wasBlocked = blocked;
+    const wasWaiting = waitingForCenter;
+    waitingForCenter = state.waitingForCenter === true;
     blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
               !!state.tutorial?.presentation || !!guidedTool(state);
     const idle = state.idleField === true && state.raid === false &&
@@ -60,10 +64,11 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     // Dawn and result phrases can play while the simulation awaits input.
     const wasMuted = musicBlocked;
     musicBlocked = blocked && !state.hiring && state.result === null;
-    if (blocked !== wasBlocked || wasMuted !== musicBlocked) {
+    if (blocked !== wasBlocked || wasMuted !== musicBlocked || wasWaiting !== waitingForCenter) {
       if (blocked) panel = false;
-      else module._wildClockResume(clock);
+      else if (!waitingForCenter) module._wildClockResume(clock);
       changed(true);
+      if (waitingForCenter) module._wildClockDiscard(clock);
     } else {
       // Do not resume a clock boundary, reset scheduling or resend an input
       // just because a confirmed view changed the speed.
@@ -77,7 +82,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   }
   async function step() {
     timer = null;
-    if (!clock || blocked || paused || panel || busy || issuing || document.hidden) return;
+    if (!clock || blocked || waitingForCenter || paused || panel || busy || issuing || document.hidden) return;
     let state;
     try {
       frame();
@@ -116,7 +121,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       module._wildClockConfirm(clock, applied);
       busy = false;
       update(state);
-      if (applied < seconds && !blocked) {
+      if (applied < seconds && !blocked && !waitingForCenter) {
         if (!transition && reason !== 'loop-residue')
           throw Error('Unexplained partial advance '+JSON.stringify({
             requestId,seconds,ack,remaining:seconds-applied,day:state.day,

@@ -37,6 +37,20 @@ extern "C" int spatial_prepare_nav_chunk(int,float,int,int);
 
 namespace wild::campaign {
 namespace {
+// Keep placement and the guide interactive. A lost center does not stop
+// the current shift: a daytime raid retains its committed group until
+// dawn, and night always runs to the next payroll or terminal result.
+// The day plan is part of the checkpoint and is cleared by closeNight.
+bool waitingForCenter(const Json &game) {
+    if (workforce::present(game,"result") || workforce::present(game,"raid") ||
+        game.at("time")>=workforce::model::calendar::daySeconds || activeCenter(game))
+        return false;
+    const auto &plan=game.at("dayPlan");
+    const bool attacked=plan.is_object() && plan.at("done")==true &&
+        plan.contains("group") && !plan.at("group").empty();
+    return !attacked;
+}
+
 // Only an already scheduled group can request work. Do not select any
 // occupants, change the random stream, or delay an encounter for readiness.
 void prepareApproaches(const Json &game,simtime::Tick elapsed) {
@@ -141,6 +155,12 @@ struct NativeSession::State {
             snapshot.erase("wildEncounter");
         }
         if (input.contains("tutorial")) tutorial.emplace().start(snapshot,input.at("tutorial"));
+        // A pre-change save may already show the unpaid hiring modal.
+        // Leave other pause owners (including chapters and the guide) intact.
+        if (!activeCenter(snapshot)) {
+            auto &pauses=snapshot.at("pauses");
+            pauses.erase(std::remove(pauses.begin(),pauses.end(),"hiring"),pauses.end());
+        }
         game.swap(snapshot);
     }
 
@@ -312,9 +332,12 @@ struct NativeSession::State {
             extra["expansion"]=std::move(result);
         } else if (action=="recommended" || action=="center" || action=="plant") {
             const bool rebuilding=action!="plant" && !game.at("structures").empty();
+            const bool resumeHiring=action!="plant" && !activeCenter(game) &&
+                game.at("initialPreparation")==false && game.at("hiringPaidDay")!=game.at("day");
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
             else {
                 if (rebuilding) reconnectFarm();
+                if (resumeHiring) dawn::openHiring(game,farmService);
                 routes.plotsChanged();
             }
         } else if (action=="growth" || action=="multiply") {
@@ -351,7 +374,7 @@ struct NativeSession::State {
                 throw std::invalid_argument("Inconsistent advance request");
             simtime::Tick consumed=0;
             const bool inRaid=workforce::present(game,"raid");
-            if (game.at("pauses").empty() && !workforce::present(game,"result")) {
+            if (game.at("pauses").empty() && !workforce::present(game,"result") && !waitingForCenter(game)) {
                 // Use the last camera observation on the next step. A moving
                 // camera must not compete with user commands or add a step.
                 if (input.contains("microView")) director.observe(game,input.at("microView"));
@@ -481,6 +504,8 @@ struct NativeSession::State {
         }
         reply.update(extra);
         publishFieldPace(reply,game,tutorial.has_value());
+        reply["waitingForCenter"]=waitingForCenter(game);
+        if (reply.at("waitingForCenter")==true) reply["holdFastForward"]=true;
         reply["note"] = note;
         reply["nativeAnimals"] = 1;
         reply["palettes"] = Json::array();

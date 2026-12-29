@@ -36,8 +36,23 @@ class LessonObserver {
                 if (event.at("field")=="tutorial.hiringNarration") state["hiringNarration"]=event.at("value");
             }
         }
-        if (state!=reply.at("tutorial"))
-            throw std::runtime_error("Tutorial mismatch: "+Json::diff(state,reply.at("tutorial")).dump().substr(0,600));
+        auto expected=reply.at("tutorial");
+        // live-engine translates the presentation, but tutorialPresent's
+        // return value still carries the original Spanish catalog text.
+        // Verify both languages before comparing the localized native value.
+        auto &value=expected.at("value");
+        if (value.is_object() && value.contains("text") && expected.at("presentation").is_object()) {
+            const auto &shown=expected.at("presentation");
+            auto key=value.at("id").get<std::string>();
+            if (value.contains("variant")) key+=":"+value.at("variant").get<std::string>();
+            const auto catalog=Json::parse(model::lessonData);
+            if (value.at("id")!=shown.at("id") || value.at("text")!=catalog.at("messages").at(key).at("text") ||
+                (shown.at("text")!=value.at("text") && shown.at("text")!=catalog.at("english").at(key)))
+                throw std::runtime_error("Unexpected tutorial translation: "+key);
+            value["text"]=shown.at("text");
+        }
+        if (state!=expected)
+            throw std::runtime_error("Tutorial mismatch: "+Json::diff(state,expected).dump().substr(0,600));
         if (view.at("pauses")!=reply.at("pauses")) throw std::runtime_error("Tutorial pause changed");
     }
 };
@@ -69,9 +84,21 @@ int main(int argc, char **argv) try {
                      {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1},{"tutorial",options}};
     std::unique_ptr<test::SessionProbe> play;
     LessonObserver lessons;
-    auto compare = [&](const Json &input,const Json &reply) {
+    auto compare = [&](const Json &input,Json reply) {
         if (!play) return;
         auto native=play->send(input);
+        // The original client obtained these offers directly from the
+        // catalog and snapshot. Compare their values alongside shared fields.
+        auto &offer=reply.at("defense");
+        offer["fieldGestures"]=true;
+        for (const auto &crop:model::crops) offer["seedPrices"].push_back(crop.cost);
+        if (reply.at("extra")==true) {
+            const auto snapshot=save();
+            offer["extraReserve"]=dawn::startupCost(snapshot);
+            for (const auto &s:snapshot.at("structures"))
+                if (s.at("kind")=="center" && s.at("status")=="intact")
+                    offer["staffCenters"].push_back(Json::array({s.at("id"),s.at("x"),s.at("z"),1.8,true}));
+        }
         for (auto key : {"day","time","money","hiring","workers","extra","wages","placed","energy","defense"})
             if (native.at(key)!=reply.at(key))
                 throw std::runtime_error(std::string("Opening ")+input.at("action").get<std::string>()+" "+key+
@@ -79,7 +106,7 @@ int main(int argc, char **argv) try {
         lessons.compare(play->observations,reply,native);
     };
     if (argc==2 || std::string(argv[2])=="--replay") {
-        test::preparationClock(start,send);
+        test::preparationClock(start,send,false); // Legacy JavaScript reference still advances before placement.
         pipe.close();
         pipe.openAt(std::filesystem::u8path(argv[1]));
         auto repeat = start;
@@ -181,7 +208,7 @@ int main(int argc, char **argv) try {
     auto exercise = [&](Crew crew, bool extra) {
         auto before = save();
         const Json command{{"action",extra ? "extra" : "hire"},{"crew",crew}};
-        const auto reply = send(command);
+        auto reply = send(command);
         if (play) {
             compare(command,reply);
             play->close();
@@ -236,7 +263,8 @@ int main(int argc, char **argv) try {
             if (s.at("kind") == "center" && s.at("status") == "intact") { center = s.at("id"); break; }
         HireOrder order{ids.back(),crew,extra,center};
         const auto previous = before.at("workers").size();
-        if (hire(before,order,terms) != HireResult::accepted) throw std::runtime_error("Native hire rejected");
+        if (hire(before,order,terms,wild::campaign::nearestCenter) != HireResult::accepted)
+            throw std::runtime_error("Native hire rejected");
         Arrivals arrivals;
         std::uint64_t nextBody = 1;
         auto &workers = before.at("workers");
@@ -279,6 +307,11 @@ int main(int argc, char **argv) try {
         if (!reader.append(packet.data(),packet.size()) || !reader.ready())
             throw std::runtime_error("Native view frame rejected");
         const auto decoded = Json::parse(reader.json());
+        // This fixture has a living crop and the legacy client uses this
+        // fixed calendar. The native client receives both in its view.
+        reply["suggestPlanting"]=false;
+        reply["shiftEnds"]=terms.ends;
+        reply["dayClock"]={model::calendar::dawnMinute,model::calendar::cycleSeconds};
         for (auto it = decoded.begin(); it != decoded.end(); ++it) {
             if (it.value() != reply.at(it.key())) {
                 std::cerr << "View " << it.key() << " " << Json::diff(it.value(),reply.at(it.key())).dump().substr(0,600) << '\n';

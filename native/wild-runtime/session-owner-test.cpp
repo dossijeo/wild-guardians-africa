@@ -184,6 +184,55 @@ static void authorityPause() {
 }
 int main() {
     try {
+        for (bool unpaid : {false,true}) for (double consumed : {0., .05, .15}) {
+            Fake t;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t,v,q,94);
+            t.custom=true; t.consumed=consumed;
+            t.extra={{"result",nullptr},{"pauses",J::array()},{"hiring",false},{"raid",false},
+                     {"waitingForCenter",true}};
+            o.step(.41);
+            o.step(.2);
+            drain(q);
+            for (int i=0;i<5;++i) o.step(.15);
+            check(t.sends==1 && o.clockStatus().backlog==0, "center wait leaked a tick");
+            auto build=[&](uint64_t id,bool accepted) {
+                t.extra["waitingForCenter"]=!accepted;
+                t.extra["note"]=accepted?"":"rejected";
+                check(o.command(id,{{"action","recommended"}}), "blocked center command");
+                o.step(.1);
+                o.step(.1);
+                drain(q);
+            };
+            build(1,false);
+            o.step(1);
+            check(t.sends==2 && o.clockStatus().backlog==0, "rejected build resumed clock");
+            o.paused(true);
+            if (unpaid) {
+                t.extra["hiring"]=true;
+                t.extra["pauses"]=J::array({"hiring"});
+            }
+            build(2,true);
+            o.step(.2);
+            check(t.sends==3 && o.clockStatus().paused, "manual pause lost on center");
+            o.paused(false);
+            if (unpaid) {
+                o.step(4);
+                check(t.sends==3 && o.clockStatus().backlog==0, "advanced into deferred payroll");
+                check(o.command(3,{{"action","hire"},{"crew",J::array({0,0,2,0})}}), "deferred payroll blocked");
+                o.step(.1);
+                t.extra["hiring"]=false;
+                t.extra["pauses"]=J::array();
+                o.step(.1);
+                drain(q);
+            }
+            o.step(.04);
+            check(t.sends==(unpaid?5:4) && t.command.at("seconds")==.04, "old debt after center");
+            t.custom=false;
+            o.step(0);
+            o.close();
+        }
         {
             Fake t;
             VisualPublication v;

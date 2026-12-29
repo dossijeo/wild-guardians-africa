@@ -407,6 +407,41 @@ test('auto speed follows confirmed field intervals, not repeated views, panel ch
   }
 });
 
+test('waiting for the center stops advances but keeps build and manual pause available', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document;
+  const doc = globalThis.document = new Surface();
+  doc.hidden = false;
+  const requests = [], hud = [], errors = [];
+  let discarded=0, builds=0, tick;
+  const once = new Promise(resolve => { tick=resolve; });
+  const initial={elapsed:0,raid:false,actors:[],hiring:false,result:null,pauses:[],waitingForCenter:true};
+  const module={
+    _wildClockOpen:()=>1, _wildClockFrame(){}, _wildClockClose(){}, _wildClockResume(){},
+    _wildClockDiscard:()=>++discarded, _wildClockTake:()=>.05, _wildClockConfirm(){}
+  };
+  const player=campaignPlayback(module,async req=>{
+    requests.push(req.action);
+    if(req.action==='recommended') return {...initial, waitingForCenter:++builds===1};
+    return {...initial,advanceAck:{requestId:req.requestId,inputSecondsConsumed:0,inputMicrosConsumed:0}};
+  },s=>{ if(s.advanceAck) tick(); },e=>{errors.push(e);tick();},(enabled,paused)=>hud.push([enabled,paused]));
+  try {
+    player.update(initial);
+    assert.ok(player.active);
+    await player.issue({action:'recommended'});
+    assert.equal(player.control(11),true);
+    await player.issue({action:'recommended'});
+    assert.deepEqual(hud.at(-1),[true,true]);
+    assert.deepEqual(requests,['recommended','recommended']);
+    assert.equal(player.control(11),true);
+    await once;
+    await new Promise(resolve=>setTimeout(resolve,20));
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(requests,['recommended','recommended','advance']);
+    assert.equal(discarded,2);
+  } finally { player.close(); globalThis.document=previous; }
+});
+
 test('a restored empty night enters a raid once, before the next packet and without an extra command', async () => {
   const {campaignPlayback} = await import('./campaign-playback.mjs');
   const previous = globalThis.document;

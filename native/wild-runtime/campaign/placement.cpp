@@ -524,7 +524,11 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         if (step=="plant") step="hire";
         commitProps(draft,plot.remove);
     } else {
-        const bool requireProduce=workforce::coins(draft.at("ledger"))<dawn::cheapestSeed();
+        // A replacement may precede the morning payroll. A stranded crop or
+        // crate must then fund production after paying the minimum crew.
+        const bool payrollDue=!activeCenter(game) && game.at("hiringPaidDay")!=game.at("day");
+        const auto reserve=payrollDue?model::wageFloor:0;
+        const bool requireProduce=workforce::coins(draft.at("ledger"))-reserve<dawn::cheapestSeed();
         const auto plan=chooseCenter(game,at,requireProduce);
         if (!plan) return false;
         auto [x,z]=plan->plot.at;

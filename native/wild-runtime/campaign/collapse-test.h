@@ -107,7 +107,8 @@ inline void collapse(nlohmann::json game,bool solvent,bool group) {
                 send({{"action","save"}}).contains("save")) throw std::runtime_error("Defeat repeated");
         } else {
             for (int n=0;n<1200 && frame.at("day")==1;++n) frame=send({{"action","advance"},{"seconds",.25}});
-            if (frame.at("day")!=2 || frame.at("hiring")!=true) throw std::runtime_error("Hiring before rebuild");
+            if (frame.at("day")!=2 || frame.at("time")!=0 || frame.at("hiring")!=false ||
+                frame.at("waitingForCenter")!=true) throw std::runtime_error("Hiring before rebuild");
             // The former footprint stays clear when the player leaves at dawn.
             const auto reopen=[&] {
                 const auto snapshot=send({{"action","save"}}).at("save").get<std::string>();
@@ -116,21 +117,29 @@ inline void collapse(nlohmann::json game,bool solvent,bool group) {
                 return send({{"action","start"},{"snapshot",snapshot},{"musicEvents",1}});
             };
             auto restored=reopen();
-            if (restored.at("center")!=false || restored.at("day")!=2 || restored.at("hiring")!=true ||
+            if (restored.at("center")!=false || restored.at("day")!=2 || restored.at("hiring")!=false ||
+                restored.at("waitingForCenter")!=true ||
                 restored.at("money")!=1200 || restored.at("placed").at("structures").front().at("status")!="ruined")
                 throw std::runtime_error("Ruin lost on reopen");
-            auto shift=send({{"action","hire"},{"crew",{1,1,1,1}}});
-            if (shift.at("workers")!=4 || shift.at("hiring")==true || shift.at("money")!=1060 ||
-                !shift.at("actors").empty() || spatial_body_count())
-                throw std::runtime_error("Invalid crew waiting for rebuild");
+            const Json hire{{"action","hire"},{"crew",{1,1,1,1}}};
+            const auto rejected=send(hire);
+            if (rejected.at("note")!="rejected" || rejected.at("workers")!=0 || rejected.at("money")!=1200 ||
+                !rejected.at("actors").empty() || spatial_body_count())
+                throw std::runtime_error("Premature payroll without center");
+            const auto held=send({{"action","advance"},{"seconds",.25}});
+            if (held.at("time")!=0 || held.at("waitingForCenter")!=true)
+                throw std::runtime_error("Premature restart without center");
+            const auto rebuilt=send({{"action","recommended"}});
+            if (rebuilt.at("center")!=true || rebuilt.at("money")!=400 || rebuilt.at("hiring")!=true ||
+                rebuilt.at("waitingForCenter")!=false || !rebuilt.at("actors").empty() || spatial_body_count())
+                throw std::runtime_error("Missing payroll after replacement");
             auto waiting=reopen();
-            if (waiting.at("hiring")==true || waiting.at("workers")!=4 || waiting.at("money")!=1060 ||
+            if (waiting.at("hiring")!=true || waiting.at("workers")!=0 || waiting.at("money")!=400 ||
                 !waiting.at("actors").empty() || spatial_body_count())
-                throw std::runtime_error("Village queue lost on reopen");
-            send({{"action","advance"},{"seconds",.25}});
-            auto rebuilt=send({{"action","recommended"}});
-            if (rebuilt.at("center")!=true || rebuilt.at("money")!=260 || rebuilt.at("hiring")==true ||
-                rebuilt.at("actors").size()!=1 || spatial_body_count()!=1)
+                throw std::runtime_error("Deferred payroll lost on reopen");
+            const auto shift=send(hire);
+            if (shift.at("workers")!=4 || shift.at("money")!=260 || shift.at("hiring")==true ||
+                shift.at("actors").size()!=1 || spatial_body_count()!=1)
                 throw std::runtime_error("Could not reopen the village gate");
             auto reloaded=reopen();
             if (reloaded.at("center")!=true || reloaded.at("money")!=260 || reloaded.at("hiring")==true ||

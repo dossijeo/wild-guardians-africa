@@ -6,15 +6,17 @@
 
 namespace wild::campaign::test {
 // Both transports must distinguish initial placement from a paused hiring
-// modal. A positive receipt consumes input and advances the day clock.
+// modal. Only the request between placement and hiring advances the day.
 template<class Send>
-void preparationClock(const nlohmann::json &start, Send send) {
+void preparationClock(const nlohmann::json &start, Send send, bool requireCenter=true) {
     using Json = nlohmann::json;
     auto check=[&](int request, bool hiring) {
         const Json view=send(Json{{"action","advance"},{"requestId",request},{"seconds",.25}});
         const auto &ack=view.at("advanceAck");
-        const auto time=hiring ? .75 : .25*request;
-        if (ack.at("requestId")!=request || ack.at("inputSecondsConsumed")!=(hiring?0.:.25) ||
+        const bool waiting=requireCenter && request<3;
+        const auto time=requireCenter ? (waiting ? 0. : .25) : .25*(hiring?3:request);
+        if (ack.at("requestId")!=request || ack.at("inputSecondsConsumed")!=((hiring || waiting)?0.:.25) ||
+            (requireCenter && view.at("waitingForCenter")!=waiting) ||
             view.at("hiring")!=hiring || std::abs(view.at("time").get<double>()-time)>1e-9 ||
             std::abs(view.at("elapsed").get<double>()-time)>1e-9)
             throw std::runtime_error("Initial clock mismatch at receipt "+std::to_string(request));

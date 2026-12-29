@@ -15,4 +15,5 @@ EMSCRIPTEN_KEEPALIVE void wildClockConfirm(SessionClock *clock, double seconds) 
     clock->completeAdvance(seconds);
 }
 EMSCRIPTEN_KEEPALIVE void wildClockResume(SessionClock *clock) { clock->resumeBoundary(); }
+EMSCRIPTEN_KEEPALIVE void wildClockDiscard(SessionClock *clock) { clock->discardUnspentTime(); }
 }

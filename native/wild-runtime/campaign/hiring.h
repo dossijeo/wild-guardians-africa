@@ -78,6 +78,7 @@ inline HireResult plan(const Json &game, const HireOrder &order, Terms terms, Ro
         centers.push_back({id, c.at("created"), 0});
         if (present(c,"villageId")) home.emplace(id, c.at("villageId").get<std::string>());
     }
+    if (centers.empty()) return HireResult::closedCenter;
     if (order.additional && !byId.count(order.center)) return HireResult::closedCenter;
     Roster next;
     next.bill = quote(order.selection, terms.young, terms.older, time, terms.ends);

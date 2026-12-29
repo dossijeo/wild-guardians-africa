@@ -399,6 +399,8 @@ static void encounterClock(Json scene, bool atEntry=false) {
 static void chapter(Json scene) {
     scene["day"]=11;
     scene["completedNights"]=10;
+    scene["initialPreparation"]=false;
+    scene["hiringPaidDay"]=nullptr;
     scene["cinematicSeenAct"]=0;
     scene["pauses"]=Json::array({"hiring"});
     NativeSession engine("engine",".");
@@ -409,6 +411,11 @@ static void chapter(Json scene) {
         return Json::parse(frame.json());
     };
     auto start=send({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}});
+    // A chapter tied to payroll must still be offered after reconstruction.
+    if (start.at("waitingForCenter")!=true || start.at("hiring")!=false ||
+        start.at("music").at("act")!=0 || !start.at("music").at("facts").empty())
+        throw std::runtime_error("Chapter before center");
+    start=send({{"action","recommended"}});
     if (start.at("music").at("act")!=1 || !start.at("music").at("facts").empty() ||
         send({{"action","cinematicFinish"},{"act",1}}).at("note")!="rejected" ||
         send({{"action","cinematicStart"},{"act",2}}).at("note")!="rejected")
@@ -687,6 +694,79 @@ struct FarmReplay {
     }
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
+
+static void waitingCenterControl(const Json &ruins) {
+    FarmReplay run;
+    int seq=0;
+    auto frozen=[&](const Json &v) {
+        if (v.at("waitingForCenter")!=true || v.at("holdFastForward")!=true || v.at("center")!=false)
+            throw std::runtime_error("Missing center clock gate");
+        for (int i=0;i<5;++i) {
+            const auto r=run.send({{"action","advance"},{"seconds",.25},{"requestId",++seq}});
+            const auto &ack=r.at("advanceAck");
+            if (ack.at("inputMicrosConsumed")!=0 || ack.contains("inputStopReason") ||
+                !r.at("waitingForCenter").get<bool>() || r.at("time")!=v.at("time") ||
+                r.at("elapsed")!=v.at("elapsed") || r.at("money")!=v.at("money"))
+                throw std::runtime_error("Clock moved without center");
+        }
+    };
+    auto resume=[&](const Json &v) {
+        const auto built=run.send({{"action","recommended"}});
+        if (built.at("waitingForCenter")!=false || built.at("center")!=true ||
+            built.at("time")!=v.at("time") || built.at("money").get<int>()!=v.at("money").get<int>()-800)
+            throw std::runtime_error("Center not placed while stopped");
+        const auto tick=run.send({{"action","advance"},{"seconds",.25},{"requestId",++seq}});
+        if (tick.at("advanceAck").at("inputMicrosConsumed")!=250000 ||
+            std::abs(tick.at("time").get<double>()-v.at("time").get<double>()-.25)>.000001)
+            throw std::runtime_error("Clock did not restart normally");
+    };
+    const auto fresh=run.start(Json::parse(worldSites[0][0]));
+    frozen(fresh);
+    const auto denied=run.send({{"action","center"},{"x",999999},{"z",999999}});
+    if (denied.at("note").empty()) throw std::runtime_error("Invalid placement accepted");
+    frozen(denied);
+    resume(fresh);
+    std::cout<<"First center stops until legal placement\n";
+    if (ruins.at("day")!=94 || !ruins.at("raid").is_null()) throw std::runtime_error("Expected C2 day 94");
+    const auto later=run.start(ruins);
+    frozen(later);
+    const auto copy=run.save();
+    if (copy.at("ledger")!=ruins.at("ledger") || copy.at("dayPlan")!=ruins.at("dayPlan") ||
+        copy.at("rng")!=ruins.at("rng") || copy.at("hiringPaidDay")!=94)
+        throw std::runtime_error("Unplaced center spent state");
+    const auto loaded=run.start(copy);
+    frozen(loaded);
+    resume(loaded);
+    std::cout<<"Restored center day 94 released once, 1736 to 936\n";
+    // Reproduce a solvable pre-change checkpoint at dawn, before payroll.
+    auto dawn=ruins;
+    dawn["time"]=0.;
+    dawn["elapsed"]=55800.;
+    dawn["hiringPaidDay"]=nullptr;
+    dawn["workers"]=Json::array();
+    dawn["tasks"]=Json::array();
+    dawn["dayPlan"]=nullptr;
+    dawn["pauses"]=Json::array({"hiring"});
+    const Json hire{{"action","hire"},{"crew",{0,0,2,0}}};
+    const auto held=run.start(dawn);
+    if (held.at("hiring")!=false || held.at("defense").at("canCenter")!=true ||
+        run.send(hire).at("note")!="rejected")
+        throw std::runtime_error("Hiring before replacement center");
+    frozen(held);
+    const auto unpaid=run.save();
+    if (unpaid.at("ledger")!=dawn.at("ledger") || !unpaid.at("workers").empty())
+        throw std::runtime_error("Rejected payroll spent funds");
+    frozen(run.start(unpaid));
+    const auto placed=run.send({{"action","recommended"}});
+    if (placed.at("hiring")!=true || placed.at("waitingForCenter")!=false ||
+        placed.at("money")!=936 || placed.at("time")!=0.)
+        throw std::runtime_error("Missing payroll after reconstruction");
+    auto paid=run.send(hire);
+    if (paid.at("money")!=876 || paid.at("hiring")!=false || paid.at("waitingForCenter")!=false ||
+        run.send(hire).at("money")!=876)
+        throw std::runtime_error("Payroll after replacement must be charged once");
+    std::cout<<"Center before unpaid hiring, single charge and no debt\n";
+}
 
 // Keep the normal balance and raid calendar. The five material controls
 // use extra funds, but the playable exports must be earned in the session.
@@ -1253,6 +1333,7 @@ static void guardianRuin(Json scene) {
         const auto &center=view.at("placed").at("structures").front();
         if (center.at("status")=="ruined") ruined=true;
         if (view.at("raid")==false && stunned && ruined) {
+            if (view.at("waitingForCenter")!=false) throw std::runtime_error("Early freeze after night raid");
             if (spatial_body_count()) throw std::runtime_error("Live body after interrupted collapse");
             std::cout<<"Guardian released both animals after center loss during stun\n";
             return;
@@ -1675,7 +1756,7 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
                 const auto checkpoint=saved();
                 engine.reset();
                 const auto reloaded=start(checkpoint);
-                if (reloaded.at("placed").at("crates")!=Json::array({drop}))
+                if (reloaded.at("waitingForCenter")!=false || reloaded.at("placed").at("crates")!=Json::array({drop}))
                     throw std::runtime_error("Lost crate on reopen");
                 for (int i=0;i<200 && spatial_body_count();++i)
                     send({{"action","advance"},{"seconds",.25}});
@@ -1901,6 +1982,10 @@ int main(int argc,char **argv) try {
         const auto dir=std::filesystem::u8path(argv[2]);
         if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
         firstWater(worldSites[0][0],{{"enabled",true},{"language","es"},{"seen",Json::array()}},"contact",dir);
+        return 0;
+    }
+    if (argc==3 && std::string(argv[1])=="--waiting-center") {
+        waitingCenterControl(Json::parse(std::ifstream(argv[2])));
         return 0;
     }
     if (argc==2 && std::string(argv[1])=="--farm-contacts") return 0;

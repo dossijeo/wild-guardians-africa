@@ -90,6 +90,12 @@ public:
     }
     // Call only after the owner has reconciled the cause of the boundary.
     void resumeBoundary() { boundaryBlocked_ = false; }
+    // Called after the authority has confirmed a construction stop. Drop
+    // unspent time only. Commands, manual pause and in-flight work survive.
+    void discardUnspentTime() {
+        backlog_ = nanos_ = 0;
+        fraction_ = 0;
+    }
     // A transport failure with unknown execution is not retried automatically.
     void markUnknown() {
         if (pending_ == Kind::None) throw std::logic_error("No pending request");

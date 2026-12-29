@@ -195,6 +195,7 @@ async function run() {
             window.state = {
               day: s.day,
               time: s.elapsed,
+                waitingForCenter: s.waitingForCenter,
               workers: s.workers,
               plants: s.placed?.plants?.length,
               hiring: s.hiring,
@@ -311,8 +312,12 @@ async function run() {
     await wait(() => !state.reading);
     await key('b');
     await wait(() => state.guide === 'center');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => [state.time, state.waitingForCenter, state.hiring]),
+      [0, true, false], 'The guide can point without starting the day or opening payroll');
     await key('n');
     await wait(() => state.reading === 'basic.plant');
+    assert.equal(await page.evaluate(() => state.waitingForCenter), false);
     await dismiss('basic.plant');
     await wait(() => !state.reading);
     await key('c');

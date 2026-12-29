@@ -172,7 +172,7 @@ inline void reassignFarm(Json &game,Service service) {
 inline void openHiring(Json &game,Service service) {
     game["hiringPaidDay"]=nullptr;
     workforce::rebuildTasks(game,service.find);
-    game.at("pauses").push_back("hiring");
+    if (activeCenter(game)) game.at("pauses").push_back("hiring");
 }
 
 inline void beginShift(Json &game,Service service) {
