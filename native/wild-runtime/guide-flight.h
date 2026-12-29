@@ -163,6 +163,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     peak *= 1.f - (hud.opposite?.98f:.8f)*std::max(crowded,smooth((hud.header-.14f)/.04f));
     float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
     const float scale = initial * (1 - u) + size * fit * u;
+    const float align = reduced ? 0.f : 1 - smooth(age / .3f);
     // In low windows, pass below the confirmation row and then between
     // the row and the action column. Work in the camera plane so the
     // arc still meets the original portrait and the terrain sample.
@@ -183,7 +184,12 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
         const float pass=smooth(age/.48f);
         const float shift=(start+(safe-start)*pass-sideAt+(arrive-safe)*smooth((age-.68f)/.17f))
                          *smooth((hud.right-.48f)/.02f);
-        const float faceY=up*(1-u)+((endY-cam.y)*cp-endAlong*sp)*u+(peak*4*u*(1-u)+.39f*scale)*cp;
+        // The portrait faces the screen at launch. Its forehead stays
+        // higher than an upright guide's until the root tilt has eased out.
+        float faceY=up*(1-u)+((endY-cam.y)*cp-endAlong*sp)*u+(peak*4*u*(1-u)+.39f*scale)*cp;
+        if (align>0) faceY+=.39f*scale*(std::cos(pitch*(1-align))-cp);
+        // Keep clearance for the near edge as the face turns toward the camera.
+        if (age<.44f) faceY+=.07f*scale*sp*smooth(age/.15f)*(1-smooth((age-.30f)/.14f));
         const float under=(depthAt-.39f*scale*sp)*tanY*(1-2*hud.bottom);
         const float down=std::max(0.f,faceY-under)*smooth((hud.right-.46f)/.02f)*smooth(u/.003f)*(1-smooth((age-.4f)/.40f));
         x+=corridor*(cy*shift+sy*sp*down);
@@ -192,7 +198,6 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     }
     // Start parallel to the portrait plane, including from steep overhead views.
     // Turn toward the viewer before the arm starts to reach.
-    const float align = reduced ? 0.f : 1 - smooth(age / .3f);
     const float yaw = std::atan2(ex - x, ez - z);
     // Look up on the return from a glance when a high orbit would
     // show mostly the crown. Measure from eye level, even on a slope.

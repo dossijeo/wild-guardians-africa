@@ -91,13 +91,21 @@ static void placementHud(WildUI &ui) {
             WorldCamera cam{0,.18f,0,0,pitch,14};
             const auto floor=[](float,float){return 0.f;};
             wild::liftCamera(cam,floor);
-            for (float t : {.14f,.22f,.33f,.54f,.65f,.85f}) {
+            for (float t : {.02f,.08f,.14f,.18f,.22f,.33f,.38f,.54f,.65f,.85f}) {
                 const auto f=wild::guideFlight(0,.025f,0,cam,w,h,origin,t,t,false,floor,1,inset);
                 for(float dx : {-.16f,0.f,.16f}) {
                     auto p=wild::render::projectGuide(f.x+dx*f.scale,
                         f.y+(dx==0?.28f:.39f)*f.scale,f.z,cam,w,h);
                     check(p && p->x<actions.rect(17).x && actions.groundAt(p->x,p->y,controls),
                           "compact flight crosses a button");
+                    // Same tilt and yaw order as the guide palette and world transform.
+                    const float y=dx==0?.28f:.39f, z=-std::sin(f.tilt)*y;
+                    const float side=dx*std::cos(f.yaw)+z*std::sin(f.yaw);
+                    const float depth=z*std::cos(f.yaw)-dx*std::sin(f.yaw);
+                    auto edge=wild::render::projectGuide(f.x+side*f.scale,
+                        f.y+std::cos(f.tilt)*y*f.scale,f.z+depth*f.scale,cam,w,h);
+                    check(edge && edge->x<actions.rect(17).x && actions.groundAt(edge->x,edge->y,controls),
+                          "tilted guide crosses a button");
                 }
                 check(f.targetX==0 && f.targetZ==0,"compact flight changed site");
             }
