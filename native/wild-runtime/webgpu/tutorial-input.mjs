@@ -33,7 +33,14 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       submit({action: tool, x: point.x, z: point.z, ...(tool === 'plant' ? {crop: 0} : {})});
   }
   let current = null, pending = false, closed = false, held = null;
+  function fieldPointer(phase, e) {
+    const r = canvas.getBoundingClientRect();
+    if (!phase || !(r.width > 0 && r.height > 0)) return hud.fieldPointer?.(0,0,0);
+    hud.fieldPointer?.(phase,(e.clientX-r.left)*canvas.width/r.width,
+                     (e.clientY-r.top)*canvas.height/r.height);
+  }
   function releasePointer() {
+    if (held?.kind === 180) fieldPointer(0);
     const button = held?.button;
     held = null;
     if (button) hud.panelHold?.(-1);
@@ -230,6 +237,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       held = {pointer: e.pointerId, kind, key: keyOf(current), x: e.clientX, y: e.clientY,
               terrain, button: !current && playback?.active && kind === 23, touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
       if (held.button) hud.panelHold?.(kind);
+      if (kind === 180) fieldPointer(1,e);
     }
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -248,6 +256,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   }
   function move(e) {
     if (!held && e.pointerType !== 'touch') aim(e);
+    if (held?.kind === 180 && e.pointerId === held.pointer) {
+      fieldPointer(2,e);
+      return;
+    }
     if (!held?.terrain || !canMove()) return;
     const primary = held.pointer === e.pointerId;
     if (!primary && held.second?.pointer !== e.pointerId) return;
@@ -287,6 +299,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (held.pointer !== e.pointerId) return;
     const previous = held;
     releasePointer();
+    if (previous.kind === 180) return;
     if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
     if (previous.kind === 11 || previous.kind === 12) return playback?.control(previous.kind);

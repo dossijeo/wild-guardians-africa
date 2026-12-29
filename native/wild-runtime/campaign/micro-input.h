@@ -1,7 +1,17 @@
 #pragma once
 #include <json.hpp>
+#include <optional>
+#include <utility>
 
 namespace wild::campaign::micro {
+// Coalesce camera samples, retaining a completed gesture through a change
+// of speed or view until the authority can validate it against the latest view.
+inline void queueObservation(std::optional<nlohmann::json> &pending,nlohmann::json view) {
+    if (pending && pending->contains("completed") && !view.contains("completed"))
+        view["completed"]=std::move(pending->at("completed"));
+    pending=std::move(view);
+}
+
 // Input describes what the player can see or did. Never accept a balance,
 // timer, target selection, award or random seed from a display client.
 inline bool validInput(const nlohmann::json &input) {

@@ -122,6 +122,28 @@ class Director {
                      {"targetId",target.at("id")},{"remainingMicros",d.duration*second}};
     }
 public:
+    // An observation cannot change economic preferences, discard a reserved
+    // loss, choose an event or set its payment. Use the same validation and
+    // settlement paths as an explicit command.
+    void observe(Json &game,Json view) {
+        if (!view.is_object()) throw std::invalid_argument("Invalid field of view");
+        std::string completed;
+        if (view.contains("completed")) {
+            completed=view.at("completed").get<std::string>();
+            view.erase("completed");
+        }
+        if (view.size()!=4 || !view.contains("visible") || !view.contains("speed") ||
+            !view.contains("moving") || !view.contains("blocked"))
+            throw std::invalid_argument("Invalid observation fields");
+        const auto m=game.find("wildMicro");
+        view["action"]="microSchedule";
+        view["frequency"]="adaptive";
+        view["economy"]=m==game.end() || m->at("economy")==true;
+        view["losses"]=m!=game.end() && m->at("losses")==true;
+        if (!command(game,std::move(view))) throw std::invalid_argument("Invalid field of view");
+        // An expired gesture has no effect on a subsequent ticket or the clock.
+        if (!completed.empty()) command(game,{{"action","microSettle"},{"ticket",completed},{"outcome","completed"}});
+    }
     bool command(Json &game,Json input) {
         input.erase("observeEvents");
         if (!validInput(input)) return false;

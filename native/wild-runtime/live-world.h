@@ -1028,8 +1028,11 @@ class LiveWorld {
         }
         try {
 
-            if (testing)
+            if (testing) {
+                controls.observeField(dt,info || pendingMovie || (reading.view() && reading.view()->reading));
+                if (auto sample=h.field.observation()) testing->observeField(std::move(*sample));
                 return pollPaused(game, frame, controls, info, dt);
+            }
             // No process handle is visible here until the worker publishes it.
             auto opened = starter.poll();
             if (startingPipe && opened.state == AsyncStart<LivePipe>::State::ready) {

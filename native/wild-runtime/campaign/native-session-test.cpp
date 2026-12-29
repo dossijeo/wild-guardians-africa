@@ -1646,7 +1646,7 @@ int main(int argc,char **argv) try {
         if (exportControls) {
             const auto dir=std::filesystem::u8path(argv[3]);
             std::filesystem::create_directories(dir);
-            for (const char *name:{"ticket","crop","centers","wall","fallen","rising","disabled","contact",
+            for (const char *name:{"field","ticket","crop","centers","wall","fallen","rising","disabled","contact",
                                    "gate-zarzas","gate-empalizada","gate-reforzado",
                                    "rest","watch","stroll","stroll-alarm","crowd",
                                    "lesson-es","lesson-en","lesson-new-es","lesson-new-en"}) exportSave(dir,name,controls.at(name));

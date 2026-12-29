@@ -9,6 +9,67 @@ struct NightSmoke {
 #ifdef WILD_CPP_HOST
     bool requestedSave = false, reopened = false;
     bool expansion = false, gate = false, lesson = false;
+    bool field = false;
+    int initialCoins = 0;
+    float fingerX=0, fingerY=0;
+    // The test save is poised before the first offer. Let the real clock
+    // and camera generate it, then hold a touch on a rendered seed.
+    Result harvestSeeds(WorldView &view,int w,int h,Uint64 now) {
+        auto &c=view.controls;
+        const auto &game=view.card.game;
+        if (view.renderer.assetWarning()) return Result::failed;
+        if (!stage) {
+            if (c.live.crops.empty()) return Result::pending;
+            const auto &plant=c.live.crops.front();
+            c.focusCenter(plant.x,plant.z,false);
+            initialCoins=game.money;
+            lastProgressNs=now;
+            ++stage;
+            return Result::pending;
+        }
+        if (now-lastProgressNs>30000000000ULL) {
+            std::fprintf(stderr,"FIELD_TIMEOUT stage=%u balance=%d time=%.6f\n",stage,int(game.money),game.time);
+            return Result::failed;
+        }
+        auto finger=[&](Uint32 type){
+            SDL_Event e{};
+            e.type=type;
+            e.tfinger.fingerID=3;
+            e.tfinger.x=fingerX;
+            e.tfinger.y=fingerY;
+            view.event(e,w,h);
+        };
+        if (stage==1) {
+            wild::engine::UiSpace space;
+            space.resize(w,h,true);
+            for (int y=12;y<space.height;y+=12) for (int x=12;x<space.width;x+=12) {
+                if (c.sessionHit(x,y)!=180) continue;
+                fingerX=float(x)/space.width;
+                fingerY=float(y)/space.height;
+                if (const char *file=SDL_getenv("WG_FIELD_IMAGE")) {
+                    SlotPhoto image;
+                    if (!view.renderer.photograph(image)) return Result::failed;
+                    image.confirm(std::filesystem::u8path(file));
+                    image.finish();
+                }
+                finger(SDL_EVENT_FINGER_DOWN);
+                if (!c.live.field.held()) return Result::failed;
+                ++stage;
+                return Result::pending;
+            }
+        }
+        if (stage==2 && game.money!=initialCoins) {
+            finger(SDL_EVENT_FINGER_UP);
+            latest=game.time;
+            ++stage;
+        }
+        if (stage==3 && game.time>latest+.5) {
+            if (game.money!=initialCoins+1 || c.live.field.held()) return Result::failed;
+            std::printf("FIELD_OK seeds %d -> %d time=%.6f\n",initialCoins,int(game.money),game.time);
+            return Result::passed;
+        }
+        return Result::pending;
+    }
     // Open either side of tutorialPresent. A reading stays visible after
     // restore, but only the first presentation may animate from narration.
     Result growthLesson(WorldView &view, Uint64 now) {
@@ -236,6 +297,7 @@ struct NightSmoke {
             return Result::pending;
         }
 #ifdef WILD_CPP_HOST
+        if (field) return harvestSeeds(view,w,h,now);
         if (lesson) return growthLesson(view, now);
         if (gate) {
             if (!stage) initial = game.time;

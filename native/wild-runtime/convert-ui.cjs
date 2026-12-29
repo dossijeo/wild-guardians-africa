@@ -133,6 +133,8 @@ async function main() {
   ["young_man","young_woman","older_man","older_woman"].forEach((key,i) =>
     sprite("portrait"+i,assets["npc_"+key].src,240));
   JSON.parse(fs.readFileSync(rules,"utf8")).crops.forEach(({id},i) => sprite("crop"+i,crops[id],224));
+  const microAtlas = path.join(root, 'public/content/microevents/atlas.webp');
+  inputs.push(microAtlas);
   for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
   if (isInputs) {
     console.log(JSON.stringify(inputs));
@@ -160,6 +162,19 @@ async function main() {
     if (!(w > 0 && h > 0 && Number.isFinite(glyph.advanceWidth))) throw Error("Invalid glyph " + prefix + cp);
     const image = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${left} ${top} ${w} ${h}"><path d="${xml(glyph.path.toSVG())}" transform="scale(${scale} -${scale})" fill="#fff"/></svg>`);
     await raw(prefix + cp, image, { advance: glyph.advanceWidth * scale, bearingX: left, bearingY: top });
+  }
+  // Keep the original cells separated by the same gutters as the other
+  // controls. Filtering a small particle must not sample a neighboring frame.
+  const sheet = await sharp(microAtlas).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (sheet.info.width !== 512 || sheet.info.height !== 512 || sheet.info.channels !== 4)
+    throw Error('Invalid microevent atlas');
+  for (let cell = 0; cell < 64; ++cell) {
+    const data = Buffer.alloc(64 * 64 * 4);
+    for (let row = 0; row < 64; ++row) {
+      const offset = ((Math.floor(cell / 8) * 64 + row) * 512 + (cell % 8) * 64) * 4;
+      sheet.data.copy(data, row * 256, offset, offset + 256);
+    }
+    items.push({ name:'micro'+cell, w:64, h:64, data, advance:0, bearingX:0, bearingY:0 });
   }
   await raw("white", svg(8, 8, '<rect width="8" height="8" fill="#fff"/>'));
   const logo = await sharp(src.logo).resize({ width: 600, height: 240, fit: "inside", withoutEnlargement: true }).png().toBuffer();

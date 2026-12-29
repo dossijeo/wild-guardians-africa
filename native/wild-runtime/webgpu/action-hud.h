@@ -55,6 +55,20 @@ class ActionHud {
         return drawn && (controls.targeting() || controls.showingProposal()) ? &controls : nullptr;
     }
     bool modal() const { return drawn && controls.bloqueaReloj(); }
+    const char *observe(float dt) {
+        if (!drawn) return nullptr;
+        controls.observeField(dt,false);
+        auto view=controls.live.field.observation();
+        if (!view) return nullptr;
+        command=view->dump();
+        return command.c_str();
+    }
+    void fieldPointer(int phase,float x,float y) {
+        auto &field=controls.live.field;
+        if (!phase || !drawn) field.release();
+        else if (phase==1 && !modal() && !targeting()) field.begin(x,y);
+        else if (phase==2) field.move(x,y);
+    }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void hold(int id) { controls.sessionHold(id); }
     int key(int code) { return drawn ? controls.sessionKey(code) : -1; }

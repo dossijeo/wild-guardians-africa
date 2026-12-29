@@ -1156,6 +1156,82 @@ int main() {
     defense.erase("settlement");
     loadDefense();
     check(c.live.settlementCulture.empty() && !c.live.settlementCost,"no stale settlement after game reset");
+    {
+        using Json=nlohmann::json;
+        WorldControls field;
+        field.resize(1280,720);
+        field.camera={0,.85f,0,0,.68f,22};
+        field.live.active=true;
+        Json message={{"fieldGestures",true}};
+        auto &display=field.live.field;
+        display.read(message);
+        field.observeField(.05f,false);
+        check(!display.observation(),"empty field has no transport cost");
+        field.live.crops={{"ripe",0,0,0,.6f,true},{"protected",1,0,0,.6f,false},
+                          {"distant",800,0,0,.6f,true}};
+        field.observeField(.05f,false);
+        auto sample=display.observation();
+        check(sample && sample->at("visible")==Json::array({"ripe"}) && !sample->at("blocked").get<bool>(),
+              "field sends only projected available targets");
+        field.observeField(.05f,false);
+        check(!display.observation(),"stationary field has no repeated observations");
+        message["microevent"]={{"id","micro:5"},{"type","flower"},{"targetId","ripe"},{"remainingMicros",7000000}};
+        display.read(message);
+        field.observeField(.05f,false);
+        check(field.sessionHit(640,360)==180,"field hit after projected ticket");
+        ui.begin();
+        display.draw(ui);
+        check(ui.vertices.size()==18,"projected flowers missing from real HUD atlas");
+        for (int i=0;i<64;++i)
+            check(ui.entries.count("micro"+std::to_string(i))==1,"missing microevent atlas cell");
+        auto touch=[&](Uint32 type,int id) {
+            SDL_Event e{};
+            e.type=type;
+            e.tfinger.x=.5f; e.tfinger.y=.5f;
+            e.tfinger.fingerID=id;
+            field.event(e);
+        };
+        touch(SDL_EVENT_FINGER_DOWN,10);
+        touch(SDL_EVENT_FINGER_UP,11);
+        check(display.held(),"other pointer cannot release field");
+        touch(SDL_EVENT_FINGER_CANCELED,10);
+        check(!display.held(),"field releases aborted press");
+        touch(SDL_EVENT_FINGER_DOWN,12);
+        for (int i=0;i<35;++i) {
+            display.read(message);
+            field.observeField(.05f,false);
+        }
+        touch(SDL_EVENT_FINGER_UP,12);
+        sample=display.observation();
+        check(sample && sample->value("completed","")=="micro:5" && !display.held(),
+            "hold submits only the observed ticket");
+        field.observeField(.1f,false);
+        check(!display.observation() && field.sessionHit(640,360)!=180,"no reissue on retained frame");
+        message["microevent"]["id"]="micro:6";
+        display.read(message);
+        field.observeField(.05f,false);
+        touch(SDL_EVENT_FINGER_DOWN,13);
+        field.observeField(.05f,true);
+        sample=display.observation();
+        check(!display.held() && sample && sample->at("blocked")==true && sample->at("visible").empty(),
+              "covering a target cancels capture");
+        touch(SDL_EVENT_FINGER_UP,13);
+        field.live.speed=5;
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample && sample->at("speed")==5,"field speed follows player");
+        field.camera.yaw+=.15f;
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample && sample->at("moving")==true && sample->at("visible").empty(),"motion invalidates old target");
+        field.live.crops.clear();
+        field.live.wood={{"wood",0,0,0,.6f,true}};
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample && sample->at("visible")==Json::array({"wood"}),"wood visible after motion");
+        display.read(Json::object());
+        check(!display.observation() && !display.held(),"cleared after leaving campaign");
+    }
     WorldFrame village = f;
     village.items.push_back({});
     g.biome = 0;

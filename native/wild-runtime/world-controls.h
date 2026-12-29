@@ -7,6 +7,7 @@
 #include "campaign/workforce.h"
 #include "world-camera-motion.h"
 #include "world-guide.h"
+#include "micro-field.h"
 #include "world-ground-pick.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -34,7 +35,8 @@ struct LiveHud {
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
     std::vector<LiveTarget> beasts, crops, harvest, staffCenters;
-    std::vector<LiveTarget> blessings, repairs, removals;
+    std::vector<LiveTarget> blessings, repairs, removals, wood;
+    wild::hud::micro::Field field;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
     std::array<int, 5> capacity{}, cost{};
@@ -210,6 +212,11 @@ class WorldControls {
         return true;
     }
     bool targeting() const { return tool && !modal(); }
+    void observeField(float dt,bool obscured) {
+        const bool blocked=obscured || !live.active || live.raid || live.hiring || live.outcome ||
+                           live.paused || modal() || tool;
+        live.field.frame(live.crops,live.wood,camera,width,height,live.speed,blocked,dt,reducedMotion);
+    }
     float playbackLeft() const {
         const wild::HudActions actions(width, height, live.extra);
         if (!header().meter()) return actions.rect(actions.energyId).x;
@@ -249,6 +256,7 @@ class WorldControls {
     void sessionHold(int id) { liveArmed = id; }
     int sessionHit(float x, float y) const {
         const int id = itemAt(x, y);
+        if (id<0 && !tool && !modal() && live.field.hit(x,y)) return 180;
         return id >= 0 ? id : tool && !modal() && groundAt(x, y) ? 6 : 0;
     }
     // -1 unhandled, -2 handled without dispatch, positive ID for sessionInput.
@@ -430,6 +438,7 @@ class WorldControls {
         }
     }
     void cancelPointer() {
+        live.field.release();
         livePointer = false;
         liveArmed = -1;
         liveDragged = false;
@@ -1494,6 +1503,13 @@ class WorldControls {
             int id = itemAt(x, y);
             if (livePointer)
                 return true;
+            if (active && !tool && !modal() && id<0 && !touchCount() && !mouse && live.field.begin(x,y)) {
+                livePointer=true;
+                liveTouch=finger;
+                liveFinger=finger?e.tfinger.fingerID:0;
+                liveArmed=-1;
+                return true;
+            }
             if (id >= 0 || (active && modal())) {
                 livePointer = true;
                 liveTouch = finger;
@@ -1523,6 +1539,11 @@ class WorldControls {
         if (livePointer) {
             if (finger != liveTouch || (finger && e.tfinger.fingerID != liveFinger))
                 return true;
+            if (live.field.held()) {
+                if (up || e.type == SDL_EVENT_FINGER_CANCELED) live.field.release();
+                else if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_FINGER_MOTION)
+                    live.field.move(x,y);
+            }
             if (e.type == SDL_EVENT_FINGER_CANCELED) {
                 livePointer = false;
                 liveArmed = -1;
@@ -1922,6 +1943,7 @@ class WorldControls {
                 ui.sprite("white", W / 2 - 1, H / 2 + a, 2, 7, 0xffe6adff);
             }
         }
+        if (!reading && !tool) live.field.draw(ui);
         std::string message = !live.message.empty() ? live.message : feedback;
         if (assetWarning && message.empty() && !tool)
             message = english ? "Model unavailable. Retrying..." : "Falta un modelo. Reintentando...";

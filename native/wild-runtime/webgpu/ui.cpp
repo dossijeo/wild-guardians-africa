@@ -921,6 +921,13 @@ EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
 EMSCRIPTEN_KEEPALIVE void wildPanelHold(int id) {
     if (screen) screen->actors.actions.hold(id);
 }
+EMSCRIPTEN_KEEPALIVE const char *wildFieldObservation(float dt) {
+    return screen && screen->player ? screen->actors.actions.observe(dt) : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE void wildFieldPointer(int phase,float x,float y) {
+    if (screen && screen->player && std::isfinite(x) && std::isfinite(y))
+        screen->actors.actions.fieldPointer(phase,x/screen->hudSpace.scale,y/screen->hudSpace.scale);
+}
 EMSCRIPTEN_KEEPALIVE int wildPanelKey(int key) {
     return screen && screen->player ? screen->actors.actions.key(key) : -1;
 }

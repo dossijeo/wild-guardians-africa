@@ -205,6 +205,12 @@ template <class Transport> class SessionOwner {
         queuedIdentity_.clear();
         return true;
     }
+    // On the simulation thread. A replacement supersedes an observation
+    // that did not cross the transport yet, never an ordered command.
+    void observeField(Json view) {
+        checkThread();
+        wild::campaign::micro::queueObservation(field_,std::move(view));
+    }
     // A control observed at the beginning of a turn applies after accounting
     // for the elapsed interval. Drain the pipe but reserve no new advance in that turn.
     void step(double dt, bool allowAdvance = true) {
@@ -238,6 +244,10 @@ template <class Transport> class SessionOwner {
                 request["seconds"] = sentSeconds_;
                 request["micros"] = sentMicros_;
                 request["requestId"] = requestId_;
+                if (field_) {
+                    request["microView"]=std::move(*field_);
+                    field_.reset();
+                }
             } else {
                 queuedCommand_.reset();
                 queuedIdentity_.clear();
@@ -695,6 +705,7 @@ template <class Transport> class SessionOwner {
     std::string action_, raw_, queuedIdentity_, effectIdentity_;
     std::optional<Json> local_, queuedCommand_;
     SessionClock::Tick sentMicros_ = 0;
+    std::optional<Json> field_;
     double sentSeconds_ = 0;
     InputTotals inputTotals_;
 #ifdef WILD_VALIDATE_THREAD_CLOCK

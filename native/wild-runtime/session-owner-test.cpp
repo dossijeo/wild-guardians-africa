@@ -153,6 +153,26 @@ static void authorityPause() {
 }
 int main() {
     try {
+        {
+            Fake t;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t,v,q,71);
+            J field={{"speed",1},{"blocked",false},{"moving",false},{"visible",J::array({"wheat"})}};
+            auto completed=field;
+            completed["completed"]="micro:17";
+            o.observeField(std::move(completed));
+            field["speed"]=5;
+            field["visible"]=J::array({"tree"});
+            o.observeField(field);
+            field["completed"]="micro:17";
+            o.step(.1);
+            check(t.sends==1 && t.command.at("action")=="advance" && t.command.at("microView")==field,
+                  "camera samples added commands or sent old target");
+            o.step(0,false);
+            o.step(.1);
+            check(t.sends==2 && !t.command.contains("microView"),"repeated camera observation");
+        }
         // A contradictory integer receipt must not commit or retry.
         for (auto count : {J(140000),J(140001),J(139999),J(.14),J(-1)}) {
             Fake t;

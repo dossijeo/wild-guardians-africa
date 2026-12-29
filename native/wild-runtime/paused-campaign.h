@@ -136,6 +136,9 @@ class PausedCampaign {
     bool waitingView(uint64_t projected) const { return projected < lastUserReply_; }
     bool busy() const { return queued_ || !outstanding_.empty(); }
     const SessionResults &results() const { return results_; }
+    void observeField(Json view) {
+        if (thread_ && !retired_) thread_->observeField(std::move(view));
+    }
     void queue(Json input) {
         if (busy())
             throw std::logic_error("Campaign command pending");

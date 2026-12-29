@@ -16,7 +16,7 @@ inline Json &state(Json &game) {
         const auto seed=game.value("rng",1u)^0x6d2b79f5u;
         m={{"version",1},{"day",game.at("day")},{"rng",seed?seed:1u},{"serial",0},
            {"income",0},{"previousIncome",0},{"rewards",0},{"reserved",0},{"settled",0},
-           {"economy",false},{"losses",false},{"ignored",0},{"remaining",rest},{"idle",0},
+           {"economy",true},{"losses",false},{"ignored",0},{"remaining",rest},{"idle",0},
            {"tenths",0},{"wait",Json::object()},{"penalty",Json::object()},{"negative",Json::array()}};
     }
     return m;

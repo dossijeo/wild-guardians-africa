@@ -18,6 +18,7 @@ const names = new Set(home ? ['logo','full-biome0','white','panel','focus','butt
   'player', 'pause-icon', 'play-icon', 'hud-home-portrait', 'hud-home-landscape',
   'hud-magic-portrait', 'hud-magic-landscape', 'energy-ready', 'energy-base', 'hud-energy',
   'energy-fill', 'focus', 'notice', 'hud-raid', 'hud-center', 'hud-coin', 'sheet-card', 'sheet-chosen',
+  ...Array.from({length:64},(_,i)=>'micro'+i),
   ...Array.from({length:8},(_,i)=>'hud-crop'+i), ...Array.from({length:4},(_,i)=>'spell'+i),
   ...Array.from({length:5},(_,i)=>'defense-wall'+i),
   'frame_center', 'frame_top', 'frame_bottom', 'frame_left', 'frame_right',

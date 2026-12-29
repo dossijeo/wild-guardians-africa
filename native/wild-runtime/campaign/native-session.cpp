@@ -306,6 +306,9 @@ struct NativeSession::State {
             simtime::Tick consumed=0;
             const bool inRaid=workforce::present(game,"raid");
             if (game.at("pauses").empty() && !workforce::present(game,"result")) {
+                // Use the last camera observation on the next step. A moving
+                // camera must not compete with user commands or add a step.
+                if (input.contains("microView")) director.observe(game,input.at("microView"));
                 consumed=advance(requested);
                 director.advance(game,consumed);
             }
@@ -380,6 +383,7 @@ struct NativeSession::State {
         auto reply=workdayView(game,std::move(actors));
         if (reply.at("hiring")==true) reply["hiringReserve"]=dawn::startupCost(game);
         auto &defense=reply.at("defense");
+        defense["fieldGestures"]=true;
         static_assert(std::size(workforce::model::crops)==8);
         for (const auto &crop:workforce::model::crops) defense["seedPrices"].push_back(crop.cost);
         if (game.value("postgame",false) && Permissions(game).buildCenter()) {
@@ -414,6 +418,7 @@ struct NativeSession::State {
                     defense["harvest"].push_back(task.at("targetId"));
             for (const auto &s:game.at("structures")) {
                 if (s.at("kind")!="wall") continue;
+                if (micro::eligible(s,true)) defense["wood"].push_back(Json::array({s.at("id"),s.at("x"),s.at("z"),1.,true}));
                 defense["removals"].push_back(Json::array({s.at("id"),s.at("x"),s.at("z"),1.2,true,
                     walls::refund(s),workforce::present(s,"blessing")}));
             }
@@ -422,8 +427,10 @@ struct NativeSession::State {
         if (defense.contains("unservedCrate") && activeCenter(game) &&
             !dawn::canPlace(game,false,workforce::model::centerPrice))
             defense.erase("unservedCrate");
-        if (game.contains("wildMicro") && game.at("wildMicro").contains("ticket"))
+        if (game.contains("wildMicro") && game.at("wildMicro").contains("ticket")) {
             reply["microevent"]=game.at("wildMicro").at("ticket");
+            defense["microevent"]=reply.at("microevent");
+        }
         reply.update(extra);
         reply["note"] = note;
         reply["nativeAnimals"] = 1;

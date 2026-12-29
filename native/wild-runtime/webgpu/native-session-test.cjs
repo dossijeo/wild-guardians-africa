@@ -263,6 +263,62 @@ module.exports = async function verifyNative(page, dir) {
         await page.locator('output[data-status="pass"]').waitFor();
       }
     }
+    // Start just before an opportunity, then use a real canvas pointer.
+    // The test never requests a specific event or submits a credit.
+    const point=await page.evaluate(async snapshot=>{
+      const hud=window.presentation.hud;
+      const test=window.fieldCheck={completed:0};
+      const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+        back(){throw Error('Closed field scene');},onError:e=>{test.failure=e;},
+        onState(state,command){
+          test.latest=state;
+          if(command?.microView?.completed) ++test.completed;
+        }});
+      const start=await session.ready;
+      test.initial=start.money;
+      const plant=JSON.parse(snapshot).plants[0];
+      if(!hud.camera(5,plant.x,plant.z)) throw Error('Cannot focus field');
+      await hud.settlePlacement();
+      await hud.settleActors();
+      const until=performance.now()+15000;
+      do {
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if(test.failure) throw test.failure;
+        if(!test.latest?.microevent) continue;
+        if(test.latest.microevent.type!=='seeds') throw Error('Unexpected microevent');
+        for(let y=120;y<640;y+=16) for(let x=80;x<1150;x+=16) {
+          if(hud.guideHit(x,y)===180) {
+            const canvas=document.querySelector('#wild'), r=canvas.getBoundingClientRect();
+            return {x:r.left+x*r.width/canvas.width,y:r.top+y*r.height/canvas.height};
+          }
+        }
+      } while(performance.now()<until);
+      throw Error('No visible seeds at '+test.latest?.time);
+    },load('field'));
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down();
+    try {
+      if(process.env.WILD_HUD_PNG)
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-field.png')});
+      await page.waitForFunction(()=>window.fieldCheck.failure ||
+        window.fieldCheck.latest.money!==window.fieldCheck.initial,null,{timeout:10000});
+    } finally {await page.mouse.up();}
+    const field=await page.evaluate(async()=>{
+      const test=window.fieldCheck;
+      try {
+        if(test.failure) throw test.failure;
+        const {session,initial}=test;
+        const saved=await session.playback.issue({action:'save'});
+        const snapshot=JSON.parse(saved.save);
+        if(test.completed!==1 || saved.money!==initial+1 || snapshot.wildMicro.rewards!==1 ||
+           snapshot.wildMicro.ticket || snapshot.awakenings.current.eventsCompleted!==1)
+          throw Error('Missing or repeated field reward');
+        return {initial,paid:saved.money,completed:test.completed};
+      } finally {test.session.close();await window.presentation.finish();}
+    });
+    console.log('Native HUD microevent',field);
+    await page.reload();
+    await page.locator('output[data-status="pass"]').waitFor();
     const summary=await page.evaluate(async ({ticket,wall,crop,centers})=>{
       const {campaignChannel}=await import('./campaign-channel.mjs');
       const results={};

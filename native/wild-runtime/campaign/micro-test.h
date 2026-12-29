@@ -36,6 +36,39 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
         require(reply.at("microevent").at("type")==expected && reply.at("microevent").at("targetId")==target,
                 "Invalid opportunity");
     };
+    if (out) {
+        // Start just before the opportunity. The normal camera and timer
+        // must trigger it on both clients. The first xorshift32 draw is 1.
+        auto scene=game;
+        auto &m=micro::state(scene);
+        m["previousIncome"]=100;
+        m["rng"]=4071982377u;
+        m["idle"]=18*micro::second;
+        m["remaining"]=0;
+        m["economy"]=true;
+        run.start(scene);
+        (*out)["field"]=run.save();
+    }
+    issue(1,100,"seeds");
+    const auto active=run.save();
+    run.start(active);
+    const Json observation={{"speed",1},{"visible",Json::array({target})},{"moving",false},{"blocked",false}};
+    auto observed=run.send({{"action","advance"},{"seconds",.25},{"microView",observation}});
+    require(observed.at("defense").at("microevent")==observed.at("microevent") &&
+        observed.at("microevent").at("remainingMicros")==5750000,"First visible frame lost its ticket");
+    auto hidden=observation;
+    hidden["visible"]=Json::array();
+    auto unseen=run.send({{"action","advance"},{"seconds",.25},{"microView",hidden}});
+    require(!unseen.contains("microevent") && !unseen.at("defense").contains("microevent") &&
+        coins(run.save().at("ledger"))==balance,"Hidden ticket still displayed");
+    run.start(active);
+    auto gesture=observation;
+    gesture["completed"]="micro:1";
+    auto collect=run.send({{"action","advance"},{"seconds",.25},{"microView",gesture}});
+    require(!collect.contains("microevent") && collect.at("money")==balance+1,"Gesture not settled");
+    auto repeat=run.send({{"action","advance"},{"seconds",.25},{"microView",gesture}});
+    require(repeat.at("money")==balance+1 && repeat.at("elapsed")>collect.at("elapsed"),
+        "Late gesture charged again or stalled the clock");
     issue(1,100,"seeds");
     Json forged=hit;
     forged["amount"]=5;
@@ -74,6 +107,8 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     require(loss.at("plants").front().at("microLoss")==1 && loss.at("wildMicro").at("reserved")==1 &&
             coins(loss.at("ledger"))==balance,"Reservation incorrectly applied");
     run.start(loss);
+    run.send({{"action","advance"},{"seconds",.1},{"microView",observation}});
+    require(run.save().at("plants").front().at("microLoss")==1,"Camera cleared committed loss");
     run.send({{"action","microDisable"}});
     require(!run.save().at("plants").front().contains("microLoss"),"Disabled loss persisted");
     run.start(last);

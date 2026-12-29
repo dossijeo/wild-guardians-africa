@@ -63,7 +63,10 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       const requestId = ++id;
       const micros = Math.round(seconds * 1e6);
       if (micros / 1e6 !== seconds) throw Error('Non-integral clock packet');
-      state = await send({action: 'advance', requestId, seconds, micros});
+      const request = {action: 'advance', requestId, seconds, micros};
+      const field = module._wildFieldObservation?.(seconds / speed);
+      if (field) request.microView = JSON.parse(module.UTF8ToString(field));
+      state = await send(request);
       if (!clock) return;
       const ack = state.advanceAck, applied = ack?.inputSecondsConsumed;
       const reason = ack?.inputStopReason;

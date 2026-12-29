@@ -38,6 +38,10 @@ template <class Transport> class SessionThread {
           worker_([this, factory = std::move(factory), start = std::move(campaignStart)]() mutable {
               run(std::move(factory), std::move(start));
           }) {}
+    void observeField(ResponseEffects::Json view) {
+        std::lock_guard<std::mutex> l(mu_);
+        wild::campaign::micro::queueObservation(field_,std::move(view));
+    }
     SessionThread(const SessionThread &) = delete;
     SessionThread &operator=(const SessionThread &) = delete;
     ~SessionThread() {
@@ -250,6 +254,10 @@ template <class Transport> class SessionThread {
                     stop = stop_;
                     draining = drainStop_;
                     joining = joining_;
+                    if (!stop && !draining && field_) {
+                        owner.observeField(std::move(*field_));
+                        field_.reset();
+                    }
                     // Capture the command and stop request under the same lock.
                     if (!stop && !draining && reserved_ && owner.command(reserved_->id, reserved_->input))
                         reserved_.reset();
@@ -353,6 +361,7 @@ template <class Transport> class SessionThread {
     bool paused_;
     std::optional<double> initialBoundaryDebt_;
     const bool campaign_;
+    std::optional<ResponseEffects::Json> field_;
     mutable std::mutex mu_;
     std::condition_variable cv_;
     std::deque<Control> queue_;

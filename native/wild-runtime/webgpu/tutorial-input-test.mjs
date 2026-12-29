@@ -329,6 +329,44 @@ test('campaign receipts preserve pauses and resume only certified fractional rem
   }
 });
 
+test('a gesture accompanies one advance without replacing the clock receipt', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document;
+  globalThis.document = new Surface();
+  const running = {hiring:false,result:null,raid:false,pauses:[]};
+  const calls = [], confirmed = [];
+  const observation = {visible:['plant-3'],moving:false,blocked:false,speed:1,completed:'micro:8'};
+  let finish, fail, pointer = 123;
+  const done = new Promise((resolve,reject) => { finish = resolve; fail = reject; });
+  const module = {
+    _wildClockOpen:()=>1, _wildClockFrame(){}, _wildClockClose(){}, _wildClockResume(){},
+    _wildClockConfirm:(_,seconds)=>confirmed.push(seconds), _wildClockTake:()=>.05,
+    _wildFieldObservation(seconds) {
+      assert.equal(seconds,.05);
+      const current = pointer;
+      pointer = 0;
+      return current;
+    },
+    UTF8ToString(address) {
+      assert.equal(address,123);
+      return JSON.stringify(observation);
+    }
+  };
+  const player = campaignPlayback(module, async command => {
+    calls.push(command);
+    return {...running, advanceAck:{requestId:command.requestId,inputSecondsConsumed:.05,inputMicrosConsumed:50000}};
+  }, () => { if (calls.length === 2) finish(); }, fail, ()=>{});
+  try {
+    player.update(running);
+    await done;
+    assert.deepEqual(calls,[
+      {action:'advance',requestId:1,seconds:.05,micros:50000,microView:observation},
+      {action:'advance',requestId:2,seconds:.05,micros:50000}
+    ]);
+    assert.deepEqual(confirmed,[.05,.05]);
+  } finally { player.close(); globalThis.document = previous; }
+});
+
 test('campaign panels pause the clock and a queued command follows exactly one outstanding advance', async () => {
   const {campaignPlayback} = await import('./campaign-playback.mjs');
   const previous = globalThis.document;
@@ -468,4 +506,27 @@ test('holding awakening gives feedback without committing on lost capture, blur 
     assert.equal(states.at(-1),-1);
   }
   assert.deepEqual(clicks,[23]);
+});
+
+test('field gestures forward one captured pointer, cancel without a menu or camera gesture', () => {
+  const {input, win, canvas, hud} = fixture();
+  input.close();
+  const phases = [];
+  hud.guideHit = () => 180;
+  hud.fieldPointer = (...args) => phases.push(args);
+  hud.panelInput = assert.fail;
+  hud.camera = assert.fail;
+  hud.panelOpen = () => false;
+  const session = tutorialInput(canvas, hud, assert.fail, {active:true, setPanel() {}}, {back:assert.fail});
+  const pointer = {button:0, pointerType:'touch', pointerId:7, clientX:180, clientY:100};
+  for (const end of ['pointercancel','lostpointercapture','blur','pointerup','close']) {
+    phases.length=0;
+    canvas.emit('pointerdown', {...pointer});
+    canvas.emit('pointermove', {...pointer,pointerId:8});
+    canvas.emit('pointermove', {...pointer,clientX:160});
+    if (end==='blur') win.emit(end,{});
+    else if (end==='close') session.close();
+    else canvas.emit(end,{...pointer});
+    assert.deepEqual(phases,[[1,340,160],[2,300,160],[0,0,0]]);
+  }
 });
