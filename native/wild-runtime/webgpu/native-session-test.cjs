@@ -340,6 +340,67 @@ module.exports = async function verifyNative(page, dir) {
       return results;
     },{ticket:load('ticket'),wall:load('wall'),crop:load('crop'),centers:load('centers')});
     console.log('Native controls',summary);
+    // Drive the shared removal panel on the Windows save, including its
+    // safe default and a second attempt after the authoritative settlement.
+    await page.evaluate(async snapshot=>{
+      const hud=window.presentation.hud;
+      const test=window.wallCheck={};
+      const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+        back(){throw Error('Closed wall scene');},onError:e=>{test.failure=e;}});
+      const first=await session.ready;
+      const piece=JSON.parse(snapshot).structures.at(-1);
+      const offer=first.defense.removals.find(row=>row[0]===piece.id);
+      if(!offer || offer[5]!==10 || !offer[6] || !session.playback.control(11))
+        throw Error('Wrong offer on blessed wall');
+      test.id=piece.id;
+      test.initial=first.money;
+      test.draw=async()=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        if(test.failure) throw test.failure;
+      };
+      if(!hud.camera(5,piece.x,piece.z) || !hud.camera(3,10)) throw Error('Cannot focus wall');
+      await hud.settlePlacement();
+      await test.draw();
+      test.select=async()=>{
+        for(const id of [13,103,6]){
+          if(hud.panelInput(id,640,350)) throw Error('Removed before confirmation');
+          await test.draw();
+        }
+        if(!hud.panelOpen() || hud.panelKey(3)!==132) throw Error('Cancel is not the default');
+      };
+      await test.select();
+    },load('wall'));
+    if(process.env.WILD_HUD_PNG)
+      await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-remove.png')});
+    const refund=await page.evaluate(async()=>{
+      const hud=window.presentation.hud,{session,initial,id,draw,select}=window.wallCheck;
+      try {
+        if(hud.panelInput(132)) throw Error('Cancel submitted a wall order');
+        await draw();
+        if(hud.panelOpen()) throw Error('Removal panel stayed open');
+        const player=session.playback;
+        const before=JSON.parse((await player.issue({action:'save'})).save);
+        if(Number(before.ledger.balance.n)!==initial || !before.structures.find(s=>s.id===id)?.blessing)
+          throw Error('Cancel changed the wall or balance');
+        await select();
+        const order=hud.panelInput(133);
+        if(order?.action!=='removeWall' || order.targetId!==id || Object.keys(order).length!==2)
+          throw Error('Wrong removal order '+JSON.stringify(order));
+        const done=await player.issue(order);
+        if(done.note || done.money!==initial+10 || done.defense.removals?.some(row=>row[0]===id))
+          throw Error('Refund or wall list mismatch');
+        await hud.settlePlacement();
+        await draw();
+        if(hud.panelInput(133)) throw Error('Stale removal confirmation');
+        const after=JSON.parse((await player.issue({action:'save'})).save);
+        if(after.structures.some(s=>s.id===id) || after.awakenings.destroyed!==1 ||
+           Number(after.ledger.balance.n)!==done.money) throw Error('Removal state mismatch');
+        return {id,initial,final:done.money};
+      } finally {session.close();await window.presentation.finish();}
+    });
+    console.log('Native HUD removal',refund);
+    await page.reload();
+    await page.locator('output[data-status="pass"]').waitFor();
   }
   const expansion = process.env.WILD_EXPANSION_SAVES;
   if (expansion) {

@@ -378,6 +378,13 @@ struct NativeSession::State {
         if (reply.at("hiring")==true) reply["hiringReserve"]=dawn::startupCost(game);
         // Keep the sowing hint when a second center is out of budget.
         auto &defense=reply.at("defense");
+        if (defense.at("canWall")==true) {
+            for (const auto &s:game.at("structures")) {
+                if (s.at("kind")!="wall") continue;
+                defense["removals"].push_back(Json::array({s.at("id"),s.at("x"),s.at("z"),1.2,true,
+                    walls::refund(s),workforce::present(s,"blessing")}));
+            }
+        }
         if (defense.contains("unservedCrate") && activeCenter(game) &&
             !dawn::canPlace(game,false,workforce::model::centerPrice))
             defense.erase("unservedCrate");

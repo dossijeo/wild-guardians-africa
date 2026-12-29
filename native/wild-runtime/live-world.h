@@ -224,6 +224,8 @@ class LiveWorld {
                 message(h, "Objetivo ya no disponible", "Target no longer available");
             else if (sent == "shield")
                 message(h, "Elige un área despejada para el escudo", "Choose a clear area for the shield");
+            else if (sent == "removeWall")
+                message(h, "No se puede retirar ese tramo", "Cannot remove that section");
             else if (sent == "repair") {
                 const char *reason = "This target cannot be repaired";
                 if (note == "No necesita reparación")
@@ -248,6 +250,8 @@ class LiveWorld {
             message(h, "Muralla construida", "Wall built");
         else if (sent == "bless")
             message(h, "Bendición aplicada", "Blessing applied");
+        else if (sent == "removeWall")
+            message(h, "Tramo retirado", "Wall section removed");
         else if (sent == "repair")
             message(h, "Reparación solicitada", "Repair requested");
     }

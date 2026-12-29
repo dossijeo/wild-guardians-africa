@@ -1,6 +1,8 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
 #include "ui-space.h"
+#include "hud-defense.h"
+#include <json.hpp>
 #include "webgpu/tutorial-hud.h"
 #include <cmath>
 #include <cstdio>
@@ -956,6 +958,78 @@ int main() {
     check(c.action == "repair" && c.targetId == "repair-1", "touch selects damaged target");
     c.action.clear();
     check(g.money == 626, "repair selection does not charge");
+    // Aim along the flat side. The synthetic +20 m cliff east of the plaza
+    // lifts the orbit away from the ground under the central crosshair.
+    c.camera.yaw=0;
+    c.camera.y=f.heightAt(c.camera.x,c.camera.z)+.18f;
+    target.y=f.heightAt(target.x,target.z);
+    target.id = "wall-3";
+    using Rows = nlohmann::json;
+    Rows defense = {{"unlocked",c.live.unlocked},{"enabled",c.live.enabled},
+                    {"capacity",c.live.capacity},{"cost",c.live.cost},{"cooldown",0},
+                    {"canCenter",true},{"canWall",true},{"canBless",true},{"canRepair",true},
+                    {"crops",Rows::array()},{"beasts",Rows::array()},{"blessings",Rows::array()},
+                    {"repairs",{{"repair-1",target.x,target.z,1.2,true}}},
+                    {"removals",{{target.id,target.x,target.z,1.2,true,6,true}}}};
+    auto loadDefense = [&] {
+        wild::readHudDefense(c.live,defense,[&](float x,float z){return f.heightAt(x,z);});
+    };
+    loadDefense();
+    check(c.live.removals.size()==1 && c.live.removals.front().refund==6 && c.live.removals.front().blessed,
+          "read authoritative removal terms");
+    press(13);
+    auto checkRemovalPanel = [&](const char *name) {
+        for (auto size : {std::pair<int, int>{740,360},{390,844},{320,320},{1280,720}}) {
+            viewportW = size.first;
+            viewportH = size.second;
+            c.resize(viewportW, viewportH);
+            geometry(name);
+            renderBounds();
+        }
+    };
+    checkRemovalPanel("repair and removal");
+    press(103);
+    key(c, SDLK_RETURN);
+    check(c.action.empty() && c.bloqueaReloj() && c.testLiveFocus()==132, "removal defaults to cancel");
+    checkRemovalPanel("removal confirmation");
+    key(c, SDLK_RETURN);
+    check(c.action.empty() && !c.bloqueaReloj() && c.targetId.empty(), "cancel keeps wall");
+    c.live.repairs.clear();
+    auto removeByTouch=[&] {
+        press(13);
+        geometry("remove without repair");
+        press(103);
+        repairTouch.type = SDL_EVENT_FINGER_DOWN;
+        c.event(repairTouch);
+        repairTouch.type = SDL_EVENT_FINGER_UP;
+        c.event(repairTouch);
+        check(c.action.empty() && c.targetId=="wall-3" && c.bloqueaReloj(), "touch asks before removal");
+    };
+    removeByTouch();
+    touchPress(132);
+    check(c.action.empty() && c.targetId.empty() && !c.bloqueaReloj(), "touch cancels removal");
+    removeByTouch();
+    c.live.removals.front().blessed = false;
+    press(133);
+    check(c.action.empty() && c.targetId.empty(), "reject changed blessing");
+    removeByTouch();
+    c.live.removals.front().refund = 5;
+    press(133);
+    check(c.action.empty() && c.targetId.empty(), "reject changed refund");
+    removeByTouch();
+    defense.erase("removals");
+    loadDefense();
+    check(c.live.removals.empty(), "missing removal list clears previous targets");
+    press(133);
+    check(c.action.empty() && c.targetId.empty(), "reject disappeared target");
+    target.refund = 0;
+    target.blessed = false;
+    c.live.removals = {target};
+    removeByTouch();
+    press(133);
+    check(c.action=="removeWall" && c.targetId=="wall-3" && g.money==626, "send removal without local refund");
+    c.action.clear();
+    c.live.removals.clear();
     WorldFrame village = f;
     village.items.push_back({});
     g.biome = 0;

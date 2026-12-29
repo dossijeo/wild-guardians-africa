@@ -12,7 +12,7 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     h.canWall = d.at("canWall");
     h.canBless = d.at("canBless");
     h.cooldown = d.at("cooldown");
-    auto targets = [&](const char *name, std::vector<LiveTarget> &list) {
+    auto targets = [&](const char *name, std::vector<LiveTarget> &list, bool refund = false) {
         list.clear();
         for (const auto &row : d.at(name)) {
             LiveTarget t;
@@ -22,6 +22,11 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
             t.y = height(t.x, t.z);
             t.radius = row.at(3);
             t.eligible = row.at(4);
+            if (refund) {
+                t.refund = row.at(5);
+                t.blessed = row.at(6);
+                if (t.refund < 0) continue;
+            }
             if (std::isfinite(t.y))
                 list.push_back(std::move(t));
         }
@@ -29,6 +34,8 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     targets("beasts", h.beasts);
     targets("crops", h.crops);
     targets("blessings", h.blessings);
+    h.removals.clear();
+    if (h.canWall && d.contains("removals")) targets("removals", h.removals, true);
     // Older producers lack both fields; never retain a prior repair target.
     h.canRepair = false;
     h.repairs.clear();

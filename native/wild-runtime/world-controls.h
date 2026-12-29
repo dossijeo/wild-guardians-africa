@@ -23,6 +23,8 @@ struct LiveTarget {
     std::string id;
     float x = 0, y = 0, z = 0, radius = 0;
     bool eligible = false;
+    int refund = 0;
+    bool blessed = false;
 };
 struct LiveHud {
     int energy = 0, outcome = 0;
@@ -31,7 +33,7 @@ struct LiveHud {
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0;
     std::vector<LiveTarget> beasts, crops;
-    std::vector<LiveTarget> blessings, repairs;
+    std::vector<LiveTarget> blessings, repairs, removals;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
     std::array<int, 5> capacity{}, cost{};
@@ -58,6 +60,8 @@ class WorldControls {
     wild::render::CameraFocus cameraFocus;
     int page = 0, tool = 0, liveArmed = -1, liveFocus = 0, hoverCard = -1;
     int hiringBalance = 0;
+    int removalRefund = 0;
+    bool removalBlessed = false;
     bool wallStarted = false, pointerAim = false, standaloneHiring = false;
     float cursorX = 0, cursorY = 0;
     float pressX = 0, pressY = 0;
@@ -160,7 +164,7 @@ class WorldControls {
         if (pointerAim && (u < 0 || v < 0 || u >= width || v >= height || itemAt(u, v) >= 0))
             return;
         if (tool >= 5) {
-            const auto &list = tool == 9 ? live.repairs : tool == 8 ? live.blessings : tool == 7 ? live.beasts : live.crops;
+            const auto &list = tool == 10 ? live.removals : tool == 9 ? live.repairs : tool == 8 ? live.blessings : tool == 7 ? live.beasts : live.crops;
             if (const auto *selected = targetAt(u, v, list))
                 out.push_back({"aim", selected->x, selected->y, selected->z, std::max(.65f, selected->radius)});
             return;
@@ -259,7 +263,7 @@ class WorldControls {
     template<class Ground> void sessionInput(const Campaign &view, int id, float x, float y, Ground ground) {
         action.clear();
         back = info = false;
-        if (!id) id = page == 4 ? 82 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
+        if (!id) id = page == 4 ? 82 : page == 10 ? 132 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
         if (id == 6) {
             if (tool && !modal()) performPick(x, y, [&] { return ground(pointX, pointZ); });
             return;
@@ -641,10 +645,18 @@ class WorldControls {
         return live.canRepair && std::any_of(live.repairs.begin(), live.repairs.end(),
             [](const LiveTarget &t) { return t.eligible && !t.id.empty(); });
     }
+    bool removalAvailable() const { return live.canWall && !live.removals.empty(); }
+    const LiveTarget *removalQuote() const {
+        if (live.canWall)
+            for (const auto &t : live.removals)
+                if (t.eligible && t.id == targetId && t.refund == removalRefund && t.blessed == removalBlessed)
+                    return &t;
+        return nullptr;
+    }
     Sheet cards(bool staff = false) const {
         float W = float(width), H = float(height);
         bool narrow = W < 600, shortScreen = H < 450, tiny = narrow && H < 400;
-        int count = staff ? 4 : page == 2 ? 8 : page == 6 ? (repairAvailable() ? 3 : 2) : page == 7 ? 4 : 5;
+        int count = staff ? 4 : page == 2 ? 8 : page == 6 ? (2 + int(repairAvailable()) + int(removalAvailable())) : page == 7 ? 4 : 5;
         int cols = std::min(count, narrow ? 2 : page == 8 ? (W >= 720 ? 5 : 3) : 4);
         int rows = (count + cols - 1) / cols;
         float w = std::min(W - 16, cols * 175.f + 74), pad = narrow ? 28.f : shortScreen ? 29.f : 40.f;
@@ -829,17 +841,19 @@ class WorldControls {
             constexpr int order[] = {0, 2, 3, 4, 6, 1, 5, 7};
             for (int i = 0; i < grid.count; i++) {
                 int id = page == 2 ? 40 + order[i] : (page == 6 ? 100 : page == 7 ? 110 : 120) + i;
+                if (id == 102 && !repairAvailable()) id = 103;
                 v.push_back({id, grid.tile(i)});
             }
             add(81, W / 2 - 65, grid.y + grid.h - grid.bottom + (grid.top < 43 ? 4 : 9), 130, 44);
             return v;
         }
-        if (page == 9 || page == 4) {
+        if (page == 9 || page == 10 || page == 4) {
             float pw = std::min(W - 16, 430.f), ph = std::min(H - 16, 210.f), x = (W - pw) / 2,
                   y = (H - ph) / 2;
             float bw = (pw - 76) / 2;
-            add(page == 9 ? 130 : 82, x + 32, y + ph - 74, bw, 44);
-            add(page == 9 ? 131 : 83, x + 44 + bw, y + ph - 74, bw, 44);
+            const int cancel = page == 10 ? 132 : page == 9 ? 130 : 82;
+            add(cancel, x + 32, y + ph - 74, bw, 44);
+            add(cancel + 1, x + 44 + bw, y + ph - 74, bw, 44);
             return v;
         }
         wild::HudActions actions(width, height, live.extra);
@@ -911,7 +925,7 @@ class WorldControls {
     }
     void choosePanel(int id) {
         hoverCard = -1;
-        if (live.busy && id != 19 && id != 81 && id != 82 && id != 160 && id != 161)
+        if (live.busy && id != 19 && id != 81 && id != 82 && id != 132 && id != 160 && id != 161)
             return;
         if (live.outcome) {
             if (id == 170 && live.outcome > 0) action = "continuePostgame";
@@ -1029,7 +1043,18 @@ class WorldControls {
                 feedback = english ? "You need a live crop or a wall" : "Necesitas una planta viva o un muro";
             return;
         }
-        if (id == 130) {
+        if (id == 133 && page == 10) {
+            page = 0;
+            showFocus = false;
+            if (removalQuote()) action = "removeWall";
+            else {
+                targetId.clear();
+                feedback = english ? "Wall changed. Choose again" : "El tramo ha cambiado. Vuelve a elegir";
+            }
+            return;
+        }
+        if (id == 130 || id == 132) {
+            showFocus = false;
             page = 0;
             targetId.clear();
             return;
@@ -1058,10 +1083,10 @@ class WorldControls {
                 page = 8;
             return;
         }
-        if (id == 102) {
-            if (repairAvailable()) {
+        if (id == 102 || id == 103) {
+            if (id == 102 ? repairAvailable() : removalAvailable()) {
                 page = 0;
-                tool = 9;
+                tool = id == 102 ? 9 : 10;
                 pointerAim = false;
                 showFocus = false;
                 feedback.clear();
@@ -1167,6 +1192,19 @@ class WorldControls {
         return performPick(x, y, [&] { return pickGround(x, y); });
     }
     template<class Ground> bool performPick(float x, float y, Ground ground) {
+        if (tool == 10) {
+            const auto *selected = targetAt(x, y, live.removals);
+            if (!live.canWall || !selected) return false;
+            targetId = selected->id;
+            removalRefund = selected->refund;
+            removalBlessed = selected->blessed;
+            tool = 0;
+            pointerAim = false;
+            page = 10;
+            liveFocus = 132;
+            showFocus = true;
+            return true;
+        }
         if (tool == 9) {
             if (!live.canRepair || !pickTarget(x, y, live.repairs)) return false;
             action = "repair";
@@ -1244,6 +1282,7 @@ class WorldControls {
                 pointerAim = false;
                 if (k == SDLK_ESCAPE) {
                     if (live.outcome) { choose(171); return true; }
+                    if (page == 10) { choose(132); return true; }
                     if (page == 4) {
                         page = 0;
                         showFocus = false;
@@ -1433,6 +1472,24 @@ class WorldControls {
                        item.id == 170, !live.busy);
             return;
         }
+        if (page == 10) {
+            ui.sprite("white", 0, 0, W, H, 0x100b09b8);
+            float pw = std::min(W - 16, 430.f), ph = std::min(H - 16, 210.f);
+            const float y = (H - ph) / 2;
+            paper(ui, (W - pw) / 2, y, pw, ph, 54, english ? "Remove wall section?" : "¿Retirar este tramo?");
+            const bool valid = removalQuote() != nullptr;
+            text(valid ? (english ? "Refund  " : "Devolución  ") + std::to_string(removalRefund) +
+                             (english ? " coins" : " monedas")
+                       : (english ? "Wall changed. Choose again" : "El tramo ha cambiado. Vuelve a elegir"),
+                 W / 2, y + 72, 18, pw - 52, 0x431d0eff);
+            if (valid && removalBlessed)
+                text(english ? "The blessing will be lost" : "Perderás la bendición",
+                     W / 2, y + 104, 16, pw - 52, 0x82310aff);
+            for (const auto &i : items)
+                if (i.id == 132) button(i, english ? "Cancel" : "Cancelar", true);
+                else if (i.id == 133) button(i, english ? "Remove" : "Retirar", false, valid && !live.busy);
+            return;
+        }
         if (page == 9) {
             ui.sprite("white", 0, 0, W, H, 0x100b09b8);
             float pw = std::min(W - 16, 430.f), ph = std::min(H - 16, 210.f), x = (W - pw) / 2,
@@ -1503,6 +1560,11 @@ class WorldControls {
                     label = english ? "Repair" : "Reparar";
                     detail = english ? "Choose damaged structure" : "Elige estructura dañada";
                     enabled = repairAvailable();
+                } else if (id == 103) {
+                    icon = "defense-wall0";
+                    label = english ? "Remove" : "Retirar";
+                    detail = english ? "Choose wall section" : "Elige un tramo de muro";
+                    enabled = removalAvailable();
                 } else if (id >= 110 && id < 114) {
                     int n = id - 110;
                     icon = "spell" + std::to_string(n);
@@ -1729,6 +1791,7 @@ class WorldControls {
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
                       : tool == 8 ? (english ? "Choose a blessing target" : "Elige objetivo de bendición")
+                      : tool == 10 ? (english ? "Choose a wall section to remove" : "Elige el tramo que quieres retirar")
                       : tool == 9 ? (english ? "Choose a damaged structure" : "Elige una estructura dañada")
                                   : (english ? "Choose a crop" : "Elige un cultivo");
         bool raidButton = !tool && live.raid && !live.beasts.empty();

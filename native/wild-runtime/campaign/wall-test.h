@@ -245,6 +245,12 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
     }
     std::cout<<"Refund grid: "<<refundsChecked<<" amounts"<<std::endl;
     auto remove=[&](const Json &wall,int expected,bool blessed=false) {
+        const Json quote=run.send({{"action","save"}});
+        const auto &list=quote.at("defense").at("removals");
+        const auto item=std::find_if(list.begin(),list.end(),[&](const Json &r){return r.at(0)==wall.at("id");});
+        if (item==list.end() || item->at(4)!=true || item->at(5)!=expected-quote.at("money").get<int>() ||
+            item->at(6)!=blessed)
+            throw std::runtime_error("HUD removal quote differs from settlement");
         const Json command={{"action","removeWall"},{"targetId",wall.at("id")}};
         const auto start=run.events.size();
         const Json frame=run.send(command);
