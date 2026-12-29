@@ -1447,6 +1447,78 @@ static void beasts(const fs::path& path) {
         check(canonical(t+.26),"late attack inherited route turn");
         clock+=1;
     }
+    // A blocked retreat can publish the same airborne hoof for seconds.
+    // Keep an ordinary running stride and the other four species untouched.
+    for (float phase : {.2645584f, .4625004f}) {
+        links->clear();
+        draw.clear();
+        for (auto &a : actors) {
+            a.clip="run"; a.time=phase; a.gaitSample=-1;
+            a.stance=State::leave; a.yaw=.4f;
+        }
+        check(canonical(clock),"early retreat brace");
+        const auto calls=allocation_test::calls;
+        for (int k=1;k<=18;k++) {
+            out=show(clock+.04*k);
+            if (k<=6) check(out==draw.batch(),"brief retreat pause");
+        }
+        check(out!=draw.batch() && calls==allocation_test::calls,"missing retreat brace or heap");
+        for (size_t i=0;i<actors.size();i++) {
+            const bool changed=std::memcmp(out->data()+out->offset(i),draw.batch()->data()+out->offset(i),
+                                           64*out->count(i))!=0;
+            check(changed==(actors[i].model=="warthog"),"wrong retreat brace owner");
+        }
+        check(!canonical(clock+.72),"repeated presentation lost brace");
+        for (auto &a : actors) {a.x+=.1f; a.time=phase+.04f;}
+        check(!canonical(clock+.76),"release cut");
+        for (auto &a : actors) {a.x+=.1f; a.time=phase+.08f;}
+        check(canonical(clock+.80),"brace outlived stride");
+        for (auto &a : actors) {a.x-=.2f; a.time=phase;}
+        for (int k=0;k<=18;k++) out=show(clock+.84+.04*k);
+        check(out!=draw.batch(),"second blocked retreat");
+        check(!canonical(clock+1.81),"missed frame lost stationary brace");
+        check(canonical(clock+1.85,false),"disabled acting retained brace");
+        check(canonical(clock+1.89),"stale brace after reset");
+        clock+=2;
+    }
+    // The ground can change away from the origin even if the actor and
+    // animation clocks do not move. Never reuse lift across that change.
+    {
+        const auto pig=std::find_if(actors.begin(),actors.end(),[](const auto &a){return a.model=="warthog";});
+        std::vector<WorldActor> one{*pig};
+        auto &a=one.front();
+        a.x=a.z=a.yaw=0;
+        a.gaitSample=-1;
+        struct Ridge {
+            float height;
+            float heightAt(float x,float z) const {return x==0 && z==0 ? 1.f : height;}
+        };
+        for (bool leaving : {false,true}) {
+            draw.clear(); links->clear();
+            a.clip=leaving?"run":"walk";
+            a.time=leaving?.2645584f:0;
+            a.stance=leaving?State::leave:State::pause;
+            for (int k=0;k<=30;k++) {
+                const double at=clock+.04*k;
+                check(draw.prepare(bank,terrain,one,{},at),"stationary ground input");
+                out=links->present(bank,Ridge{1},one,draw.batch(),{},nullptr,0,at,true);
+            }
+            check(out!=draw.batch() && out->used()==21,"stationary support absent");
+            std::array<motion::JointMatrix,21> flat;
+            std::copy_n(out->data(),flat.size(),flat.data());
+            const auto calls=allocation_test::calls;
+            for (float height : {1.f,1.18f,1.18f,1.f}) {
+                out=links->present(bank,Ridge{height},one,draw.batch(),{},nullptr,0,clock+1.2,true);
+                check(out!=draw.batch() && out->used()==flat.size(),"lost stationary pose");
+                if (height==1)
+                    check(!std::memcmp(out->data(),flat.data(),sizeof(flat)),"ground restore mismatch");
+                else
+                    check(out->data()[0].v[13]>flat[0].v[13]+.12f,"stale hoof height");
+            }
+            check(calls==allocation_test::calls,"stationary pose allocated");
+            clock+=2;
+        }
+    }
     // Temporary bank residency must not be extended by a cached neck.
     {
         struct Temporary {

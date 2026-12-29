@@ -2,6 +2,7 @@
 #include "motion/animal-draw.h"
 #include <memory>
 #include <optional>
+#include <variant>
 
 namespace wild::acting {
 // Render-only. The canonical batch stays untouched for hits and physical owners.
@@ -29,7 +30,7 @@ class BeastLinks {
         Clip clip{};
         float phase = 0;
         Inclination head{}, chest{};
-        float settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
+        float brace = 0, settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
         bool step = false;
     };
     struct Slot {
@@ -40,7 +41,7 @@ class BeastLinks {
         unsigned cached = 0;
         float pending = 0;
         float lookTurn = 0, turn = 0, corner = 0, x = 0, z = 0;
-        double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
+        double stalled = -1, arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
         bool clothOnly = false, pivot = false;
     };
@@ -116,7 +117,23 @@ class BeastLinks {
     // A frozen local source per slot, independent of world position and terrain.
     // Keep it outside Slot so that retiring an id only invalidates its count.
     using Packed = std::array<float, 10>;
-    std::array<std::array<Packed, 96>, 128> anchors{};
+    using Anchor = std::array<Packed, 96>;
+    // A waiting or stranded warthog holds a stable lower body. Reuse
+    // the supported body only while all foot heights still match. Head
+    // and chest reactions continue to use their normal clocks.
+    struct HeldBody {
+        std::weak_ptr<const motion::AnimalMotion> owner;
+        std::array<Joint, 21> body;
+        std::array<double, 3> origin{};
+        struct Probe { float x, z; double height; };
+        std::array<Probe, 17> probes;
+        float x = 0, z = 0;
+        float yaw = 0, phase = 0, brace = 0, close = 0;
+    };
+    // A settled body and an interrupted blend are mutually exclusive.
+    // Reuse the slot's frozen-source storage instead of limiting the herd.
+    static_assert(sizeof(HeldBody) <= sizeof(Anchor));
+    std::array<std::variant<Anchor, HeldBody>, 128> poses{};
     unsigned generation = 0;
     Batch staging{128, 128 * 80, 0};
     std::array<motion::Transform, 96> local{}, target{};
@@ -215,12 +232,21 @@ class BeastLinks {
             const bool waiting = s.id == actor.sampleId && s.species == kind && now > s.at &&
                                  s.still >= 0 && s.stance == State::pause && actor.stance == State::pause &&
                                  clip == Clip::walk && actor.time == 0;
+            // A missed draw can also span an unchanged retreat. Keep only
+            // the stall clock, never an old blend or motion derivative.
+            const bool heldExit = s.id == actor.sampleId && s.species == kind && now > s.at &&
+                                  s.stalled >= 0 && clip == Clip::run && s.last.clip == clip &&
+                                  actor.stance == State::leave && s.stance == actor.stance &&
+                                  actor.x == s.x && actor.z == s.z && actor.yaw == s.last.heading &&
+                                  (actor.gaitSample >= 0 ? actor.gaitSample : actor.time) == s.last.phase;
+            const double stalled = heldExit ? s.stalled : -1.;
             const double since = waiting ? s.since : now;
             const double still = waiting ? s.still : -1.;
             s = {};
             s.id = actor.sampleId;
             s.species = kind;
             s.since = since;
+            s.stalled = stalled;
             if (waiting) {
                 s.stance = State::pause;
                 s.still = still;
@@ -282,6 +308,28 @@ class BeastLinks {
         // Leave the origin, stationary turns and attack aim authoritative.
         const float dx = actor.x - s.x, dz = actor.z - s.z;
         const float distance2 = dx*dx + dz*dz;
+        // A retreat can sit on one Running sample for seconds. Fold only
+        // the airborne chain towards rest after a sustained route stall.
+        if (kind == 3 && clip == Clip::run && actor.stance == State::leave &&
+            ((prev == clip && previousStance == actor.stance) || (prev == Clip::none && s.stalled >= 0))) {
+            const bool held = prev == Clip::none || (distance2 == 0 && key.phase == s.last.phase &&
+                                                      key.heading == s.last.heading);
+            if (!held) s.stalled = -1;
+            else if (s.stalled < 0) s.stalled = s.at;
+            const double age = s.stalled < 0 ? 0 : now - s.stalled;
+            if (age > .2400001) {
+                // Running has asymmetric swing arcs. Taper before either
+                // crossing so the supporting leg keeps its authored weight.
+                const bool right = key.phase < .36f;
+                const float begin = right ? .18f : .415f, end = right ? .34f : .665f;
+                const float ramp = std::clamp(std::min(key.phase-begin,end-key.phase)/.05f,0.f,1.f);
+                const float t = float(std::min(1., (age-.24)/.42));
+                key.brace = right ? ramp*t : -ramp*t;
+            } else if (s.last.brace != 0) {
+                const float release = float((now-s.at)/.08);
+                key.brace = std::copysign(std::max(0.f,std::abs(s.last.brace)-release),s.last.brace);
+            }
+        } else s.stalled = -1;
         s.x = actor.x;
         s.z = actor.z;
         const double dt = now - s.at;
@@ -441,7 +489,7 @@ class BeastLinks {
         s.seen = generation;
         if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
             s.span = 0;
-        return s.span > 0 || s.corner || key.phase != actor.time || key.close || key.settle || key.lead || key.drag ||
+        return s.span > 0 || s.corner || key.phase != actor.time || key.close || key.settle || key.brace || key.lead || key.drag ||
                (actor.stance == State::none && (key.head.pitch || key.head.yaw || key.head.roll)) ||
                key.chest.pitch ||
                key.chest.yaw || key.chest.roll;
@@ -553,7 +601,7 @@ class BeastLinks {
                     return false;
             }
         }
-        if (key.settle > 0) {
+        if (key.settle > 0 || key.brace != 0) {
             // Only the warthog settles onto the rest pose. Keep its six
             // immutable local references, never the pose on this terrain.
             auto &rig = rigs[speciesIndex];
@@ -564,6 +612,15 @@ class BeastLinks {
             // The right hoof starts higher. Move it first, then transfer
             // weight before advancing the left hoof. Preserve the final pose.
             for (unsigned side : {3u, 0u}) {
+                if (key.brace != 0) {
+                    if (bool(side) == (key.brace > 0)) {
+                        const double limit = key.brace > 0 ? .53 : .25;
+                        const double t = std::abs(key.brace);
+                        for (unsigned j = side; j < side + 3; ++j)
+                            if (!mix(out[leg[j]], hoofRest[j], limit*t*t*(3-2*t))) return false;
+                    }
+                    continue;
+                }
                 const float t = std::clamp((key.settle - (side ? 0.f : .42f)) / .58f, 0.f, 1.f);
                 const float f = side ? std::min(1.f, 1.3f * t) : std::max(0.f, 1.f - 1.3f * (1.f - t));
                 const float base = std::clamp((key.settle - (side ? .39f : 0.f)) / .61f, 0.f, 1.f);
@@ -621,7 +678,7 @@ class BeastLinks {
         const auto &chain = rigs[s.species - 1].get(resident);
         if (asset.rig.jointCount() != count || count > joints.size() || asset.jointNames.size() != count)
             return false;
-        if (!s.span && !s.corner && s.last.phase == actor.time && !s.last.close && !s.last.settle) {
+        if (!s.span && !s.corner && s.last.phase == actor.time && !s.last.close && !s.last.settle && !s.last.brace) {
             std::copy_n(existing, count, joints.data());
             const auto &h = s.last.head;
             if (actor.stance == State::none && (h.pitch || h.yaw || h.roll) &&
@@ -632,8 +689,37 @@ class BeastLinks {
         if (asset.rig.nodeCount() > world.size() || asset.rest.size() > local.size() ||
             asset.rest.size() != asset.rig.boneCount())
             return false;
+        auto &pose = poses[size_t(&s - slots.data())];
+        HeldBody *reuse = nullptr;
+        const bool settled = s.last.settle == 1 && s.last.clip == Clip::walk && !s.last.step;
+        const bool stopped = s.last.brace && s.last.clip == Clip::run && s.stalled >= 0 && s.at - s.stalled >= .66;
+        if ((settled || stopped) && !s.span && !s.corner &&
+            count == 21 && motionData.support.feet.size() == 17) {
+            // Stopped runners always have nonzero brace, settled walkers zero.
+            reuse = std::get_if<HeldBody>(&pose);
+            if (!reuse) reuse = &pose.emplace<HeldBody>();
+            if (reuse->phase == s.last.phase && reuse->brace == s.last.brace && reuse->close == s.last.close &&
+                reuse->yaw == actor.yaw && reuse->x == actor.x && reuse->z == actor.z && reuse->origin == origin &&
+                reuse->owner.lock() == resident) {
+                bool same = true;
+                try {
+                    for (const auto &p : reuse->probes)
+                        if (frame.heightAt(p.x, p.z) != p.height) { same = false; break; }
+                } catch (...) { return false; }
+                if (same) {
+                    std::copy_n(reuse->body.data(), count, joints.data());
+                    return finish(asset, chain, s, count, actor.yaw, 1.);
+                }
+            }
+        }
+        Anchor *source = nullptr;
         if (s.span) {
-            auto &anchor = anchors[&s - slots.data()];
+            source = std::get_if<Anchor>(&pose);
+            if (!source) {
+                if (s.cached) return false;
+                source = &pose.emplace<Anchor>();
+            }
+            auto &anchor = *source;
             const size_t n = asset.rest.size();
             if (s.cached) {
                 if (s.cached != n)
@@ -695,7 +781,7 @@ class BeastLinks {
                 if (repeat && !cloth[i]) {
                     local[i] = target[i];
                     // If interrupted, the next link must inherit the displayed body.
-                    auto &anchor = anchors[&s - slots.data()][i];
+                    auto &anchor = (*source)[i];
                     for (int k = 0; k < 10; ++k) anchor[k] = float(local[i].v[k]);
                     continue;
                 }
@@ -724,25 +810,46 @@ class BeastLinks {
             }
             return true;
         }
+        struct Sampling { const Frame &frame; HeldBody *dest; size_t n; } context{frame, reuse, 0};
         auto surface = [](void *ctx, double x, double z) -> double {
-            return (*static_cast<const Frame **>(ctx))->heightAt(float(x), float(z));
+            auto &q = *static_cast<Sampling *>(ctx);
+            const double height = q.frame.heightAt(float(x), float(z));
+            if (q.dest) {
+                if (q.n < q.dest->probes.size()) q.dest->probes[q.n] = {float(x), float(z), height};
+                ++q.n;
+            }
+            return height;
         };
-        const auto *context = &frame;
+        if (reuse) reuse->owner.reset();
         animation::Lift lift{};
-        if (!animation::measureLift(motionData.support, joints.data(), count, origin, surface, &context,
-                                    lift))
+        if (!animation::measureLift(motionData.support, joints.data(), count, origin, surface, &context, lift))
             return false;
         for (size_t i = 0; i < count; i++)
             joints[i].v[13] = float(joints[i].v[13] + lift.ground + lift.terrain);
+        if (reuse && context.n == reuse->probes.size()) {
+            reuse->owner = resident;
+            reuse->origin = origin;
+            reuse->x = actor.x;
+            reuse->z = actor.z;
+            reuse->yaw = actor.yaw;
+            reuse->phase = s.last.phase;
+            reuse->brace = s.last.brace;
+            reuse->close = s.last.close;
+            std::copy_n(joints.data(), count, reuse->body.data());
+        }
+        return finish(asset, chain, s, count, state.heading, w);
+    }
+    bool finish(const animation::MotionAsset &asset, const HeadChain &chain, const Slot &s,
+                size_t count, double heading, double w) noexcept {
         const auto &a = s.span ? s.from.head : s.last.head, &b = s.last.head;
         Inclination head{a.pitch + float(w) * (b.pitch - a.pitch), a.yaw + float(w) * (b.yaw - a.yaw),
                          a.roll + float(w) * (b.roll - a.roll)};
         head.yaw += retreatLook(s,w);
         if (head.pitch || head.yaw || head.roll) {
-            if (!chain.apply(joints.data(), count, float(state.heading), head))
+            if (!chain.apply(joints.data(), count, float(heading), head))
                 return false;
         }
-        return follow(asset, chain, s, count, state.heading, w);
+        return follow(asset, chain, s, count, heading, w);
     }
     bool follow(const animation::MotionAsset &asset, const HeadChain &chain, const Slot &s, size_t count, double heading,
                 double w) noexcept {
@@ -808,6 +915,8 @@ class BeastLinks {
 
   public:
     void clear() noexcept {
+        for (auto &pose : poses)
+            if (auto *item = std::get_if<HeldBody>(&pose)) item->owner.reset();
         rigs = {};
         used = 0;
         for (auto &s : slots)
