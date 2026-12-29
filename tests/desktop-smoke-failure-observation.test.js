@@ -123,22 +123,28 @@ test('menu diagnostic observes only the first submission and exits before starti
   }
 });
 
-test('menu device controls isolate canvas reconfiguration from a change of attachment usage', async () => {
+test('menu controls isolate acquisition, detached canvas, reconfiguration and attachment usage', async () => {
   const rust=await readFile(new URL('../src-tauri/src/main.rs',import.meta.url),'utf8');
   const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
-  for (const layer of ['empty','texture','canvas','reconfigure','attachment']) {
+  for (const layer of ['empty','texture','canvas','reconfigure','attachment','acquire','detached']) {
     assert.ok(rust.includes('arg == "--menu-'+layer+'"'));
     assert.ok(workflow.split('foreach ($layer in ')[1].split(')')[0].includes("'"+layer+"'"));
     const actions=[];
     const texture={createView:()=>layer,destroy:()=>actions.push('destroy')};
-    const canvas={width:1028,height:720,getContext(type){
+    const canvas={width:1028,height:720,cloneNode(deep){
+      assert.equal(deep,false);
+      actions.push('clone');
+      return {...this,isConnected:false};
+    },getContext(type){
+      const copy=this!==canvas;
       actions.push(type); return {
         getConfiguration(){return {device:menuDevice,format:'bgra8unorm',usage:17,alphaMode:'premultiplied'};},
         configure(options){
+          assert.equal(copy,layer==='detached');
           assert.equal(options.device,menuDevice);
           actions.push(options.format,options.usage,options.alphaMode);
         },
-        getCurrentTexture(){actions.push('acquire');return texture;}
+        getCurrentTexture(){assert.equal(copy,layer==='detached');actions.push('acquire');return texture;}
       };
     }};
     let menuDevice;
@@ -161,12 +167,13 @@ test('menu device controls isolate canvas reconfiguration from a change of attac
         firstFrame('submitted',Promise.resolve());
       }
     }});
-    const pass=[layer,'clear','store','end','commands'];
-    const config=layer==='reconfigure'||layer==='attachment'
+    const pass=layer==='acquire'?['commands']:[layer,'clear','store','end','commands'];
+    const config=['reconfigure','attachment','detached'].includes(layer)
       ?['bgra8unorm',layer==='attachment'?16:17,'premultiplied']:[];
+    if(layer==='detached')config.unshift('clone','webgpu');
     if(config.length) {
       assert.equal(report.checks.menuPrefix.attachment.originalUsage,17);
-      assert.equal(report.checks.menuPrefix.attachment.usage,config[1]);
+      assert.equal(report.checks.menuPrefix.attachment.usage,layer==='attachment'?16:17);
     }
     assert.deepEqual(actions,layer==='empty'?['commands']:layer==='texture'
       ?[1028,720,'bgra8unorm',16,...pass,'destroy']:['webgpu',...config,'acquire',...pass]);

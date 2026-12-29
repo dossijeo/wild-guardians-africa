@@ -179,7 +179,7 @@ jobs:
           $original = Get-Content -Raw -LiteralPath $strict | ConvertFrom-Json
           if (-not ($original.checks.uiDevices | Where-Object { $_.owner -eq 'menu' -and $_.lostAt })) { return }
           $binary = $env:WG_NSIS_QA_EXE
-          foreach ($layer in 'foreground','background','clear','empty','texture','canvas','reconfigure','attachment') {
+          foreach ($layer in 'foreground','background','clear','empty','texture','canvas','reconfigure','attachment','acquire','detached') {
             $name = if ($layer -eq 'foreground') { 'desktop-menu-prefix.json' } else { "desktop-menu-$layer.json" }
             $report = Join-Path $env:RUNNER_TEMP $name
             $arguments = '--smoke-report "{0}" --smoke-menu-prefix' -f $report

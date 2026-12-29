@@ -13,13 +13,14 @@
   const uiDevices = [];
   // Keep assets and layout unchanged. Limit every RAF in this separate
   // process so a later submission cannot introduce the excluded layers.
-  const directLayers = ['empty', 'texture', 'canvas', 'reconfigure', 'attachment'];
+  const directLayers = ['empty', 'texture', 'canvas', 'reconfigure', 'attachment', 'acquire', 'detached'];
   const layer = ['clear', 'background', ...directLayers].includes(window.__desktopSmokeMenuLayer)
     ? window.__desktopSmokeMenuLayer : 'foreground';
   const prefix = window.__desktopSmokeMenuPrefix === true
     ? (report.checks.menuPrefix = {layer, omitted: 0}) : null;
   // Compare a single empty submission, an independent attachment and the
   // configured surface on the menu's own device, without rendering a scene.
+  let detachedCanvas; // Keep the unmounted surface alive until the diagnostic finishes.
   function submitControl(device) {
     if (prefix.submission) return;
     let target;
@@ -34,20 +35,28 @@
         if (layer === 'texture') {
           texture = target = device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT});
         } else {
-          const context = canvas.getContext('webgpu');
-          if (layer === 'reconfigure' || layer === 'attachment') {
+          let context = canvas.getContext('webgpu');
+          if (layer === 'reconfigure' || layer === 'attachment' || layer === 'detached') {
             // Compare reconfiguration alone with changing just the usage mask.
             // Each diagnostic runs in its own process and stops before navigation.
             const config = context.getConfiguration?.();
             if (!config || config.device !== device) throw Error('Menu canvas configuration unavailable');
+            if (layer === 'detached') {
+              // Preserve the canvas dimensions and device without presenting through the menu element.
+              detachedCanvas = canvas.cloneNode(false);
+              context = detachedCanvas.getContext('webgpu');
+            }
             const usage = layer === 'attachment' ? GPUTextureUsage.RENDER_ATTACHMENT : config.usage;
             prefix.attachment = {width, height, format: config.format, originalUsage: config.usage, usage};
             context.configure({...config, usage});
           }
           texture = context.getCurrentTexture();
         }
-        encoder.beginRenderPass({colorAttachments: [{view: texture.createView(),
-          loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0]}]}).end();
+        // Pair acquisition alone with the empty command buffer and the full canvas clear.
+        if (layer !== 'acquire') {
+          encoder.beginRenderPass({colorAttachments: [{view: texture.createView(),
+            loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0]}]}).end();
+        }
       }
       device.queue.submit([encoder.finish()]);
       prefix.submission = 'sent';
