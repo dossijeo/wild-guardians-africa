@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**341 · Comprobación de audio en SDL3.** Con `SDL_LOGGING=app=debug`, las líneas `WG_SESSION` incluyen los arranques de siembra, semillas, regadera, agua sobre el suelo, cosecha, extracción de raíces y recogida de caja. Los contadores corresponden a la sesión de audio actual.
+
+Con los dos archivos de `--farm-saves` de 339, ejecutar la aplicación de campaña de Windows con `--smoke-harvest-before before-pick.json` y luego con `--smoke-harvest-after after-pick.json`. En ambos casos debe verse la cosecha activa y el paso al transporte. El mezclador debe iniciar el sonido de cosecha una vez en la primera partida y ninguna en la segunda. La prueba con `SDL_AUDIO_DRIVER=dummy` permite comprobar los arranques pero no evaluar la mezcla audible.
+
 **339 · Sonidos de las labores agrícolas.** La sesión C++ usa las duraciones de `worker.work_seconds` y los puntos de contacto de `content/manifests/farm-actions.json` para sincronizar los sonidos con los gestos de cada perfil. Al pausar se interrumpe el riego. Al reanudar puede volver a oírse la regadera sin repetir el golpe de agua sobre la tierra.
 
 Con `wild-native-session-test --farm-saves DIRECTORIO_NUEVO` se exportan dos partidas de la misma cosecha. Al pasar ese directorio en `WILD_FARM_SAVES` a la prueba de sesión nativa de WebGPU, la partida anterior a la recogida debe emitir una vez `farm_harvest_pick` y la posterior debe terminar el gesto sin repetirlo. La prueba comprueba los eventos enviados al reproductor. El volumen y la mezcla requieren escucha aparte.

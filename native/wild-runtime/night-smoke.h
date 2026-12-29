@@ -10,6 +10,26 @@ struct NightSmoke {
     bool requestedSave = false, reopened = false;
     bool expansion = false, gate = false, lesson = false;
     bool field = false;
+    int expectedPick = -1;
+    bool sawHarvest = false;
+    // Both Windows exports from --farm-saves start in the harvest clip.
+    // Check mixer starts after the handoff so silent or stalled loads cannot pass.
+    Result harvestContact(WorldView &view) {
+        if (view.renderer.assetWarning()) return Result::failed;
+        const auto audio = view.live.waterStats();
+        bool carried = false;
+        for (const auto &actor : view.live.actors()) {
+            if (actor.clip == "harvest" && audio.active) sawHarvest = true;
+            if (actor.clip == "carry") carried = true;
+        }
+        if (!carried || audio.active) return Result::pending;
+        const bool ok = sawHarvest && audio.harvestStarted == size_t(expectedPick) &&
+                        !audio.pullStarted && !audio.pickupStarted;
+        std::printf("HARVEST_%s active=%d expected=%d pick=%zu pull=%zu pickup=%zu time=%.6f\n",
+                    ok ? "OK" : "FAIL", int(sawHarvest), expectedPick, audio.harvestStarted,
+                    audio.pullStarted, audio.pickupStarted, view.card.game.time);
+        return ok ? Result::passed : Result::failed;
+    }
     int initialCoins = 0;
     float fingerX=0, fingerY=0;
     // The test save is poised before the first offer. Let the real clock
@@ -298,6 +318,7 @@ struct NightSmoke {
         }
 #ifdef WILD_CPP_HOST
         if (field) return harvestSeeds(view,w,h,now);
+        if (expectedPick >= 0) return harvestContact(view);
         if (lesson) return growthLesson(view, now);
         if (gate) {
             if (!stage) initial = game.time;

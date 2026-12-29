@@ -621,6 +621,11 @@ int main(int argc, char **argv) {
             nightProbe.field = true;
             nightPath = argv[++i];
         }
+        else if ((!std::strcmp(argv[i], "--smoke-harvest-before") ||
+                  !std::strcmp(argv[i], "--smoke-harvest-after")) && !nightPath && i + 1 < argc) {
+            nightProbe.expectedPick = !std::strcmp(argv[i], "--smoke-harvest-before") ? 1 : 0;
+            nightPath = argv[++i];
+        }
         else if (std::strcmp(argv[i], "--smoke-lesson") == 0 && !nightPath && i + 1 < argc) {
             nightProbe.lesson = true;
             nightPath = argv[++i];

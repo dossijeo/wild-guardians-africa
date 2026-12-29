@@ -487,15 +487,18 @@ class WorldView {
             nextTrace = SDL_GetTicks() + 250;
             const auto &h = controls.live;
             const auto &reading = live.reading.view();
+            const auto field = live.waterStats();
             SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION,
                 "WG_SESSION day=%d time=%.2f active=%d busy=%d paused=%d center=%d hiring=%d "
                 "raid=%d speed=%d saved=%d outcome=%d workers=%d tool=%s reading=%s "
-                "money=%d repairs=%zu crops=%zu effects=%zu targeting=%d modal=%d",
+                "money=%d repairs=%zu crops=%zu effects=%zu targeting=%d modal=%d "
+                "sow=%zu seeds=%zu can=%zu soil=%zu harvest=%zu pull=%zu pickup=%zu",
                 card.game.day, card.game.time, h.active, h.busy, h.paused, h.center, h.hiring,
                 h.raid, h.speed, h.saveConfirmation, h.outcome, card.game.workers,
                 controls.guideTool().c_str(), reading ? reading->id.c_str() : "-",
                 card.game.money, h.repairs.size(), h.crops.size(), live.worldEffects().size(),
-                controls.targeting(), controls.bloqueaReloj());
+                controls.targeting(), controls.bloqueaReloj(), field.sowStarted, field.seedsStarted,
+                field.canStarted, field.soilStarted, field.harvestStarted, field.pullStarted, field.pickupStarted);
         }
 #if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))
         if (animalDraw) {
