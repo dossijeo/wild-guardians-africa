@@ -1,15 +1,30 @@
 cmake_minimum_required(VERSION 3.21)
 set(WILD_ASSET_ROOT "" CACHE PATH "Wild Guardians repository containing public and node_modules/sharp")
 option(WILD_CAMPAIGN_DATA_ONLY "Prepare campaign headers without a game toolchain" OFF)
-if(WILD_CAMPAIGN_DATA_ONLY)
+option(WILD_PORTABLE_DATA_ONLY "Prepare campaign and animation headers for cross compilation" OFF)
+if(WILD_CAMPAIGN_DATA_ONLY OR WILD_PORTABLE_DATA_ONLY)
   project(WildCampaignData LANGUAGES NONE)
   include(campaign/data.cmake)
+  if(WILD_PORTABLE_DATA_ONLY)
+    find_program(NODE_EXECUTABLE NAMES node REQUIRED)
+    set(WILD_MOTION_HEADERS "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    include(motion-data.cmake)
+    add_custom_target(wild-motion-data DEPENDS "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}"
+        "${WILD_RAGDOLL_HEADER}" "${WILD_WALK_HEADER}")
+    add_dependencies(wild-engine-data wild-motion-data)
+  endif()
   return()
 endif()
 project(WildNative LANGUAGES C CXX)
 
+option(WILD_VULKAN_RUNTIME "Build the portable SDL3 Vulkan runtime" OFF)
+if(ANDROID OR WILD_VULKAN_RUNTIME)
+  set(WILD_VULKAN_RUNTIME ON)
+  include(portable.cmake)
+  return()
+endif()
 if(NOT WIN32)
-  message(FATAL_ERROR "Wild Native requires Windows and Direct3D 12")
+  message(FATAL_ERROR "Use WILD_VULKAN_RUNTIME for portable SDL3 builds")
 endif()
 
 find_package(SDL3 3.4 CONFIG REQUIRED COMPONENTS SDL3-shared)
@@ -185,18 +200,16 @@ if(BUILD_TESTING)
 endif()
 include(validation-stage.cmake)
 
-file(GLOB WILD_ACTOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/*.mjs")
+set(WILD_MOTION_HEADERS "${CMAKE_CURRENT_BINARY_DIR}")
+include(motion-data.cmake)
 
 # Offline animation resources for native validation. Keep them out of the game
 # until the runtime consumes them instead of receiving individual bone matrices.
 set(WILD_MOTION_DIR "${CMAKE_CURRENT_BINARY_DIR}/motion-packs/$<CONFIG>")
 set(WILD_MOTION_PACKS)
-set(WILD_MOTION_INPUTS "${WILD_ASSET_ROOT}/package-lock.json")
 foreach(species warthog hyena buffalo lion rhino)
   list(APPEND WILD_MOTION_PACKS "${WILD_MOTION_DIR}/${species}.wgm2" "${WILD_MOTION_DIR}/${species}.wgs1" "${WILD_MOTION_DIR}/${species}.wgc1"
     "${WILD_MOTION_DIR}/${species}.recovery.wgs1" "${WILD_MOTION_DIR}/${species}.contact.wgs1")
-  list(APPEND WILD_MOTION_INPUTS
-    "${WILD_ASSET_ROOT}/public/content/character-preview/${species}/preview.glb")
 endforeach()
 add_custom_command(OUTPUT ${WILD_MOTION_PACKS}
   COMMAND "${CMAKE_COMMAND}" -E make_directory "${WILD_MOTION_DIR}"
@@ -210,24 +223,6 @@ add_custom_command(OUTPUT ${WILD_MOTION_PACKS}
     "${WILD_ASSET_ROOT}/src/simulation/beast-ragdoll.js"
     "${WILD_ASSET_ROOT}/public/content/animal-actions.json" "${WILD_ASSET_ROOT}/src/rendering/actor-contact-masks.js"
     ${WILD_MOTION_INPUTS} ${WILD_ACTOR_SOURCES}
-  VERBATIM)
-set(WILD_ACTIONS_HEADER "${CMAKE_CURRENT_BINARY_DIR}/actions-data.h")
-add_custom_command(OUTPUT "${WILD_ACTIONS_HEADER}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-actions.mjs"
-    "${WILD_ASSET_ROOT}" "${WILD_ACTIONS_HEADER}"
-  DEPENDS animation/export-actions.mjs "${WILD_ASSET_ROOT}/public/content/animal-actions.json"
-  VERBATIM)
-set(WILD_IMPACT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/impact-data.h")
-add_custom_command(OUTPUT "${WILD_IMPACT_HEADER}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-impact.mjs"
-    "${WILD_BALANCE_JSON}" "${WILD_IMPACT_HEADER}"
-  DEPENDS animation/export-impact.mjs "${WILD_BALANCE_JSON}"
-  VERBATIM)
-set(WILD_RAGDOLL_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ragdoll-data.h")
-add_custom_command(OUTPUT "${WILD_RAGDOLL_HEADER}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-ragdoll.mjs"
-    "${WILD_ASSET_ROOT}" "${WILD_RAGDOLL_HEADER}"
-  DEPENDS animation/export-ragdoll.mjs "${WILD_ASSET_ROOT}/src/simulation/beast-ragdoll.js"
   VERBATIM)
 set(WILD_RECOVERY_SOURCE "${WILD_ASSET_ROOT}/public/content/guardian/recovery")
 foreach(file recovery.json recovery.bin)
@@ -243,12 +238,6 @@ add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
 include(motion-libraries.cmake)
 
-set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
-add_custom_command(OUTPUT "${WILD_WALK_HEADER}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-walk.mjs"
-    "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
-  DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
-  VERBATIM)
 function(enable_native_animals target)
   target_compile_definitions(${target} PRIVATE WILD_NATIVE_ANIMALS=1)
   target_sources(${target} PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")

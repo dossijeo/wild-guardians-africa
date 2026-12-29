@@ -147,7 +147,7 @@ async function make(plan) {
   // Sharp may report premultiplied processing during resize; its returned
   // RGBA pixels are unpremultiplied again, verified by the alpha fixture.
   if(info.channels!==4||!info.width||!info.height||info.width>2048||info.height>2048||rgba.length!==info.width*info.height*4)throw Error('Invalid albedo '+file);
-  const data=ground?rgba:require('./world-atlas.cjs').encodeAtlas(rgba,info.width,info.height);
+  const data=process.env.WILD_ANDROID_ASTC ? await require('./android/astc/encode.cjs').world(sharp,rgba,info.width,info.height) : ground?rgba:require('./world-atlas.cjs').encodeAtlas(rgba,info.width,info.height);
   const id=textures.length;textures.push({width:info.width,height:info.height,data});ids.set(key,id);return id;
  }
  for(let slot=0;slot<20;slot++) {

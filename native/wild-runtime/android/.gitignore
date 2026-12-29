@@ -1,4 +1,6 @@
 /.gradle/
+/app/.cxx/
+/app/build/
 /build/
 /staging/
 /local.properties

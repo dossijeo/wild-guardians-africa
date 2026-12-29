@@ -1,0 +1,15 @@
+# Header-only JSON with pinned bytes, also supports prepopulating for offline builds.
+set(WILD_JSON_DIR "${CMAKE_CURRENT_BINARY_DIR}/vendor" CACHE PATH "JSON headers and license")
+file(MAKE_DIRECTORY "${WILD_JSON_DIR}")
+function(wild_json_file file url sha)
+  if(NOT EXISTS "${WILD_JSON_DIR}/${file}")
+    file(DOWNLOAD "https://raw.githubusercontent.com/nlohmann/json/v3.12.0/${url}"
+      "${WILD_JSON_DIR}/${file}" TLS_VERIFY ON EXPECTED_HASH SHA256=${sha})
+  endif()
+  file(SHA256 "${WILD_JSON_DIR}/${file}" actual)
+  if(NOT actual STREQUAL sha)
+    message(FATAL_ERROR "Unexpected hash for ${file}")
+  endif()
+endfunction()
+wild_json_file(json.hpp single_include/nlohmann/json.hpp aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63)
+wild_json_file(json-license.txt LICENSE.MIT 46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603)

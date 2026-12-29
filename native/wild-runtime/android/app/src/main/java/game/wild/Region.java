@@ -36,8 +36,12 @@ public final class Region {
         length = size;
     }
 
+    static final class Invalid extends IOException {
+        Invalid() { super("Invalid asset region or WRS directory"); }
+    }
+
     private static void check(boolean ok) throws IOException {
-        if (!ok) throw new IOException("Invalid asset region or WRS directory");
+        if (!ok) throw new Invalid();
     }
 
     private static ByteBuffer read(FileChannel channel, long start, int count) throws IOException {

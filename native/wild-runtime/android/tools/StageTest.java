@@ -50,14 +50,34 @@ public final class StageTest {
 
     public static void main(String[] args) throws IOException {
         embedded();
-        List<String> first = DeliveryPlan.firstCampaign();
+        List<String> first = DeliveryPlan.campaign(0, 0, false);
+        check(DeliveryPlan.missing(DeliveryPlan.request(), List.of()).isEmpty());
+        check(DeliveryPlan.canRepair(first, "biome0", List.of()));
+        check(!DeliveryPlan.canRepair(first, "biome0", List.of("biome0")));
+        check(!DeliveryPlan.canRepair(first, "biome1", List.of()));
+        check(!DeliveryPlan.canRepair(first, "foundation", List.of()));
+        List<String> chapter = DeliveryPlan.film(2, 0, 0, false);
+        check(!DeliveryPlan.canRepair(chapter, "biome0", List.of()));
+        check(DeliveryPlan.canRepair(chapter, "film_02", List.of()));
+        check(DeliveryPlan.missing(DeliveryPlan.campaign(0, 0, false), List.of()).size() == 15);
+        check(DeliveryPlan.request("labs").equals(List.of("foundation", "labs")));
+        check(DeliveryPlan.PACKS.get("foundation").containsAll(List.of("licenses/ga.txt",
+                "licenses/banga.txt", "licenses/bangaAuthors.txt")));
         check(DeliveryPlan.request().equals(List.of("foundation")));
         check(DeliveryPlan.missing(first, DeliveryPlan.request()).size() == first.size() - 1);
-        check(first.containsAll(List.of("cinema", "campaign", "foundation")));
-        check(!first.contains("labs") && !first.contains("film_02") && !first.contains("score_b"));
+        check(first.containsAll(List.of("campaign", "foundation", "tutorial", "actor_rhino", "actor_guardian")));
+        check(first.contains("labs") && !first.contains("film_02") && !first.contains("score_b"));
+        for (int biome = 0; biome < 6; biome++) {
+            for (int culture = 0; culture < 5; culture++) {
+                List<String> scene = DeliveryPlan.campaign(biome, culture, false);
+                check(scene.size() == 16 && scene.containsAll(List.of("foundation", "labs", "campaign", "biome" + biome, "culture" + culture)));
+            }
+        }
+        check(DeliveryPlan.missing(DeliveryPlan.campaign(0, 0, true), first).equals(List.of("score_a", "score_b")));
         check(DeliveryPlan.missing(first, first).isEmpty());
         check(DeliveryPlan.missing(DeliveryPlan.request("biome2", "biome2"), first).equals(List.of("biome2")));
-        check(DeliveryPlan.missing(DeliveryPlan.request("film_02"), first).equals(List.of("film_02")));
+        check(DeliveryPlan.missing(DeliveryPlan.film(2, 0, 0, false), first).equals(List.of("film_02")));
+        check(DeliveryPlan.film(10, -1, -1, false).equals(List.of("foundation", "film_10")));
         try {
             DeliveryPlan.request("../player");
             throw new AssertionError();
@@ -66,6 +86,7 @@ public final class StageTest {
         Set<String> seen = new HashSet<>();
         long initial = 0, bytes = 0;
         int archives = 0, members = 0;
+        Set<String> formats = Set.of(".opus", ".png", ".wgl", ".wvg", ".wgs1", ".wga", ".wgc1", ".wgm2", ".wgf");
         for (var pack : DeliveryPlan.PACKS.entrySet()) {
             check(pack.getKey().matches("[a-z][a-z0-9_]*"));
             for (String name : pack.getValue()) {
@@ -76,13 +97,19 @@ public final class StageTest {
                 if (first.contains(pack.getKey())) initial += length;
                 if (!name.endsWith(".wrs")) continue;
                 archives++;
-                for (Region member : new Region(input.toString(), 0, length).members().values()) {
+                for (var entry : new Region(input.toString(), 0, length).members().entrySet()) {
+                    String key = entry.getKey();
+                    int ext = key.lastIndexOf('.');
+                    if (ext < 0 || !formats.contains(key.substring(ext)))
+                        throw new IOException("Unexpected Android archive member " + name + "/" + key);
+                    Region member = entry.getValue();
                     member.read(0, 1);
                     member.read(member.length - 1, 1);
                     members++;
                 }
             }
         }
+        check(seen.stream().noneMatch(n -> n.startsWith("engine/") || n.endsWith(".js") || n.endsWith(".wasm")));
         check(archives == 40 && seen.size() == 60 && first.size() < DeliveryPlan.PACKS.size());
         System.out.printf("OK %d packs, %d files, %d WRS, %d members, %d bytes, campaign %d packs %d bytes%n",
                 DeliveryPlan.PACKS.size(), seen.size(), archives, members, bytes, first.size(), initial);

@@ -63,7 +63,7 @@ async function convert(v, id) {
   const {data:rgba, info} = await sharp(asset(v.textures.color))
     .resize(2048,2048,{fit:'inside',withoutEnlargement:true}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.equal(info.channels, 4);
-  const data = require('./world-atlas.cjs').encodeAtlas(rgba, info.width, info.height);
+  const data = process.env.WILD_ANDROID_ASTC ? await require('./android/astc/encode.cjs').world(sharp, rgba, info.width, info.height) : require('./world-atlas.cjs').encodeAtlas(rgba, info.width, info.height);
   const header = Buffer.alloc(24 + units.length * 96 + 16);
   header.write('WGL1');
   header.writeUInt32LE(1,4);

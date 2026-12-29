@@ -27,11 +27,41 @@ public final class BundleTest {
         }
     }
 
+    private static void nativeLibrary(ZipFile zip, String abi, String name) throws IOException {
+        String key = "base/lib/" + abi + "/lib" + name + ".so";
+        ZipEntry entry = zip.getEntry(key);
+        if (entry == null) throw new IOException("Missing " + key);
+        try (InputStream input = zip.getInputStream(entry)) {
+            byte[] header = input.readNBytes(20);
+            int machine = abi.equals("arm64-v8a") ? 183 : 62;
+            if (header.length != 20 || header[0] != 127 || header[1] != 'E' || header[2] != 'L'
+                    || header[3] != 'F' || header[4] != 2 || header[5] != 1
+                    || (header[18] & 255) != machine || header[19] != 0)
+                throw new IOException("Unexpected ELF machine " + key);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         if (args.length != 3) throw new IllegalArgumentException("Expected AAB, game root, opening MP4");
         Path root = Path.of(args[1]).toRealPath();
         try (ZipFile zip = new ZipFile(args[0])) {
             compare(zip, "base/res/raw/opening.mp4", Path.of(args[2]));
+            var notices = zip.getEntry("base/res/raw/wild_licenses.txt");
+            if (notices == null) throw new IOException("Missing notices");
+            try (var stream = zip.getInputStream(notices)) {
+                String text = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                if (!text.contains(Files.readString(Stage.source(root, "licenses/astcenc.txt"))))
+                    throw new IOException("Missing ASTC license");
+            }
+            int platforms = 0;
+            for (String abi : new String[]{"arm64-v8a", "x86_64"}) {
+                if (zip.getEntry("base/lib/" + abi + "/libmain.so") == null) continue;
+                nativeLibrary(zip, abi, "main");
+                nativeLibrary(zip, abi, "SDL3");
+                platforms++;
+                System.out.println("OK native SDL3 engine " + abi);
+            }
+            if (platforms == 0) throw new IOException("Missing SDL3 engine");
             Set<String> expected = new HashSet<>();
             for (var pack : DeliveryPlan.PACKS.entrySet()) {
                 for (String file : pack.getValue()) {
@@ -45,6 +75,9 @@ public final class BundleTest {
                 ZipEntry entry = entries.nextElement();
                 String key = entry.getName();
                 if (entry.isDirectory()) continue;
+                String lower = key.toLowerCase(java.util.Locale.ROOT);
+                if (lower.matches(".*\\.([cm]?js|wasm|html?)") || lower.contains("/assets/engine/"))
+                    throw new IOException("Unexpected script runtime asset " + key);
                 if (key.contains("/assets/") && !expected.remove(key)) throw new IOException("Unexpected asset " + key);
             }
             if (!expected.isEmpty()) throw new IOException("Missing assets " + expected);

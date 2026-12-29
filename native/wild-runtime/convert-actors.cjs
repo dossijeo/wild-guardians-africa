@@ -129,7 +129,11 @@ async function main() {
       const record = p.pkg?.variants.bc7?.files?.find(f => f.path.startsWith(prefix) && f.path.endsWith('.ktx2'));
       const compressed = width >= 4 && height >= 4 && !(width % 4 || height % 4);
       let data;
-      if (record && compressed) {
+      const android = !!process.env.WILD_ANDROID_ASTC;
+      if (android) {
+        const raw = await sharp(input).toColourspace('srgb').ensureAlpha().raw().toBuffer();
+        data = await require('./android/astc/encode.cjs').encode(sharp, raw, width, height, 5, usage === 'color', true);
+      } else if (record && compressed) {
         const ktx = fs.readFileSync(local(p.dir, record.path));
         if (bc.hash(ktx) !== record.sha256) throw Error('Corrupt actor texture ' + record.path);
         data = bc.unpack(ktx, width, height, usage === 'color');
@@ -144,7 +148,7 @@ async function main() {
       }
       const id = descriptors.textures.length;
       descriptors.textures.push({width,height,offset:append(data),length:data.length,
-        ...(compressed ? {format:'bc7'} : {})});
+        ...(android ? {format:'astc5'} : compressed ? {format:'bc7'} : {})});
       textureIds.set(key, id); return id;
     }
     for (const material of p.materialDoc.materials ?? []) {

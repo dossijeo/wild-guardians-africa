@@ -15,7 +15,9 @@ subprojects { module ->
         apply plugin: 'com.android.asset-pack'
         assetPack {
             packName = module.name
-            dynamicDelivery { deliveryType = 'on-demand' }
+            dynamicDelivery {
+                deliveryType = module.name == 'foundation' ? 'install-time' : 'on-demand'
+            }
         }
     }
 }

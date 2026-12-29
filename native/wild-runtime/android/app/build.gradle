@@ -1,6 +1,40 @@
 apply plugin: 'com.android.application'
 
+def nativePath = { key ->
+    def path = providers.gradleProperty(key).orNull
+    if (!path) throw new GradleException("Set -P${key}=<path> for the Android runtime")
+    return rootProject.file(path).absolutePath.replace('\\', '/')
+}
+def nativeOptions = ['-DBUILD_TESTING=OFF',
+    '-DWILD_ENGINE_DATA=' + nativePath('wildEngineData'),
+    '-DWILD_SHADERCROSS=' + nativePath('wildShadercross')]
+nativeOptions.add('-DWILD_ASTC=' + nativePath('wildAstc'))
+if (providers.gradleProperty('wildJson').isPresent()) {
+    nativeOptions.add('-DWILD_JSON_DIR=' + nativePath('wildJson'))
+}
+if (providers.gradleProperty('wildMeshoptimizer').isPresent()) {
+    nativeOptions.add('-DFETCHCONTENT_SOURCE_DIR_MESHOPTIMIZER=' + nativePath('wildMeshoptimizer'))
+}
+
+['Ogg','Opus','Opusfile'].each { codec ->
+    def key = 'wild' + codec
+    if (providers.gradleProperty(key).isPresent()) {
+        nativeOptions.add('-DFETCHCONTENT_SOURCE_DIR_' + codec.toUpperCase(Locale.ROOT) + '=' + nativePath(key))
+    }
+}
+
 android {
+    ndkVersion = '29.0.14206865'
+    buildFeatures { prefab = true }
+    externalNativeBuild {
+        cmake {
+            path = file('../../CMakeLists.txt')
+            version = '3.31.6'
+            if (providers.gradleProperty('wildOutput').isPresent()) {
+                buildStagingDirectory = new File(rootProject.file(providers.gradleProperty('wildOutput').get()), 'ndk')
+            }
+        }
+    }
     namespace = 'game.wild'
     compileSdk {
         version = release(37) { it.minorApiLevel = 2 }
@@ -10,8 +44,17 @@ android {
         applicationId = providers.gradleProperty('wildApplicationId').getOrElse('com.wildguardians.africa')
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = '0.1.0'
+        versionCode = providers.gradleProperty('wildVersionCode').getOrElse('3').toInteger()
+        versionName = '0.2.0'
+        ndk {
+            abiFilters.addAll(providers.gradleProperty('wildAbis').getOrElse('arm64-v8a,x86_64').split(',').toList())
+        }
+        externalNativeBuild {
+            cmake {
+                arguments.addAll(nativeOptions)
+                targets.add('main')
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,11 +63,12 @@ android {
     sourceSets.main.res.srcDir(new File(gradle.wildStaging, 'base'))
     assetPacks = gradle.wildPacks.collect { ':' + it }
     androidResources {
-        noCompress += ['wrs', 'mp4', 'wgm', 'wgn', 'wgu', 'wvg', 'wgl', 'rgba', 'bin', 'json']
+        noCompress += ['wrs', 'mp4', 'wgm', 'wgn', 'wgu', 'wvg', 'wgl', 'rgba', 'bin', 'json', 'txt']
     }
 }
 
 dependencies {
+    implementation files(nativePath('wildSdl'))
     implementation 'com.google.android.play:asset-delivery:2.3.0'
     constraints {
         implementation('androidx.activity:activity:1.2.4') {
