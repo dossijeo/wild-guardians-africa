@@ -33,7 +33,7 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     if (to == Step::water && (!poses.returnReady || !a.load.field ||
         (!travelling(from) && from != Step::rest) || cue.phase < 0 || cue.age < 0))
         return normal;
-    if (to == Step::harvest && (!travelling(from) || !poses.rest || !(clock >= 0) ||
+    if (to == Step::harvest && ((!travelling(from) && from!=Step::rest) || !poses.rest || !(clock >= 0) ||
                                 clip.times.size() != clip.frames || clip.times.front() != 0 || !(clip.duration > 0))) return normal;
     const float duration = stepDuration(from, to);
     if (from == Step::none || to == Step::none || to == Step::box || cue.age >= duration || a.recoveryExit ||
@@ -91,6 +91,15 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         ? finishPhase(*src, nearestFrame(index(*src, cue.haltTarget)), cue.haltAge - join, cue.phase, from)
         : index(*src, cue.phase);
     const unsigned start = poses.offset(*src, 0, nearestFrame(first));
+    if (to==Step::harvest && from==Step::rest) {
+        if (!(cue.age>=0 && cue.age<cue.target && cue.target>=.032f && cue.target<=.125f))
+            return normal;
+        constexpr float lead=.012f;
+        if (cue.age<lead)
+            return {poses.offset(*src,0,first.a),poses.offset(*src,0,first.b),
+                    first.mix+(float(first.mix>=.5f)-first.mix)*(cue.age/lead)};
+        return {start,poses.offset(clip,0,0),(cue.age-lead)/(cue.target-lead)};
+    }
     // A late cancellation has no box. Lower the hands from their
     // displayed position before resuming the ordinary release route.
     if (from==Step::harvest && cue.planted==1.f && cue.phase>=3.3f && cue.phase<=3.6f &&

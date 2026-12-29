@@ -1106,11 +1106,13 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
             modal || layout.reading, actors.summoned(), goal.has_value()},
             delta, actors.reducedMotion());
+        const auto inset = cue ? wild::guideInset(wild::HudActions(sw,sh,false).placement(true).hint,sw,sh)
+                               : wild::GuideInset{};
         if (cue) {
             if (cue->started) {
                 screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced, true);
                 screen->guideFocus.clearSight(cam,ground(cue->x,cue->z),screen->solids.catalog,
-                                              screen->biome,screen->solids.rocks,screen->current.items());
+                                              screen->biome,screen->solids.rocks,screen->current.items(),width,height,inset);
             }
             if (screen->manualSequence != travel.sequence) {
                 screen->guideFocus.advance(cam, delta);
@@ -1122,7 +1124,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->orbitCamera = cam;
         screen->solids.present(cam, screen->biome, screen->current.items(), width, height);
         actors.flight = travel.flight(cue, cam, layout.origin, ground,
-            screen->manualSequence == travel.sequence ? nullptr : &screen->guideFocus);
+            screen->manualSequence == travel.sequence ? nullptr : &screen->guideFocus, inset);
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],

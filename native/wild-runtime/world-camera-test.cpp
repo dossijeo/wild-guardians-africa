@@ -135,14 +135,15 @@ static void villageSight() {
     const float home[][3]={{4.31103f,0,3.55135f},{3.17847f,8,3.28084f}};
     catalog.add("unit:suajili-05",tower,2,sizeof(tower[0]));
     catalog.add("house:suajili",home,2,sizeof(home[0]));
-    auto plan=[&](float x,float z,float yaw,float pitch,bool guide=true,bool reduced=false) {
-        WorldCamera cam{60,0,0,yaw,pitch,25};
+    auto plan=[&](float x,float z,float yaw,float pitch,bool guide=true,bool reduced=false,
+                  float distance=25,int width=1280,int height=720) {
+        WorldCamera cam{60,0,0,yaw,pitch,distance};
         wild::render::CameraFocus focus;
         focus.start(cam,x,z,reduced,guide);
-        focus.clearSight(cam,6.991f,catalog,frame.biome,frame.chunks,frame.items);
+        focus.clearSight(cam,6.991f,catalog,frame.biome,frame.chunks,frame.items,width,height);
         if (reduced) focus.advance(cam,0);
         else for (int i=0;i<7;++i) focus.advance(cam,.1f);
-        check(cam.x==x && cam.z==z && cam.yaw==yaw && cam.distance==25,"village orbit drift");
+        check(cam.x==x && cam.z==z && cam.yaw==yaw && cam.distance==distance,"village orbit drift");
         return cam.pitch;
     };
     frame.items.push_back({"unit:suajili-05",72.389f,7.003f,-3.802f});
@@ -156,6 +157,11 @@ static void villageSight() {
     for (bool reduced : {false,true}) {
         const float side=plan(82.5f,7.5f,-2.268928f,.41f,true,reduced);
         check(side>.72f && side<.76f,"house hides guide beside clear planting marker");
+    }
+    for (bool reduced : {false,true}) {
+        auto near=[&](float d){return plan(82.5f,7.5f,-2.3561945f,.41f,true,reduced,d);};
+        check(near(14)>.72f && std::abs(near(15.99f)-near(16))<.01f,"roof cut at medium zoom");
+        check(plan(82.5f,7.5f,-2.3561945f,.41f,false,reduced,14)==.41f,"manual zoom changed");
     }
     check(plan(83,0,0,.41f)==.41f,"own house");
     frame.items.clear();

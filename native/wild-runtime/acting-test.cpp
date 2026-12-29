@@ -1614,6 +1614,21 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
     }
     check(poses.returnReady && poses.returnOffset(3)+CratePoses::skeleton<=
           poses.rest+(88-SeedBed::steps-1)*CratePoses::skeleton,"Pour rows overlap seed");
+    {
+        const auto &idleClip=data.clips.at(poses.stepIndex[unsigned(Step::rest)-1]);
+        const auto &crop=data.clips.at(poses.harvestIndex);
+        WorldActor x;
+        x.clip="harvest";x.step={Step::rest,.05f,.05f,0,0};
+        const CratePoses::Sample normal{777,778,.6f};
+        const auto beginning=stepSample(x,data,crop,poses,normal);
+        check(beginning.a==poses.offset(idleClip,0,1) && std::abs(beginning.mix-.5f)<.0001f,
+              "Harvest lost the displayed idle subframe");
+        x.step.age=.03f;
+        const auto middle=stepSample(x,data,crop,poses,normal);
+        check(middle.b==poses.offset(crop,0,0) && middle.mix>0 && middle.mix<1,"Harvest missed grip approach");
+        x.step.age=.05f;
+        check(stepSample(x,data,crop,poses,normal).a==777,"Idle delayed the first harvest key");
+    }
     for (auto from : {Step::walk,Step::run}) for (bool pickup : {false,true}) {
         const auto &walk=data.clips.at(poses.stepIndex[unsigned(from)-1]);
         const auto &crop=data.clips.at(poses.harvestIndex);

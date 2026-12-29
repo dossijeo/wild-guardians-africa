@@ -4,6 +4,14 @@
 #include <cmath>
 namespace wild {
 inline constexpr float guideGap = 2.55f, guideLift = 2.54f;
+// Lower right corner of the placement overlay in viewport fractions.
+struct GuideInset {
+    float right=0, bottom=0;
+};
+template<class Rect>
+GuideInset guideInset(const Rect &hint, int w, int h) {
+    return {(hint.x+hint.w+3)/std::max(1,w),(hint.y+hint.h+3)/std::max(1,h)};
+}
 struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
     float targetX, targetY, targetZ;
@@ -15,9 +23,29 @@ template <class Vec> Vec guideAim(const GuideFlight &f) {
     const float dx = f.targetX - f.x, dz = f.targetZ - f.z;
     return {(dx * c - dz * s) / f.scale, (f.targetY - f.y) / f.scale, (dx * s + dz * c) / f.scale};
 }
+inline constexpr float guideSize = 4.08f, guideRadius = .60f * guideSize;
+inline float guideFit(float headroom, float lateral, float cp, float sp, float tanX, float tanY,
+                      float distance, GuideInset hud) {
+    constexpr float size=guideSize, gap=guideGap, lift=guideLift;
+    const float top = guideLift * (cp + sp * tanY) + guideRadius * std::sqrt(1 + tanY * tanY);
+    const float edge = guideGap + guideLift * sp * tanX + guideRadius * std::sqrt(1 + tanX * tanX);
+    // Keep an off-screen guide at a legible size when the player looks away.
+    float fit = std::clamp(std::min(headroom / top, lateral / edge), .10f, 1.f);
+    // Keep the face to the right of the controls or below the hint.
+    // Use the centred site for the budget so a manual pan cannot shrink
+    // the guide out of sight. Scale gap and height with the pointing pose.
+    if (hud.right>0 && hud.bottom>0) {
+        const float sideRoom=std::max(0.f,1-2*hud.right)*tanX;
+        const float below=std::max(0.f,1-2*hud.bottom)*tanY;
+        const float rightFit=distance*sideRoom/(gap+lift*sp*sideRoom+.24f*size);
+        const float lowerFit=distance*below/(lift*(cp+sp*below)+.52f*size);
+        fit=std::min(fit,std::max({.1f,rightFit,lowerFit}));
+    }
+    return fit;
+}
 template <class Camera, class Rect, class Height>
 GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, int h, const Rect &portrait,
-                        float age, float elapsed, bool reduced, Height heightAt, float framing = 0.f) {
+                        float age, float elapsed, bool reduced, Height heightAt, float framing = 0.f, GuideInset hud = {}) {
     const float pitch = std::clamp(cam.pitch, .08f, 1.48f);
     const float cp = std::cos(pitch), sp = std::sin(pitch), sy = std::sin(cam.yaw), cy = std::cos(cam.yaw);
     const float ex = cam.x + cam.distance * cp * sy, ey = cam.y + cam.distance * sp,
@@ -33,15 +61,12 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float targetDepth = cam.distance - along * cp - (ty - cam.y) * sp;
     const float targetUp = (ty - cam.y) * cp - along * sp;
     const float targetSide = (tx - cam.x) * cy - (tz - cam.z) * sy;
-    constexpr float size = 4.08f, gap = guideGap, lift = guideLift, arc = 1.65f;
+    constexpr float size = guideSize, gap = guideGap, lift = guideLift, arc = 1.65f;
     // Allow the portrait half-height plus room for the halo and head motion.
-    constexpr float radius = .60f * size;
+    constexpr float radius = guideRadius;
     const float headroom = targetDepth * tanY - targetUp;
     const float lateral = targetDepth * tanX - std::abs(targetSide);
-    const float top = lift * (cp + sp * tanY) + radius * std::sqrt(1 + tanY * tanY);
-    const float edge = gap + lift * sp * tanX + radius * std::sqrt(1 + tanX * tanX);
-    // Keep an off-screen guide at a legible size when the player looks away.
-    const float fit = std::clamp(std::min(headroom / top, lateral / edge), .10f, 1.f);
+    const float fit = guideFit(headroom,lateral,cp,sp,tanX,tanY,cam.distance,hud);
     const float endX = tx - gap * fit * rightX, endZ = tz - gap * fit * rightZ;
     const float endY = std::max(ty, heightAt(endX, endZ)) + lift * fit;
     auto smooth = [](float v) {
@@ -56,7 +81,11 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float startX = ex - depth * sy * cp + side * cy - up * sy * sp;
     const float startY = ey - depth * sp + up * cp;
     const float startZ = ez - depth * cy * cp - side * sy - up * cy * sp;
-    const float x = startX + (endX - startX) * u, z = startZ + (endZ - startZ) * u;
+    // Clear the hint early, then ease back onto the pointing line.
+    const float wide = smooth((float(w)/std::max(1,h)-.85f)/.35f);
+    const float lead = hud.right>0 ? wide*std::max(0.f,-side)*u*(1-u)*2.55f : 0.f;
+    const float x = startX + (endX - startX) * u + cy*lead;
+    const float z = startZ + (endZ - startZ) * u - sy*lead;
     // Bound the parabolic rise by the clearance of the straight line
     // at both ends. The minimum of lerp(a,b,u)/(4*u*(1-u)) is
     // (sqrt(a)+sqrt(b))²/4. This avoids clipping the trajectory mid-flight.
@@ -84,6 +113,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
         }
         peak += (freePeak - peak) * (1.f - framing);
     }
+    peak *= 1.f - .8f*wide*smooth((hud.bottom-.35f)/.065f);
     const float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
     const float scale = initial * (1 - u) + size * fit * u;
     // Start parallel to the portrait plane, including from steep overhead views.

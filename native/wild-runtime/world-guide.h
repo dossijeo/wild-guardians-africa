@@ -54,7 +54,8 @@ struct CameraFocus {
     // adjustment along with the pan. Never steer through a target's own box.
     template<class Chunks, class Items>
     void clearSight(const WorldCamera &cam, float ground, const CameraObstacles &catalog,
-                    unsigned biome, const Chunks &chunks, const Items &items) {
+                    unsigned biome, const Chunks &chunks, const Items &items,
+                    int width=1280, int height=720, GuideInset hud={}) {
         if (!framing || !std::isfinite(ground) || !(cam.distance > 0)) return;
         const float sx=std::sin(cam.yaw), sz=std::cos(cam.yaw);
         struct Ray {
@@ -110,15 +111,20 @@ struct CameraFocus {
             }
         };
         buildings(marker);
-        // The guide stands beside the marker. At full size a nearby roof
-        // can still hide him after the first ray clears a distant tower.
-        // Leave close shots to guideFlight's viewport-dependent fit.
+        // Estimate the final portrait size on level ground. Check the
+        // offset guide even when zoomed in, without a switch at 16 m.
         const float angle=initialPitch+lift;
-        if (cam.distance>=16.f && angle<1.37f && !catalog.buildings.empty()) {
-            const float reach=cam.distance*std::cos(angle);
-            const float x=-guideGap*sz, z=guideGap*sx;
-            buildings({x,z,guideLift,sx-x/reach,sz-z/reach,reach,std::tan(angle)-guideLift/reach,
-                       std::min(1.37f,angle+.5f*worldHalfFov)});
+        if (angle<1.37f && !catalog.buildings.empty()) {
+            const float cp=std::cos(angle), sp=std::sin(angle);
+            const float tanY=std::tan(worldHalfFov), tanX=tanY*std::max(1,width)/std::max(1,height);
+            const float fit=guideFit(cam.distance*tanY,cam.distance*tanX,cp,sp,tanX,tanY,cam.distance,hud);
+            const float reach=cam.distance*cp, y=guideLift*fit;
+            const float x=-guideGap*fit*sz, z=guideGap*fit*sx;
+            // A nearby eave occupies more of the frame. Allow up to
+            // another ten degrees at close range, fading out by 20 m.
+            const float extra=std::clamp((20.f-cam.distance)*.25f,0.f,1.f);
+            buildings({x,z,y,sx-x/reach,sz-z/reach,reach,sp/cp-y/reach,
+                       std::min(1.37f,angle+.5f*(1.f+extra)*worldHalfFov)});
         }
     }
     void advance(WorldCamera &cam, float dt) {
@@ -193,7 +199,8 @@ struct GuideTravel {
     }
     template<class Rect, class Height>
     std::optional<GuideFlight> flight(const std::optional<Cue> &cue, const WorldCamera &cam,
-                                     const Rect &origin, Height ground, const CameraFocus *focus = nullptr) {
+                                     const Rect &origin, Height ground, const CameraFocus *focus = nullptr,
+                                     GuideInset hud = {}) {
         if (!cue) return {};
         // Project the flight relative to the moving camera. Otherwise the
         // interpolated world position can cross behind the eye during a pan.
@@ -211,13 +218,14 @@ struct GuideTravel {
             const float x = automatic ? cam.x : cue->x + weight * offset->x;
             const float z = automatic ? cam.z : cue->z + weight * offset->z;
             auto result = guideFlight(x, cue->y + weight * offset->y, z, cam, cue->width, cue->height,
-                                      origin, age, seconds(), reduced, ground, weight);
+                                      origin, age, seconds(), reduced, ground, weight, hud);
             result.targetX = cue->x;
             result.targetY = cue->y;
             result.targetZ = cue->z;
             return result;
         }
-        return pose(*cue, cam, cue->width, cue->height, origin, ground);
+        return guideFlight(cue->x, cue->y, cue->z, cam, cue->width, cue->height,
+                           origin, age, seconds(), reduced, ground, 0.f, hud);
     }
     template<class Target, class Rect, class Height>
     GuideFlight pose(const Target &target, const WorldCamera &cam, int w, int h, const Rect &origin,

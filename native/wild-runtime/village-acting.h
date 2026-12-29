@@ -168,12 +168,22 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         return;
     }
     // Ordinary crop work and accelerated pickup share the same first pose.
-    // Accept only a fresh start after an established stride.
+    // A worker already at the approach can start without a visible stride.
+    // Only take a settled idle sample, never the pose of an interrupted drop.
     if (a.clip == "harvest") {
-        if (p.clip == a.clip && travelling(p.step.from) && a.time >= p.time &&
+        if (p.clip==a.clip && p.step.from==Step::rest && p.step.age<p.step.target && a.time>=p.time) {
+            a.step=p.step;
+            a.step.age+=span;
+        } else if (p.clip == a.clip && travelling(p.step.from) && a.time >= p.time &&
             p.step.age < stepDuration(p.step.from, Step::harvest)) {
             a.step = p.step;
             a.step.age += span;
+        } else if (from==Step::rest && p.step.from==Step::none && !p.load.release &&
+                   !p.recoveryExit && !p.step.pickupDash && a.x==p.x && a.z==p.z &&
+                   span>=.032f && span<=.125f && a.time==0) {
+            // Finish on key zero within this publication. Keep the next
+            // live phase unchanged even for accelerated crate pickups.
+            a.step = {from, p.time, span, span, 0};
         } else if (travelling(from) && span > 0 && span <= .125f && a.time >= 0 && a.time <= .28f &&
                    (p.step.from == Step::none || p.step.age >= activeStep(p.step, from))) {
             a.step = {from, p.time, .1f, span, 0};
@@ -281,6 +291,13 @@ inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noex
         a.step.redirect.to==Step::none
             ? resumedWork(a.step.from, workerStep(p.clip), workerStep(a.clip), p.step.age) :
         a.step.from==Step::box && p.clip=="idle" && !a.step.pickupDash ? releaseAge(p.load.release) : 0.f;
+    // A second publication can arrive while the hands are still entering
+    // Harvest zero. Its remaining work clock starts at the end of the hold.
+    if (p.clip=="harvest" && a.clip==p.clip && a.step.from==Step::rest &&
+        start<a.step.target && a.step.age>a.step.target && p.time==0 && tail<1.f) {
+        const float u=1.f-tail*(a.step.age-start)/(a.step.age-a.step.target);
+        a.time*=std::clamp(u/(1.f-tail),0.f,1.f);
+    }
     a.step.age += (start - a.step.age)*tail;
     // Keep the established alarm interpolation in interruptWork.
     if (a.step.pickupDash) return;
@@ -470,8 +487,10 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     if(a.clip=="harvest" && p.clip=="harvest"){
         const float delta=a.time-p.time;
         const float rate=a.model=="youngMale"||a.model=="youngFemale"?5.4f:3.6f;
+        const float work=p.step.from==Step::rest && p.time==0 ?
+            span-std::max(0.f,p.step.target-p.step.age) : span;
         a.load.pickup=delta>=0 && (p.load.pickup ||
-            (p.time<=2.4f && span>.001f && std::abs(delta-rate*span)<.025f*span+.0001f));
+            (p.time<=2.4f && work>.001f && std::abs(delta-rate*work)<.025f*work+.0001f));
         // Last visible Harvest phase before the pickup cadence became known.
         if (a.load.pickup) a.load.lastPhase=p.load.pickup ? p.load.lastPhase : p.time;
     }else if(a.clip=="carry"){

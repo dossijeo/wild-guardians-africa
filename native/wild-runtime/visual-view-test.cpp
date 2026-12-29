@@ -139,6 +139,33 @@ int main() {
                 last=publish(last,crop,field,tick);
             }
             check(last.load.pickup,"Pickup cadence lost");
+            {
+                auto source=workerRow;
+                source.clip="idle";source.time=1.36f;source.gazeY=-.52f;source.gazeX=.45f;
+                auto crop=workerRow;
+                crop.clip="harvest";crop.time=0;
+                auto entering=publish(source,crop,field,tick);
+                interpolateStep(source,entering,1);
+                check(entering.step.from==Step::rest && entering.step.phase==source.time &&
+                      entering.gazeY==source.gazeY && entering.gazeX==source.gazeX,
+                      "Harvest lost the waiting worker's gaze");
+                auto next=crop;next.time=.04f*(young?5.4f:3.6f);
+                const auto early=publish(entering,next,field,{.04,.04f,true});
+                check(early.step.from==Step::rest && early.step.age==.08f && early.load.pickup,
+                      "Lost accelerated pickup on early publication");
+                auto halfway=early;
+                halfway.time*=.5f;
+                interpolateStep(entering,halfway,.5f);
+                check(halfway.time==0,"Pickup outran the handoff");
+                auto displaced=crop;displaced.x+=.1f;
+                check(publish(source,displaced,field,tick).step.from==Step::none,"Harvest hid a moving root");
+                source.load.release=.42f;
+                check(publish(source,crop,field,tick).step.from==Step::none,"Harvest took a release");
+                source.load.release=0;source.recoveryExit=.2f;
+                check(publish(source,crop,field,tick).step.from==Step::none,"Harvest took a recovery");
+                source.recoveryExit=0;crop.time=.32f;
+                check(publish(source,crop,field,tick).step.from==Step::none,"Late harvest restarted");
+            }
             auto box=workerRow;box.clip="carry";box.time=.35f;
             {
                 auto crop=workerRow;
@@ -1275,7 +1302,7 @@ int main() {
                       "Late view restarted the tool");
             }
             for (auto from : {Step::run,Step::walk,Step::rest}) {
-                double clock=now-(from==Step::run?4.:from==Step::walk?3.5:3.);
+                double clock=now-(from==Step::run?4.5:from==Step::walk?4.:3.5);
                 row[2]=from==Step::run?"run":from==Step::walk?"walk":"idle";
                 partialStep(clock,.42,1);
                 row[2]="water";partialStep(clock+.05,0,0);
@@ -1294,17 +1321,18 @@ int main() {
                 row[2]="water";partialStep(clock+.45,0,1);
                 check(step().from==Step::none,"Plant repeated can reach");
             }
-            for (bool running : {true,false}) for (bool pickup : {false,true}) {
-                double clock=now-(pickup?.5:1.)-(running?1.:0.);
+            for (auto from : {Step::rest,Step::run,Step::walk}) for (bool pickup : {false,true}) {
+                double clock=now-(pickup?.5:1.)-(from==Step::rest?2.:from==Step::run?1.:0.);
                 double rate=(row[1]=="youngFemale" || row[1]=="youngMale"?1.5:1.)*(pickup?3.6:1.);
-                row[2]=running?"run":"walk";partialStep(clock,running?.65:2.85,1);
+                row[2]=from==Step::rest?"idle":from==Step::run?"run":"walk";
+                partialStep(clock,from==Step::run?.65:2.85,1);
                 row[2]="harvest";partialStep(clock+.05,0,0);
-                check(step().from==(running?Step::run:Step::walk) && step().age==0,"Lost last stride");
+                check(step().from==from && step().age==0,"Lost harvest approach");
                 world.interpolatePublished(frame,1);
                 partialStep(clock+.10,.05*rate,1);
-                check(std::abs(step().age-.10f)<1e-5f && p[0].load.pickup==pickup,"Wrong crop rate");
+                check((from==Step::rest ? step().from==Step::none : std::abs(step().age-.10f)<1e-5f) && p[0].load.pickup==pickup,"Wrong crop rate");
                 partialStep(clock+.10,.05*rate,1);
-                check(std::abs(step().age-.10f)<1e-5f,"Repeated harvest advanced");
+                check(from==Step::rest ? step().from==Step::none : std::abs(step().age-.10f)<1e-5f,"Repeated harvest advanced");
                 partialStep(clock+.20,.15*rate,1);
                 partialStep(clock+.25,.20*rate,1);
                 partialStep(clock+.30,.25*rate,1);

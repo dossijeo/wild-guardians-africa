@@ -139,6 +139,23 @@ int main() {
             const auto ref = travel.pose(*cue,cam,1280,720,origin,flat);
             assert(end.x==ref.x && end.y==ref.y && end.z==ref.z && end.scale==ref.scale);
         }
+    // Site behind the placement hint at medium zoom. Keep the eye visible
+    // through the rise, including a direct cut for reduced motion.
+    for (float distance : {8.5f,14.f,16.f,25.f}) for (bool reduced : {false,true}) {
+        WorldCamera cam{0,.18f,0,0,.759f,distance};
+        const Rect origin{8,496,204,204};
+        const wild::GuideInset hud{.405f,.384f};
+        for (int tick=0; tick<=100; ++tick) {
+            const auto pose = wild::guideFlight(0,.025f,0,cam,1280,720,origin,tick*.01f,0,reduced,flat,1,hud);
+            assert(near(pose.targetY,.025f));
+            const auto eye = wild::render::projectGuide(pose.x,pose.y+.28f*pose.scale,pose.z,cam,1280,720);
+            assert(eye && (eye->x>1280*hud.right || eye->y>720*hud.bottom));
+            if (tick==100 || reduced) {
+                const auto edge = wild::render::projectGuide(pose.x-.16f*pose.scale,pose.y+.39f*pose.scale,pose.z,cam,1280,720);
+                assert(edge && (edge->x>1280*hud.right || edge->y>720*hud.bottom));
+            }
+        }
+    }
     auto z = wild::guideFlight(0, 2, 0, c, 1280, 0, p, 0, 7, false, height);
     assert(std::isfinite(z.x) && std::isfinite(z.y) && std::isfinite(z.z));
 }
