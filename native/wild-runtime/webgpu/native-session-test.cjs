@@ -68,7 +68,7 @@ module.exports = async function verifyNative(page, dir) {
           let failure;
           const session = window.openCampaign({store,slotId:row.id,english:language==='en',
             width:1280,height:720,back(){throw Error('Unexpected menu');},onError:e=>{failure=e;}});
-          window.lessonTest = {session,store,id:row.id};
+          window.lessonTest = {session,store,row};
           const state = await session.ready;
           const message = state.tutorial?.presentation;
           if (message?.id !== 'magic.growth' || !message.reading || (message.narrate===false)!==resume ||
@@ -96,9 +96,9 @@ module.exports = async function verifyNative(page, dir) {
         if (process.env.WILD_HUD_PNG)
           await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-'+name+'.png')});
         await page.evaluate(async () => {
-          const {session,store,id} = window.lessonTest;
+          const {session,store,row} = window.lessonTest;
           session.close();
-          await store.erase(id);
+          if (!await store.erase(row)) throw Error('Lesson row changed');
           store.close();
           await window.presentation.finish();
         });

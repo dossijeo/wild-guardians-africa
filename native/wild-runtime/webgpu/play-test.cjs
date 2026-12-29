@@ -121,7 +121,40 @@ async function run() {
   };
   try {
     browser = await chromium.launch({channel: 'msedge', headless: true, timeout: 20000});
-    page = await browser.newPage({locale: 'es-ES', viewport: {width: 1280, height: 720}});
+    const context = await browser.newContext({locale: 'es-ES', viewport: {width: 1280, height: 720}});
+    const peer = await context.newPage();
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    await peer.route(origin + '/storage', route => route.fulfill({contentType: 'text/html', body: '<title>QA</title>'}));
+    await peer.goto(origin + '/storage');
+    await peer.addScriptTag({url: '/wild-webgpu.js'});
+    await peer.evaluate(async () => {
+      const {campaignStore} = await import('./campaign-store.mjs');
+      const module = await createWildGpu();
+      const open = indexedDB.open.bind(indexedDB);
+      for (const mode of ['abort', 'throw']) {
+        let calls = 0;
+        const store = campaignStore({native: true, module});
+        indexedDB.open = (...args) => {
+          if (++calls === 1 && mode === 'throw') throw new DOMException('Transient open failure');
+          const req = open(...args);
+          if (calls === 1) req.addEventListener('upgradeneeded', () => req.transaction.abort());
+          return req;
+        };
+        try {
+          const failed = await Promise.allSettled([store.list(), store.list()]);
+          if (calls !== 1 || failed.some(r => r.status !== 'rejected')) throw Error('Open not shared');
+          await Promise.all([store.list(), store.list()]);
+          if (calls !== 2) throw Error('Open not retried');
+          store.close();
+          if (await store.list().then(() => true, () => false)) throw Error('Reopened closed store');
+        } finally {
+          delete indexedDB.open;
+          store.close();
+        }
+      }
+      window.peerStore = campaignStore({native: true, module});
+    });
+    page = await context.newPage();
 
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text());
@@ -320,6 +353,7 @@ async function run() {
     assert(preview[2] > 128, 'Save preview is blank');
     async function leave() {
       await click(1170, 243);
+      await capture('exit-confirm');
       await click(809, 462);
       await view('home');
     }
@@ -343,6 +377,37 @@ async function run() {
     await view('continue');
     await wait(() => window.slotUploaded);
     await capture('slots');
+    // Keep the first tab's confirmation open while the other tab replaces
+    // the slot with the same bytes and UUID. The new copy must survive.
+    await click(989, 344);
+    const replacement = await peer.evaluate(async () => {
+      const [old] = await peerStore.list();
+      const text = await peerStore.load(old.id);
+      if (!await peerStore.erase(old)) throw Error('Could not remove current row');
+      const fresh = await peerStore.importSlot(text);
+      if (!fresh.revision || fresh.revision === old.revision) throw Error('Reused insertion identity');
+      return fresh;
+    });
+    await page.evaluate(() => {
+      const read = IDBObjectStore.prototype.getAll;
+      window.refreshedRows = false;
+      IDBObjectStore.prototype.getAll = function(...args) {
+        const req = read.apply(this, args);
+        if (this.name === 'rows') {
+          IDBObjectStore.prototype.getAll = read;
+          req.addEventListener('success', () => { window.refreshedRows = true; });
+        }
+        return req;
+      };
+    });
+    await page.bringToFront();
+    await page.waitForTimeout(450);
+    await click(810, 588);
+    await wait(() => window.refreshedRows);
+    assert.deepEqual(await peer.evaluate(() => peerStore.list()), [replacement]);
+    await capture('stale-delete');
+    await peer.close();
+    await key('Escape');
     await key('Enter');
     await view('game');
     assert.equal(await page.locator('video').count(), 0, 'Opening video appeared on continue');

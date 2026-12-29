@@ -39,6 +39,9 @@ function inspect(text, native, module) {
     key: idKey(j.slotId),
     row: {
       id: j.slotId,
+      // An imported UUID identifies the snapshot, not this insertion. Even
+      // two imports of the same bytes in one millisecond must be distinct.
+      revision: crypto.randomUUID(),
       updated: Date.now(),
       day: j.day,
       money,
@@ -58,7 +61,7 @@ export function campaignStore({native = false, module} = {}) {
   function open() {
     if (closed) return Promise.reject(Error('Campaign store closed'));
     if (opening) return opening;
-    opening = new Promise((resolve, reject) => {
+    const attempt = new Promise((resolve, reject) => {
       let settled = false, req;
       try {
         req = indexedDB.open(databaseName, 1);
@@ -95,11 +98,20 @@ export function campaignStore({native = false, module} = {}) {
         }
         db = d;
         db.onversionchange = () => close();
+        db.onclose = () => {
+          if (db === d) db = opening = undefined;
+        };
         settled = true;
         resolve(db)
       };
     });
-    return opening;
+    // Share an in-flight open, including its failure, but let the next
+    // user action retry after a synchronous exception or an upgrade abort.
+    opening = attempt;
+    attempt.catch(() => {
+      if (opening === attempt) opening = undefined;
+    });
+    return attempt;
   }
   async function transact(mode, build) {
     const d = await open();
@@ -216,11 +228,21 @@ export function campaignStore({native = false, module} = {}) {
         r.onsuccess = () => r.result ? done(r.result.text) : fail(Error('Campaign slot not found'));
       });
     },
-    async erase(id) {
+    async erase({id, revision, updated}) {
       const key = idKey(id);
-      return transact('readwrite', (tx) => {
-        tx.objectStore('rows').delete(key);
-        tx.objectStore('saves').delete(key);
+      if (!Number.isFinite(updated)) throw new TypeError('Expected observed campaign row');
+      return transact('readwrite', (tx, done) => {
+        const rows = tx.objectStore('rows');
+        const read = rows.get(key);
+        read.onsuccess = () => {
+          const current = read.result?.row;
+          // Legacy rows lack a revision. A fresh insertion always has one.
+          if (!current || current.revision !== revision || current.updated !== updated)
+            return done(false);
+          rows.delete(key);
+          tx.objectStore('saves').delete(key);
+          done(true);
+        };
       });
     },
     close

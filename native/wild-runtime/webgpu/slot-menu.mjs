@@ -58,11 +58,12 @@ function openMenu(
     resolve = yes;
     reject = no;
   });
-  const photos = [];
-  async function loadPhoto(index, id) {
+  const photos = [], displayed = new Map();
+  async function loadPhoto(index, row) {
+    const {id} = row;
     try {
       const png = await store.photo(id);
-      if (closed || photos[index] !== id || !png || png.type !== 'image/png' || png.size > 256 * 144 * 5)
+      if (closed || photos[index] !== row || !png || png.type !== 'image/png' || png.size > 256 * 144 * 5)
         return;
       const header = new DataView(await png.slice(0, 24).arrayBuffer());
       if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
@@ -70,7 +71,7 @@ function openMenu(
           header.getUint32(16) !== 256 || header.getUint32(20) !== 144) return;
       const picture = await createImageBitmap(png);
       try {
-        if (closed || photos[index] !== id || picture.width !== 256 || picture.height !== 144 ||
+        if (closed || photos[index] !== row || picture.width !== 256 || picture.height !== 144 ||
             module.UTF8ToString(module._wildVisibleSlot(index)) !== id) return;
         const image = canvas.ownerDocument.createElement('canvas');
         image.width = 256;
@@ -83,7 +84,7 @@ function openMenu(
       }
     } catch {
       // Retry a failed read on the next menu interaction, never in a loop.
-      if (!closed && photos[index] === id) photos[index] = undefined;
+      if (!closed && photos[index] === row) photos[index] = undefined;
     }
   }
   function paint() {
@@ -91,10 +92,11 @@ function openMenu(
       for (let i = 0; i < 4; ++i) {
         const ptr = module._wildVisibleSlot(i);
         const id = ptr ? module.UTF8ToString(ptr) : '';
-        if (id === photos[i]) continue;
-        photos[i] = id;
+        const row = displayed.get(id) ?? null;
+        if (row === photos[i]) continue;
+        photos[i] = row;
         module._wildBindPhoto(i, 0);
-        if (id) loadPhoto(i, id);
+        if (row) loadPhoto(i, row);
       }
     }
     if (!module._wildSlotDraw(canvas.width, canvas.height)) throw Error('Slot menu draw failed');
@@ -151,7 +153,7 @@ function openMenu(
     } catch (e) {
       if (task.signal.aborted) return;
       onError(e);
-      module._wildSlotError();
+      module._wildSlotError(0);
     } finally {
       if (loading === task) {
         loading = null;
@@ -184,11 +186,12 @@ function openMenu(
         }
         return;
       }
-      let failed = false, rows = [];
+      let failed = false, stale = false, rows = [];
       try {
-        if (command?.action === 'erase')
-          await store.erase(command.id);
-        else if (command?.action === 'import') {
+        if (command?.action === 'erase') {
+          const row = displayed.get(command.id);
+          stale = !row || !await store.erase(row);
+        } else if (command?.action === 'import') {
           const file = await chooseFile();
           if (!file || closed) return;
           if (file.size > 64 * 1024 * 1024) throw Error('Campaign file too large');
@@ -201,16 +204,18 @@ function openMenu(
       } catch (e) {
         if (!closed) {
           onError(e);
-          module._wildSlotError();
+          module._wildSlotError(0);
           refresh();
         }
         return;
       }
       if (closed) return;
+      displayed.clear();
       try {
         for (const row of await store.list()) {
           try {
             rows.push(summary(row));
+            displayed.set(row.id, row);
           } catch (e) {
             failed = true;
             onError(e);
@@ -223,6 +228,7 @@ function openMenu(
       if (closed) return;
       const bytes = new TextEncoder().encode(JSON.stringify(rows));
       if (!module._wildSlots(stage(bytes), +english, +failed)) throw Error('Invalid slot summaries');
+      if (stale) module._wildSlotError(1);
       paint();
     } finally {
       busy = false;
@@ -253,7 +259,7 @@ function openMenu(
           if (closed) return;
           if (!fresh) return finish(null, e);
           onError(e);
-          module._wildSlotError();
+          module._wildSlotError(0);
           refresh();
         });
       } else

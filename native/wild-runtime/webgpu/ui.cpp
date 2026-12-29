@@ -678,7 +678,7 @@ EMSCRIPTEN_KEEPALIVE const char *wildSlotInput(unsigned key, float x, float y, u
     screen->slots.menu.resize(width, height);
     return screen->slots.input(key, x, y);
 }
-EMSCRIPTEN_KEEPALIVE void wildSlotError() {
+EMSCRIPTEN_KEEPALIVE void wildSlotError(unsigned changed) {
     if (screen) {
         auto &menu = screen->slots.menu;
         if (screen->selector) {
@@ -687,7 +687,10 @@ EMSCRIPTEN_KEEPALIVE void wildSlotError() {
             menu.showError(menu.english ? "Could not load selection" : "No se pudo cargar la selección");
             return;
         }
-        menu.showError(menu.english ? "Could not update saves" : "No se pudieron actualizar las partidas");
+        if (changed)
+            menu.showError(menu.english ? "Save changed. Nothing was deleted." : "La partida cambió. No se borró nada.");
+        else
+            menu.showError(menu.english ? "Could not update saves" : "No se pudieron actualizar las partidas");
     }
 }
 EMSCRIPTEN_KEEPALIVE int wildSlotDraw(unsigned width, unsigned height) {

@@ -451,7 +451,7 @@ async function tutorial({snapshot, en}) {
     if(collision!=='ConstraintError'||await store.load(saved.id)!==latest.save||(await store.list()).length!==1)
       throw Error('Expected immutable checkpoint '+collision);
     if(window.captureGround)await window.captureGround('saved-'+lang);
-    if(!en)await store.erase(saved.id);
+    if(!en)await store.erase(saved);
     await waitFor(()=>!playback.busy,'saved');
     await press(17);
     await press(83);
@@ -555,11 +555,11 @@ async function eraseSaved(id) {
     const result=await Promise.race([menu.selection,new Promise((_,reject)=>
       setTimeout(()=>reject(Error('Exit timed out')),4000))]);
     if(result!==null)throw Error('Back selected a slot');
-    await store.erase(id);
+    await store.erase((await store.list()).find(row=>row.id===id));
     await window.presentation.finish();
   }finally{menu.close();store.close();}
 }
-async function resumeAwakening({slotId,day,target,elapsed}){
+async function resumeAwakening({slotId,row,day,target,elapsed}){
   const {campaignStore}=await import('./campaign-store.mjs');
   const store=campaignStore();
   let session;
@@ -576,7 +576,7 @@ async function resumeAwakening({slotId,day,target,elapsed}){
     return {day,target:target[0],draws:await window.presentation.finish()};
   }finally{
     session?.close();
-    await store.erase(slotId);
+    await store.erase(row);
     store.close();
   }
 }
@@ -689,7 +689,7 @@ async function nightControls(earned) {
       session.close();
       const draws=await window.presentation.finish();
       // Keep just the new copy for the subsequent page reload.
-      const copy={slotId:saved.id,day:first.day,target:target.slice(0,3),elapsed,added,draws};
+      const copy={slotId:saved.id,row:saved,day:first.day,target:target.slice(0,3),elapsed,added,draws};
       saved=null;
       return copy;
     }
@@ -809,8 +809,8 @@ async function nightControls(earned) {
             crew:hired.crew,wage:dawn.money-hired.state.money,resumed:latest.elapsed-dawn.elapsed};
   }finally{
     session?.close();
-    if(saved)await store.erase(saved.id);
-    await store.erase(slot.id);
+    if(saved)await store.erase(saved);
+    await store.erase(slot);
     store.close();
   }
 }
