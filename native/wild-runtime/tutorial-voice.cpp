@@ -1,4 +1,5 @@
 #include "tutorial-voice.h"
+#include "resources/layout.h"
 #include "audio/clip.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -33,9 +34,10 @@ Result load(const std::filesystem::path &dir, Job job) {
     result.job = std::move(job);
     try {
         const auto file = dir / "index.json";
-        if (std::filesystem::file_size(file) > 1024 * 1024)
+        auto in = wild::resource::locate(file).stream(true);
+        if (in && in.tellg() > 1024 * 1024)
             throw std::runtime_error("Tutorial index too large");
-        std::ifstream in(file, std::ios::binary);
+        in.seekg(0);
         if (!in)
             throw std::runtime_error("Tutorial index unavailable");
         const auto index = nlohmann::json::parse(in);

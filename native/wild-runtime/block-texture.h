@@ -16,8 +16,9 @@
 namespace wild::texture {
 struct Level {
     uint32_t width, height;
-    size_t row() const { return size_t((width + 3) / 4) * 16; }
-    uint32_t rows() const { return (height + 3) / 4; }
+    uint32_t block = 4;
+    size_t row() const { return size_t((width + block - 1) / block) * 16; }
+    uint32_t rows() const { return (height + block - 1) / block; }
     size_t bytes() const { return row() * rows(); }
     bool supportsBlocks(bool deviceBC) const { return deviceBC && !(width % 4 || height % 4); }
     uint32_t levels() const {
@@ -26,7 +27,7 @@ struct Level {
         return count;
     }
     bool last() const { return width == 1 && height == 1; }
-    Level next() const { return {std::max(1u, width / 2), std::max(1u, height / 2)}; }
+    Level next() const { return {std::max(1u, width / 2), std::max(1u, height / 2), block}; }
     size_t chain() const {
         size_t n = 0;
         for (Level l = *this;; l = l.next()) {
@@ -79,3 +80,6 @@ inline std::vector<uint8_t> expand(const uint8_t *blocks, Level l) {
     return rgba;
 }
 } // namespace wild::texture
+#ifdef WILD_ASTC_TEXTURES
+#include "android/astc/decode.h"
+#endif

@@ -11,6 +11,7 @@
 
 #if defined(WILD_V8_HOST) || defined(WILD_CPP_HOST)
 #include "campaign-physics/local-transport.h"
+#include "resources/sdl-root.h"
 #ifdef WILD_CPP_HOST
 #include "campaign/native-session.h"
 #include "world-frame.h"
@@ -34,7 +35,7 @@ class LivePipe : public wild::campaign::LocalTransport<CampaignHost> {
     Uint64 openNanoseconds() const { return openNs; }
     void open() {
         const auto started = SDL_GetTicksNS();
-        const auto *path = SDL_GetBasePath();
+        const auto *path = wild::resource::basePath();
         if (!path) throw std::runtime_error("Missing application path");
         openAt(std::filesystem::u8path(path) / "engine");
         openNs = SDL_GetTicksNS() - started;

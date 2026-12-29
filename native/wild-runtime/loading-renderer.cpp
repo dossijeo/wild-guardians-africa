@@ -3,8 +3,10 @@
 #define NOMINMAX
 #endif
 #include "loading-renderer.h"
+#include "resources/sdl-root.h"
 #include "growth-sample.h"
 #include "shader-library.h"
+#include "gpu-options.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -82,7 +84,7 @@ SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShader
                                  stage, uniforms, samplers);
 }
 bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum) {
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    auto f = wild::resource::locate(path).stream(true);
     if (!f)
         return false;
     const auto len = f.tellg();
@@ -124,7 +126,7 @@ struct LoadingRenderer::Impl {
 };
 
 bool LoadingRenderer::Impl::load() {
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base)
         return false;
     const auto dir = std::filesystem::u8path(base);
@@ -284,7 +286,7 @@ bool LoadingRenderer::Impl::load() {
 }
 
 bool LoadingRenderer::Impl::loadMorph() {
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base)
         return false;
     std::vector<uint8_t> data;
@@ -407,7 +409,7 @@ bool LoadingRenderer::Impl::pipelines() {
         p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
         p.vertex_shader = screenVS;
         p.fragment_shader = skyPS;
-        sky = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        sky = wild::gpu::createPipeline(gpu, &p);
         p.vertex_shader = groundVS;
         p.fragment_shader = groundPS;
         p.depth_stencil_state.enable_depth_test = true;
@@ -420,7 +422,7 @@ bool LoadingRenderer::Impl::pipelines() {
         out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
         out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-        ground = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        ground = wild::gpu::createPipeline(gpu, &p);
         SDL_GPUVertexBufferDescription vb{};
         vb.slot = 0;
         vb.pitch = 32;
@@ -432,7 +434,7 @@ bool LoadingRenderer::Impl::pipelines() {
         p.fragment_shader = plantPS;
         p.vertex_input_state = {&vb, 1, va, 3};
         out.blend_state = {};
-        plants = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        plants = wild::gpu::createPipeline(gpu, &p);
         SDL_GPUVertexBufferDescription bv{};
         bv.slot = 0;
         bv.pitch = 88;
@@ -444,7 +446,7 @@ bool LoadingRenderer::Impl::pipelines() {
             {6, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 72}};
         p.vertex_shader = bridgeVS;
         p.vertex_input_state = {&bv, 1, ba, 7};
-        bridgePipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        bridgePipeline = wild::gpu::createPipeline(gpu, &p);
         p.vertex_shader = sparkVS;
         p.fragment_shader = sparkPS;
         p.vertex_input_state = {};
@@ -456,7 +458,7 @@ bool LoadingRenderer::Impl::pipelines() {
         out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
         out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
         out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-        sparkles = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        sparkles = wild::gpu::createPipeline(gpu, &p);
         // Keep the final garden image as an overlay while the first sky comes into view.
         out.blend_state = {};
         out.blend_state.enable_blend = true;
@@ -470,7 +472,7 @@ bool LoadingRenderer::Impl::pipelines() {
         p.fragment_shader = screenPS;
         p.depth_stencil_state = {};
         p.target_info.has_depth_stencil_target = true;
-        screen = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        screen = wild::gpu::createPipeline(gpu, &p);
     }
     if (screenVS)
         SDL_ReleaseGPUShader(gpu, screenVS);

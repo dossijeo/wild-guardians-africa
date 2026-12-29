@@ -1,5 +1,8 @@
 #pragma once
 #include "slot-preview.h"
+#ifdef __ANDROID__
+#include "platform/slot-files.h"
+#endif
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstdint>
@@ -27,7 +30,15 @@ class SlotPhoto {
         temporary += "." + std::to_string(SDL_GetTicksNS()) + ".tmp";
         std::error_code ec;
         if (surface && SDL_SavePNG(surface.get(), temporary.u8string().c_str())) {
+#ifdef __ANDROID__
+            try {
+                wild::platform::publishSlot(temporary, destination, true);
+            } catch (const std::exception &) {
+                ec = std::make_error_code(std::errc::io_error);
+            }
+#else
             std::filesystem::rename(temporary, destination, ec);
+#endif
             if (!ec) {
                 // The user can delete the slot while this writer is encoding.
                 // Check after rename so erase() or this writer always removes the sidecar.

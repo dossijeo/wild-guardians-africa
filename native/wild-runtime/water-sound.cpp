@@ -1,3 +1,4 @@
+#include "resources/sdl-root.h"
 #include "audio/sdl-clip.h"
 #include "water-sound.h"
 #include "field-sounds.h"
@@ -249,7 +250,7 @@ void WaterSound::open(float gain) {
         p.cv.notify_all();
         return;
     }
-    const char *path = SDL_GetBasePath();
+    const char *path = wild::resource::basePath();
     if (!path) {
         SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Water audio: missing application path");
         return;

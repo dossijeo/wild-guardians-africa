@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets.h"
+#include "gpu-options.h"
 #include "journey.h"
 #include "shader-library.h"
 #include <algorithm>
@@ -60,6 +61,10 @@ struct MenuRenderer {
             tc.type = SDL_GPU_TEXTURETYPE_2D;
             tc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
             tc.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+            if (a.astc) {
+                tc.format = SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM;
+                tc.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            }
             tc.width = src.width;
             tc.height = src.height;
             tc.layer_count_or_depth = 1;
@@ -71,6 +76,7 @@ struct MenuRenderer {
             if (!textures[i]) return false;
             bytes += src.pixels.size();
         }
+        if (a.astc) bytes += 15;
         if (bytes > UINT32_MAX) {
             SDL_SetError("Paquete de texturas demasiado grande");
             return false;
@@ -93,6 +99,7 @@ struct MenuRenderer {
             return Uint32(offset);
         };
         Uint32 vertexOffset = pack(a.vertices), indexOffset = pack(a.indices);
+        if (a.astc) cursor = (cursor + 15) & ~size_t(15);
         std::array<Uint32, 6> textureOffsets{};
         for (size_t i = 0; i < textures.size(); ++i)
             textureOffsets[i] = pack(a.textures[i].pixels);
@@ -115,6 +122,13 @@ struct MenuRenderer {
         region = {indices, 0, static_cast<Uint32>(a.indices.size())};
         SDL_UploadToGPUBuffer(copy, &source, &region, false);
         for (size_t i = 0; i < textures.size(); ++i) {
+#ifdef WILD_ASTC_TEXTURES
+            if (a.astc) {
+                wild::texture::uploadAstc4(copy, transfer, textureOffsets[i], textures[i],
+                                           {a.textures[i].width, a.textures[i].height});
+                continue;
+            }
+#endif
             SDL_GPUTextureTransferInfo ti{};
             ti.transfer_buffer = transfer;
             ti.offset = textureOffsets[i];
@@ -128,8 +142,7 @@ struct MenuRenderer {
             SDL_UploadToGPUTexture(copy, &ti, &tr, false);
         }
         SDL_EndGPUCopyPass(copy);
-        for (auto* t : textures)
-            SDL_GenerateMipmapsForGPUTexture(cmd, t);
+        if (!a.astc) for (auto* t : textures) SDL_GenerateMipmapsForGPUTexture(cmd, t);
         const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
         SDL_ReleaseGPUTransferBuffer(gpu, transfer);
         if (!submitted) return false;
@@ -177,7 +190,7 @@ struct MenuRenderer {
             pc.target_info.num_color_targets = 1;
             pc.target_info.has_depth_stencil_target = true;
             pc.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-            meshPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &pc);
+            meshPipeline = wild::gpu::createPipeline(gpu, &pc);
             pc.vertex_shader = pv;
             pc.fragment_shader = pp;
             pc.vertex_input_state = {};
@@ -189,18 +202,18 @@ struct MenuRenderer {
             color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
             color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
             color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-            platePipeline = SDL_CreateGPUGraphicsPipeline(gpu, &pc);
+            platePipeline = wild::gpu::createPipeline(gpu, &pc);
             pc.vertex_shader = gv;
             pc.fragment_shader = gp;
             pc.depth_stencil_state.enable_depth_test = true;
             pc.depth_stencil_state.enable_depth_write = true;
             pc.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-            groundPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &pc);
+            groundPipeline = wild::gpu::createPipeline(gpu, &pc);
             pc.vertex_shader = lv;
             pc.fragment_shader = lp;
             pc.depth_stencil_state.enable_depth_write = false;
             color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-            glowPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &pc);
+            glowPipeline = wild::gpu::createPipeline(gpu, &pc);
         }
         if (mv) SDL_ReleaseGPUShader(gpu, mv);
         if (mp) SDL_ReleaseGPUShader(gpu, mp);

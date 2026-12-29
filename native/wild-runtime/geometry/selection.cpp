@@ -1,4 +1,5 @@
 #include "selection.h"
+#include "../gpu-options.h"
 #include <algorithm>
 #include <cmath>
 
@@ -22,6 +23,7 @@ bool Selection::init(SDL_GPUDevice *gpu, SDL_GPUShaderFormat format, const Uint8
     info.threadcount_x = 32;
     info.threadcount_y = info.threadcount_z = 1;
     device = gpu;
+    localIndices = SDL_GetBooleanProperty(SDL_GetGPUDeviceProperties(gpu), wild::gpu::localInstances, false);
     pipeline = SDL_CreateGPUComputePipeline(gpu, &info);
     return pipeline != nullptr;
 }
@@ -81,7 +83,7 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
             reads[0] = source;
             SDL_BindGPUComputeStorageBuffers(pass, 0, reads, 1);
         }
-        const Uniforms u = uniforms(view, b);
+        const Uniforms u = uniforms(view, b, localIndices);
         SDL_PushGPUComputeUniformData(cmd, 0, &u, sizeof(u));
         const auto x = groupsX(b);
         SDL_DispatchGPUCompute(pass, x, u.tiles, 1);
@@ -91,6 +93,16 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
 }
 
 void Selection::draw(SDL_GPURenderPass *pass, const Batch &batch) const {
+    if (localIndices && batch.instances.count) {
+        // Same compact ranges as the WebGPU adapter. Each command reads
+        // instance IDs relative to the vertex binding at slot 1.
+        for (uint32_t i = 0; i < batch.draws.count; ++i) {
+            SDL_GPUBufferBinding binding{output, compactRange(batch, i).first * 4u};
+            SDL_BindGPUVertexBuffers(pass, 1, &binding, 1);
+            SDL_DrawGPUIndexedPrimitivesIndirect(pass, commands, Uint32(commandOffset(batch, i)), 1);
+        }
+        return;
+    }
     SDL_DrawGPUIndexedPrimitivesIndirect(pass, commands, Uint32(commandOffset(batch)), batch.draws.count);
 }
 } // namespace wild::geometry

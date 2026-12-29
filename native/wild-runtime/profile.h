@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct Campaign {
@@ -56,6 +57,11 @@ class PendingCampaign {
     PendingCampaign &operator=(const PendingCampaign &) = delete;
     ~PendingCampaign();
     const Campaign &preview() const { return state; }
+    // An imported slot may require the session to accept the world before
+    // publishing it. Transfer the payload once, retaining the staged file.
+    bool staged() const { return !temporary.empty(); }
+    Campaign take();
+    void publish();
     Campaign finish();
 };
 
@@ -68,8 +74,12 @@ struct Profile {
     Preferences read() const;
     void write(const Preferences &) const;
     std::vector<Campaign> list(bool &damaged) const;
-    std::unique_ptr<PendingCampaign> prepareStart(int biome, int culture, bool village = false) const;
+    using SiteResolver = std::function<std::string(std::string_view, std::string_view)>;
+    std::unique_ptr<PendingCampaign> prepareStart(int biome, int culture, bool village = false,
+                                                  const SiteResolver &resolve = {}) const;
     std::unique_ptr<PendingCampaign> prepareImport(const std::filesystem::path &) const;
+    // A read-only native scene. No slot or temporary profile is created.
+    static Campaign previewSite(int biome, int culture);
     Campaign start(int biome, int culture) const;
     Campaign load(const std::string &id) const;
     Campaign importCopy(const std::filesystem::path &) const;

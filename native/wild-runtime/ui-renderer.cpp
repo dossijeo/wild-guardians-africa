@@ -2,6 +2,7 @@
 #include "ui-pipeline.h"
 #include <cstdio>
 #include "shader-library.h"
+#include "gpu-options.h"
 #include <string>
 
 namespace {
@@ -26,7 +27,7 @@ bool UiRenderer::createPipeline(SDL_GPUTextureFormat format) {
     auto desc = wild::ui::description(format);
     desc.info.vertex_shader = vs;
     desc.info.fragment_shader = ps;
-    pipeline_ = SDL_CreateGPUGraphicsPipeline(gpu_, &desc.info);
+    pipeline_ = wild::gpu::createPipeline(gpu_, &desc.info);
     SDL_ReleaseGPUShader(gpu_, vs);
     SDL_ReleaseGPUShader(gpu_, ps);
     return pipeline_ != nullptr;

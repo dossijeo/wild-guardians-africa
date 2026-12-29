@@ -1,5 +1,6 @@
 #pragma once
-#include "wild-ui.h"
+#include "ui-space.h"
+#include "resources/sdl-root.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
@@ -18,11 +19,11 @@ struct LicenseView {
     bool open(const std::string &id, bool english) {
         if (id != "ga" && id != "banga" && id != "bangaAuthors")
             return false;
-        const char *base = SDL_GetBasePath();
+        const char *base = wild::resource::basePath();
         if (!base)
             return false;
         const auto file = std::filesystem::u8path(base) / "licenses" / (id + ".txt");
-        std::ifstream in(file, std::ios::binary | std::ios::ate);
+        auto in = wild::resource::locate(file).stream(true);
         if (!in)
             return false;
         const auto size = in.tellg();
@@ -43,9 +44,13 @@ struct LicenseView {
         return true;
     }
 
-    void event(const SDL_Event &ev, int w, int h) {
-        if (!active || w <= 0 || h <= 0)
+    void event(const SDL_Event &raw, int pixelWidth, int pixelHeight) {
+        if (!active || pixelWidth <= 0 || pixelHeight <= 0)
             return;
+        wild::engine::UiSpace space;
+        space.resize(pixelWidth, pixelHeight, true);
+        const auto ev = space.input(raw);
+        const int w = space.width, h = space.height;
         const Layout &layout = readLayout(w, h);
         clampPage(layout);
         if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST || ev.type == SDL_EVENT_FINGER_CANCELED) {
@@ -125,9 +130,13 @@ struct LicenseView {
         }
     }
 
-    void draw(WildUI &ui, int w, int h) {
-        if (!active || w <= 0 || h <= 0)
+    void draw(WildUI &ui, int pixelWidth, int pixelHeight) {
+        if (!active || pixelWidth <= 0 || pixelHeight <= 0)
             return;
+        wild::engine::UiSpace space;
+        space.resize(pixelWidth, pixelHeight, true);
+        const size_t firstVertex = ui.vertices.size();
+        const int w = space.width, h = space.height;
         const Layout &p = readLayout(w, h);
         clampPage(p);
         ui.sprite("white", 0, 0, float(w), float(h), 0x0d0809bd);
@@ -154,6 +163,7 @@ struct LicenseView {
             const std::string label = i == 0 ? "<" : i == 2 ? ">" : english_ ? "Back" : "Volver";
             ui.text(label, x + p.buttonWidth * .5f, p.buttonY + p.buttonHeight * .5f, 16, p.buttonWidth - 12);
         }
+        space.apply(ui, firstVertex);
     }
 
   private:

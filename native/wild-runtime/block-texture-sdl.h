@@ -3,6 +3,34 @@
 #include "block-texture.h"
 
 namespace wild::texture {
+inline SDL_GPUTextureFormat blockFormat(uint32_t astc, bool srgb = false) {
+    if (astc == 4) return srgb ? SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM;
+    if (astc == 5) return srgb ? SDL_GPU_TEXTUREFORMAT_ASTC_5x5_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_ASTC_5x5_UNORM;
+    if (astc == 6) return srgb ? SDL_GPU_TEXTUREFORMAT_ASTC_6x6_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_ASTC_6x6_UNORM;
+    return srgb ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM;
+}
+inline bool canSampleAstc(SDL_GPUDevice *device, uint32_t block, bool srgb) {
+#ifdef WILD_ASTC_TEXTURES
+    if (SDL_GetBooleanProperty(SDL_GetGPUDeviceProperties(device), "wild.test.rgba", false)) return false;
+#endif
+    return SDL_GPUTextureSupportsFormat(device, blockFormat(block, srgb), SDL_GPU_TEXTURETYPE_2D,
+                                        SDL_GPU_TEXTUREUSAGE_SAMPLER);
+}
+inline void uploadAstc4(SDL_GPUCopyPass *pass, SDL_GPUTransferBuffer *transfer, uint32_t offset,
+                        SDL_GPUTexture *texture, Level level) {
+    for (uint32_t mip = 0;; ++mip, level = level.next()) {
+        SDL_GPUTextureTransferInfo src{transfer, offset, uint32_t(level.row() / 4), level.rows() * 4};
+        SDL_GPUTextureRegion dst{};
+        dst.texture = texture;
+        dst.mip_level = mip;
+        dst.w = level.width;
+        dst.h = level.height;
+        dst.d = 1;
+        SDL_UploadToGPUTexture(pass, &src, &dst, false);
+        if (level.last()) break;
+        offset += uint32_t(level.bytes());
+    }
+}
 inline bool physicalBlockExtent(SDL_GPUDevice *device) {
     // SDL 3.4 D3D12 forwards region dimensions to the buffer footprint.
     // The final 2x2 and 1x1 mips still occupy a full BC block. Vulkan and

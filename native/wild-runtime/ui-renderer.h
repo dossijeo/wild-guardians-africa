@@ -15,9 +15,10 @@ class UiRenderer {
     static constexpr Uint32 maxVertices = 6 * 8192;
 
     bool init(SDL_GPUDevice *device, SDL_GPUTextureFormat format, const uint8_t *pixels, Uint32 width,
-              Uint32 height, bool pencil = false, bool streamingBgra = false) {
+              Uint32 height, bool pencil = false, bool streamingBgra = false, bool astc = false) {
         gpu_ = device;
         pencil_ = pencil;
+        astc_ = astc;
         atlasWidth_ = width;
         atlasHeight_ = height;
         if ((!pixels && !streamingBgra) || !width || !height || width > 8192 || height > 8192 ||
@@ -29,6 +30,7 @@ class UiRenderer {
         textureInfo.type = SDL_GPU_TEXTURETYPE_2D;
         textureInfo.format =
             streamingBgra ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        if (astc) textureInfo.format = SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM;
         textureInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
         textureInfo.width = width;
         textureInfo.height = height;
@@ -93,6 +95,22 @@ class UiRenderer {
     bool uploadPhoto(SDL_GPUCommandBuffer *cmd, const uint8_t *rgba, Uint32 x, Uint32 y, Uint32 w, Uint32 h) {
         if (!cmd || !rgba || x > atlasWidth_ || y > atlasHeight_ ||
             !w || !h || w > atlasWidth_ - x || h > atlasHeight_ - y) return false;
+#ifdef WILD_ASTC_TEXTURES
+        if (astc_) {
+            if (x + w > atlasWidth_ / 4 || h > (atlasHeight_ - y) / 4) return false;
+            // Each thumbnail pixel is one constant-color LDR block in the
+            // reserved strip. No encoder or RGBA copy of the atlas is needed.
+            std::vector<uint8_t> blocks(size_t(w) * h * 16, 255);
+            for (size_t i = 0; i < size_t(w) * h; ++i) {
+                auto *block = blocks.data() + i * 16;
+                block[0] = 0xfc;
+                block[1] = 0xfd;
+                for (int c = 0; c < 4; ++c)
+                    block[8 + c * 2] = block[9 + c * 2] = rgba[i * 4 + c];
+            }
+            return uploadAtlas(blocks.data(), w * 4, h * 4, cmd, x * 4, y);
+        }
+#endif
         return uploadAtlas(rgba, w, h, cmd, x, y);
     }
 
@@ -169,13 +187,13 @@ class UiRenderer {
     SDL_GPUGraphicsPipeline *pipeline_ = nullptr;
     Uint32 count_ = 0, capacity_ = maxVertices;
     Uint32 atlasWidth_ = 0, atlasHeight_ = 0;
-    bool pencil_ = false;
+    bool pencil_ = false, astc_ = false;
 
     bool uploadAtlas(const uint8_t *pixels, Uint32 width, Uint32 height,
                      SDL_GPUCommandBuffer *frame = nullptr, Uint32 x = 0, Uint32 y = 0) {
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        info.size = width * height * 4;
+        info.size = width * height * (astc_ ? 1 : 4);
         SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(gpu_, &info);
         if (!transfer)
             return false;

@@ -17,17 +17,17 @@ void addWorldBuffer(std::vector<WorldUploadPayload> &out, std::vector<T> &&data,
         {UploadItem::buffer(bytes), reinterpret_cast<const uint8_t *>(owner->data()), bytes, target, owner});
 }
 inline void addWorldTexture(std::vector<WorldUploadPayload> &out, std::vector<uint8_t> &&pixels,
-                            uint32_t width, uint32_t height, void *target, bool bc7 = false) {
-    if (bc7) {
-        wild::texture::Level surface{width, height};
-        if (!width || !height || width > 4096 || height > 4096 || !target || pixels.size() != surface.chain())
-            throw std::invalid_argument("invalid world BC7 texture");
+                            uint32_t width, uint32_t height, void *target, bool compressed = false, uint32_t block = 4, bool single = false) {
+    if (compressed) {
+        wild::texture::Level surface{width, height, block};
+        if (block < 4 || block > 6 || !width || !height || width > 4096 || height > 4096 || !target || pixels.size() != (single ? surface.bytes() : surface.chain()))
+            throw std::invalid_argument("invalid world block texture");
         auto owner = std::make_shared<std::vector<uint8_t>>(std::move(pixels));
         auto *data = owner->data();
         for (uint32_t mip = 0;; ++mip, surface = surface.next()) {
-            auto item = UploadItem::blocks(surface.width, surface.height, mip);
+            auto item = UploadItem::blocks(surface.width, surface.height, mip, block);
             out.push_back({item, data, item.bytes, target, owner});
-            if (surface.last()) break;
+            if (single || surface.last()) break;
             data += item.bytes;
         }
         return;

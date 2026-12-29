@@ -1,12 +1,10 @@
 #include "media.h"
-#include "resources/layout.h"
+#include "resources/sdl-root.h"
 #include "audio/prepare.h"
 #include "audio/sdl-clip.h"
 #include "media-pointer.h"
 #include "wild-ui.h"
 #include "ui-renderer.h"
-#include <windows.h>
-#include <wincodec.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -42,7 +40,7 @@ struct Picture {
 };
 
 bool readIndex(const fs::path &file, std::vector<Scene> &scenes) {
-    std::ifstream in(file, std::ios::binary);
+    auto in = wild::resource::locate(file).stream();
     auto u32 = [&]() -> Uint32 {
         unsigned char b[4]{};
         in.read(reinterpret_cast<char *>(b), 4);
@@ -137,49 +135,33 @@ void play(Sound &sound, float gain, bool restart) {
     SDL_PutAudioStreamDataNoCopy(sound.stream, sound.data.data(), int(sound.data.size()), nullptr, nullptr);
     SDL_ResumeAudioStreamDevice(sound.stream);
 }
-bool image(IWICImagingFactory *factory, const fs::path &filename, std::vector<Uint8> &pixels, Uint32 &w,
-           Uint32 &h) {
-    IWICBitmapDecoder *decoder = nullptr;
-    IWICBitmapFrameDecode *frame = nullptr;
-    IWICFormatConverter *converter = nullptr;
-    const auto location = wild::resource::locate(filename);
+bool image(const fs::path &filename, std::vector<Uint8> &pixels, Uint32 &w, Uint32 &h) {
     std::vector<Uint8> png;
-    HRESULT hr;
-    if (!location.key.empty()) {
-        if (!readPacked(location, png)) return false;
-        IWICStream *stream = nullptr;
-        hr = factory->CreateStream(&stream);
-        if (SUCCEEDED(hr)) hr = stream->InitializeFromMemory(png.data(), DWORD(png.size()));
-        if (SUCCEEDED(hr)) hr = factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder);
-        if (stream) stream->Release();
-    } else {
-        hr = factory->CreateDecoderFromFilename(filename.c_str(), nullptr, GENERIC_READ,
-                                                 WICDecodeMetadataCacheOnLoad, &decoder);
+    if (!readPacked(wild::resource::locate(filename), png) || png.size() < 24) return false;
+    // Bound the PNG IHDR before allocating the decoded surface.
+    if (std::memcmp(png.data(), "\x89PNG\r\n\x1a\n", 8) || std::memcmp(png.data() + 12, "IHDR", 4))
+        return false;
+    Uint32 width, height;
+    std::memcpy(&width, png.data() + 16, 4);
+    std::memcpy(&height, png.data() + 20, 4);
+    width = SDL_Swap32BE(width);
+    height = SDL_Swap32BE(height);
+    if (!width || !height || width > 4096 || height > 4096) return false;
+    auto stream = SDL_IOFromConstMem(png.data(), png.size());
+    if (!stream) return false;
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image(
+        SDL_LoadPNG_IO(stream, true), SDL_DestroySurface);
+    if (!image || image->w != int(width) || image->h != int(height)) return false;
+    if (SDL_ISPIXELFORMAT_INDEXED(image->format)) {
+        image.reset(SDL_ConvertSurface(image.get(), SDL_PIXELFORMAT_RGBA32));
+        if (!image) return false;
     }
-    if (SUCCEEDED(hr))
-        hr = decoder->GetFrame(0, &frame);
-    if (SUCCEEDED(hr))
-        hr = factory->CreateFormatConverter(&converter);
-    if (SUCCEEDED(hr))
-        hr = converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0,
-                                   WICBitmapPaletteTypeCustom);
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(hr))
-        hr = converter->GetSize(&width, &height);
-    if (SUCCEEDED(hr) && width && height && width <= 4096 && height <= 4096) {
-        pixels.resize(size_t(width) * height * 4);
-        hr = converter->CopyPixels(nullptr, width * 4, UINT(pixels.size()), pixels.data());
-    } else if (SUCCEEDED(hr))
-        hr = E_INVALIDARG;
-    if (converter)
-        converter->Release();
-    if (frame)
-        frame->Release();
-    if (decoder)
-        decoder->Release();
+    pixels.resize(size_t(width) * height * 4);
+    if (!SDL_ConvertPixels(image->w, image->h, image->format, image->pixels, image->pitch,
+                           SDL_PIXELFORMAT_RGBA32, pixels.data(), int(width * 4))) return false;
     w = width;
     h = height;
-    return SUCCEEDED(hr);
+    return true;
 }
 std::vector<std::string> lines(const std::string &text, size_t maxChars) {
     std::istringstream input(text);
@@ -206,8 +188,6 @@ float mix(float a, float b, float t) {
 struct WildMedia::Impl {
     SDL_GPUDevice *gpu = nullptr;
     SDL_GPUTextureFormat format{};
-    IWICImagingFactory *wic = nullptr;
-    bool comOwned = false;
     fs::path base;
     std::vector<Scene> scenes;
     std::vector<Picture> pictures;
@@ -254,7 +234,7 @@ bool WildMedia::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
     impl = new Impl;
     impl->gpu = gpu;
     impl->format = format;
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base) {
         error = SDL_GetError();
         release();
@@ -263,19 +243,6 @@ bool WildMedia::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
     impl->base = fs::u8path(base) / "media";
     if (!readIndex(impl->base / "timeline.wgm", impl->scenes)) {
         error = "Invalid cinematic timeline";
-        release();
-        return false;
-    }
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    impl->comOwned = SUCCEEDED(hr);
-    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) {
-        error = "COM initialization failed";
-        release();
-        return false;
-    }
-    hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&impl->wic));
-    if (FAILED(hr)) {
-        error = "Windows image decoder unavailable";
         release();
         return false;
     }
@@ -417,11 +384,7 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
         return false;
     }
     if (impl->loadPending) {
-        if (!SDL_WaitForGPUIdle(impl->gpu)) {
-            error = SDL_GetError();
-            close();
-            return false;
-        }
+        // SDL defers destruction of resources still referenced by submitted draws.
         impl->dropPictures();
         destroySound(impl->voice);
         const Scene &scene = impl->scenes[impl->scene];
@@ -437,7 +400,7 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
             fs::path filename;
             std::vector<Uint8> pixels;
             Uint32 iw = 0, ih = 0;
-            if (!safePath(impl->base, layer.file, filename) || !image(impl->wic, filename, pixels, iw, ih)) {
+            if (!safePath(impl->base, layer.file, filename) || !image(filename, pixels, iw, ih)) {
                 error = "Cinematic image unavailable: " + layer.file;
                 close();
                 return false;
@@ -449,7 +412,7 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
                 const fs::path guide = impl->base / "guides" / fs::u8path(scene.id + ".png");
                 std::vector<Uint8> guidePixels;
                 Uint32 gw = 0, gh = 0;
-                if (image(impl->wic, guide, guidePixels, gw, gh) && gw == iw &&
+                if (image(guide, guidePixels, gw, gh) && gw == iw &&
                     gh == ih && iw <= 4096) {
                     std::vector<Uint8> joined(size_t(iw) * ih * 8);
                     for (Uint32 row = 0; row < ih; ++row) {
@@ -589,6 +552,7 @@ void WildMedia::close() {
     active = false;
     impl->loadPending = false;
     impl->request(-1);
+    impl->dropPictures();
     impl->waiting = false;
     impl->pointer.cancel();
     destroySound(impl->voice);
@@ -599,8 +563,6 @@ void WildMedia::release() {
     if (!impl)
         return;
     active = false;
-    if (impl->gpu)
-        SDL_WaitForGPUIdle(impl->gpu);
     impl->dropPictures();
     if (impl->black)
         impl->black->release();
@@ -609,10 +571,6 @@ void WildMedia::release() {
     destroySound(impl->click);
     if (impl->audioInit)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    if (impl->wic)
-        impl->wic->Release();
-    if (impl->comOwned)
-        CoUninitialize();
     delete impl;
     impl = nullptr;
 }

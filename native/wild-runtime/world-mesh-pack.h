@@ -23,6 +23,7 @@ struct MeshSpan {
 struct ImageSpan {
     uint32_t w, h, offset, bytes;
     bool bc7 = false;
+    uint32_t astc = 0;
 };
 
 // Only the first 24 bytes are needed to size a directory read. Mesh names and
@@ -65,12 +66,24 @@ struct Directory {
         if (i >= textures) return false;
         const auto *p = data + 24 + size_t(meshes) * 96 + i * 16;
         out = {word(p), word(p + 4), word(p + 8), word(p + 12)};
+#ifdef WILD_ASTC_TEXTURES
+        if (out.w && out.h && out.w <= 2048 && out.h <= 2048 && out.offset >= header &&
+            out.bytes >= texture::worldHeader && uint64_t(out.offset) + out.bytes <= limit) {
+            const auto *tag = read(out.offset);
+            if (tag && (!std::memcmp(tag, "AS6M", 4) || !std::memcmp(tag, "AS4M", 4))) {
+                out.astc = tag[2] - '0';
+                out.offset += uint32_t(texture::worldHeader);
+                out.bytes -= uint32_t(texture::worldHeader);
+                return out.bytes == texture::Level{out.w, out.h, out.astc}.chain();
+            }
+        }
+#endif
         return texture::worldSpan({out.w, out.h}, header, limit, out.offset, out.bytes, out.bc7, read);
     }
 
     bool rgba(const uint8_t *data, size_t i, ImageSpan &out) const {
         return image(data, i, out, [&](uint32_t off) { return data + off; }) &&
-               !out.bc7 && out.w <= 1024 && out.h <= 1024;
+               !out.bc7 && !out.astc && out.w <= 1024 && out.h <= 1024;
     }
 };
 } // namespace wild::wgl

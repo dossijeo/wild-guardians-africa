@@ -2,7 +2,11 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "platform/private-file.h"
+#endif
 #include <json.hpp>
 #include <algorithm>
 #include <atomic>
@@ -66,6 +70,7 @@ class TutorialProfileStore {
         if (data.size() > 131072)
             throw std::runtime_error("Tutorial profile too large");
         std::filesystem::create_directories(file_.parent_path());
+#ifdef _WIN32
         static std::atomic<unsigned long> serial{0};
         const auto temp = file_.parent_path() / (L"tutorial-" + std::to_wstring(GetCurrentProcessId()) +
                                                  L"-" + std::to_wstring(++serial) + L".tmp");
@@ -88,5 +93,8 @@ class TutorialProfileStore {
             DeleteFileW(temp.c_str());
             throw std::runtime_error("Cannot commit tutorial profile");
         }
+#else
+        wild::platform::replacePrivateFile(file_, data);
+#endif
     }
 };

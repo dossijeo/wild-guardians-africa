@@ -26,9 +26,10 @@ struct GameplayMixWindow {
 };
 inline nlohmann::json loadGameplayMusicIndex(const std::filesystem::path &directory) {
     const auto indexPath = directory / "index.json";
-    if (std::filesystem::file_size(indexPath) > 4u * 1024 * 1024)
+    auto input = wild::resource::locate(indexPath).stream(true);
+    if (input && input.tellg() > 4u * 1024 * 1024)
         throw std::runtime_error("index too large");
-    std::ifstream input(indexPath);
+    input.seekg(0);
     if (!input) throw std::runtime_error("index unavailable");
     auto index = nlohmann::json::parse(input);
     if (index.at("version") != 1 || index.at("codec") != "opus-wrs")

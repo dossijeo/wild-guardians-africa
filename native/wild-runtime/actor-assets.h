@@ -33,21 +33,32 @@ struct ActorImage {
     Uint32 width = 0, height = 0;
     const uint8_t *pixels = nullptr;
     bool bc7 = false;
+    Uint32 astc = 0;
+    bool compressed() const { return bc7 || astc; }
+    wild::texture::Level surface() const { return {width, height, astc ? astc : 4}; }
     Uint32 mipLevels() const {
         return wild::texture::Level{width, height}.levels();
     }
     bool needsExpansion(bool supported) const {
-        return bc7 && !wild::texture::Level{width, height}.supportsBlocks(supported);
+        return astc ? !supported : bc7 && !wild::texture::Level{width, height}.supportsBlocks(supported);
     }
     // The returned view borrows either the package or the caller's scratch.
     // SDL stages a batch. WebGPU can discard scratch after each queue write.
     ActorImage expanded(std::vector<uint8_t> &scratch) const {
-        scratch = wild::texture::expand(pixels, {width, height});
+#ifdef WILD_ASTC_TEXTURES
+        if (astc) scratch = wild::texture::expandAstc(pixels, surface());
+        else
+#endif
+            scratch = wild::texture::expand(pixels, {width, height});
         return {width, height, scratch.data()};
     }
     std::array<uint8_t, 3> rgb(Uint32 x, Uint32 y) const {
         std::array<uint8_t, 3> value{};
         if (!pixels || x >= width || y >= height) throw std::out_of_range("Actor texel");
+#ifdef WILD_ASTC_TEXTURES
+        if (astc) wild::texture::sampleAstc(pixels, surface(), x, y, value.data());
+        else
+#endif
         if (bc7)
             wild::texture::sample(pixels, {width, height}, x, y, value.data());
         else
@@ -55,7 +66,7 @@ struct ActorImage {
         return value;
     }
     size_t size() const {
-        return bc7 ? wild::texture::Level{width, height}.chain() : size_t(width) * height * 4;
+        return compressed() ? surface().chain() : size_t(width) * height * 4;
     }
 };
 struct ActorMesh {
@@ -210,7 +221,10 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
             uint64_t len = item.at("length").get<uint64_t>();
             auto format = item.value("format", std::string("rgba8"));
             image.bc7 = format == "bc7";
-            if ((!image.bc7 && format != "rgba8") || !image.width || !image.height ||
+#ifdef WILD_ASTC_TEXTURES
+            if (format == "astc5") image.astc = 5;
+#endif
+            if ((!image.compressed() && format != "rgba8") || !image.width || !image.height ||
                 image.width > 4096 || image.height > 4096 || len != image.size())
                 throw std::runtime_error("Textura WGA inválida");
             const auto *data = region(item.at("offset").get<uint64_t>(), len);

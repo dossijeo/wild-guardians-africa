@@ -1,5 +1,9 @@
 #pragma once
 #include "atlas-decode.h"
+#ifdef WILD_ASTC_TEXTURES
+#include "block-texture-sdl.h"
+#endif
+#include "resources/sdl-root.h"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -22,10 +26,11 @@ struct WildAssets {
     std::vector<uint8_t> vertices, indices;
     std::array<WildTextureData, 6> textures;
 
-    bool load() {
-        const char* base = SDL_GetBasePath();
+    bool astc = false;
+    bool load(SDL_GPUDevice *device = nullptr) {
+        const char* base = wild::resource::basePath();
         if (!base) return error("SDL_GetBasePath");
-        std::ifstream file(std::filesystem::u8path(base) / "wild-menu.wgn", std::ios::binary | std::ios::ate);
+        auto file = wild::resource::locate(std::filesystem::u8path(base) / "wild-menu.wgn").stream(true);
         if (!file) return error("no se pudo abrir wild-menu.wgn junto al ejecutable");
         const auto size = file.tellg();
         // Avoid allocating on the basis of an untrusted or corrupt header.
@@ -39,7 +44,14 @@ struct WildAssets {
                    (uint32_t(header[p + 3]) << 24);
         };
         const bool packed = u32(4) == 2;
-        if (std::memcmp(header.data(), "WGN2", 4) || (!packed && u32(4) != 1) || u32(16) != 32 || u32(20) != 6)
+        bool mobile = false;
+#ifdef WILD_ASTC_TEXTURES
+        mobile = u32(4) == 3;
+        astc = mobile && device && wild::texture::canSampleAstc(device, 4, false);
+#else
+        (void)device;
+#endif
+        if (std::memcmp(header.data(), "WGN2", 4) || (!packed && !mobile && u32(4) != 1) || u32(16) != 32 || u32(20) != 6)
             return error("formato de paquete incompatible");
         vertexCount = u32(8);
         indexCount = u32(12);
@@ -54,8 +66,12 @@ struct WildAssets {
             uint64_t bytes = uint64_t(t.width) * t.height * 4;
             const auto stored = u32(32 + i * 12);
             if (!t.width || !t.height || t.width > 8192 || t.height > 8192 || !stored ||
-                (!packed && bytes != stored) || (expanded += bytes) > 512ull * 1024 * 1024)
+                (!packed && !mobile && bytes != stored) || (expanded += bytes) > 512ull * 1024 * 1024)
                 return error("dimensiones de textura inválidas");
+#ifdef WILD_ASTC_TEXTURES
+            if (mobile && stored != wild::texture::Level{t.width, t.height}.chain())
+                return error("Invalid ASTC menu length");
+#endif
             expected += stored;
         }
         if (expected != static_cast<uint64_t>(size)) return error("paquete truncado o con bytes sobrantes");
@@ -69,6 +85,10 @@ struct WildAssets {
         for (size_t i = 0; i < textures.size(); ++i) {
             auto& t = textures[i];
             if (!read(packed ? encoded : t.pixels, u32(32 + i * 12))) return error("textura truncada");
+#ifdef WILD_ASTC_TEXTURES
+            if (mobile && !astc)
+                t.pixels = wild::texture::expandAstc(t.pixels.data(), {t.width, t.height});
+#endif
             if (packed && !decodeAtlas(t.pixels, size_t(t.width) * t.height, encoded.data(), encoded.size()))
                 return error("textura comprimida inválida");
         }

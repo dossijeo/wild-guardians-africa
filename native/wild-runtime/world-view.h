@@ -1,4 +1,5 @@
 #pragma once
+#include "resources/sdl-root.h"
 #include "resources/layout.h"
 #include "campaign-loader.h"
 #include "campaign-view.h"
@@ -42,7 +43,8 @@ class WorldView {
     Uint64 uploadStarted = 0, maxPump = 0;
     unsigned uploadPolls = 0;
     WorldControls controls;
-    bool introDrawn = false;
+    bool introDrawn = false, sessionTrace = false;
+    Uint64 nextTrace = 0;
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
     wild::motion::ImpactPlayback impact;
     bool impactPacks = false;
@@ -127,6 +129,8 @@ class WorldView {
     int campaignMovie() const { return live.movie(); }
     void finishCampaignMovie() { live.endMovie(controls.live); }
     bool fresh() const { return card.fresh; }
+    bool sessionAvailable() const { return controls.live.available; }
+    bool sessionActive() const { return controls.live.active; }
     friend struct NightSmoke;
     bool showingIntroduction() const { return introDrawn; }
     bool ready() const { return bool(frame); }
@@ -139,7 +143,7 @@ class WorldView {
 #ifdef WILD_GAMEPLAY_MUSIC
     void prepareMusic() {
         try {
-            const auto *base = SDL_GetBasePath();
+            const auto *base = wild::resource::basePath();
             if (!base)
                 throw std::runtime_error("Missing runtime directory");
             const auto dir = std::filesystem::u8path(base) / "gameplay-music";
@@ -161,7 +165,7 @@ class WorldView {
             loadCancelled->store(true, std::memory_order_relaxed);
         loadCancelled = std::make_shared<std::atomic_bool>(false);
         const auto cancelled = loadCancelled;
-        const char *base = SDL_GetBasePath();
+        const char *base = wild::resource::basePath();
         if (!base)
             throw std::runtime_error(SDL_GetError());
         const auto dir = std::filesystem::u8path(base);
@@ -179,7 +183,7 @@ class WorldView {
                     present = false; break;
                 }
             }
-            if (present && motion.is_absolute()) result->nativeMotion = motion;
+            if (present && wild::resource::motionDirectory(motion)) result->nativeMotion = motion;
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
             if (const char *opt = SDL_getenv("WG_NATIVE_IMPACTS"); opt && std::string_view(opt) == "1")
                 result->impactPacks = present && wild::motion::impactPacksAvailable(motion);
@@ -254,6 +258,8 @@ class WorldView {
         pendingExits_.clear();
         if (animalDraw) animalDraw->exits.clear();
 #endif
+        sessionTrace = SDL_GetLogPriority(SDL_LOG_CATEGORY_APPLICATION) <= SDL_LOG_PRIORITY_DEBUG;
+        nextTrace = 0;
         card.open(std::move(snapshot), settings, fresh);
         card.active = false;
         controls.open(*frame, card.game, settings);
@@ -313,7 +319,7 @@ class WorldView {
 #endif
         }
 #endif
-        const auto *base = SDL_GetBasePath();
+        const auto *base = wild::resource::basePath();
         if (settings.sfx > 0 && base && controls.live.available) {
             try {
                 soundReader.start(std::packaged_task<std::unique_ptr<WorldAmbient>()>(
@@ -477,6 +483,20 @@ class WorldView {
             landscapeRevision = frame->landscapeRevision;
             itemsChanged = false;
         }
+        if (sessionTrace && SDL_GetTicks() >= nextTrace) {
+            nextTrace = SDL_GetTicks() + 250;
+            const auto &h = controls.live;
+            const auto &reading = live.reading.view();
+            SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION,
+                "WG_SESSION day=%d time=%.2f active=%d busy=%d paused=%d center=%d hiring=%d "
+                "raid=%d speed=%d saved=%d outcome=%d workers=%d tool=%s reading=%s "
+                "money=%d repairs=%zu crops=%zu effects=%zu targeting=%d modal=%d",
+                card.game.day, card.game.time, h.active, h.busy, h.paused, h.center, h.hiring,
+                h.raid, h.speed, h.saveConfirmation, h.outcome, card.game.workers,
+                controls.guideTool().c_str(), reading ? reading->id.c_str() : "-",
+                card.game.money, h.repairs.size(), h.crops.size(), live.worldEffects().size(),
+                controls.targeting(), controls.bloqueaReloj());
+        }
 #if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))
         if (animalDraw) {
             for (auto &exit : live.takeCampaignExits())
@@ -519,7 +539,7 @@ class WorldView {
         }
         const auto &reading = live.reading.view();
         if (!reveal.moving() && !narrator && reading && card.graphics.sfx > 0) {
-            if (const auto *base = SDL_GetBasePath()) {
+            if (const auto *base = wild::resource::basePath()) {
                 voice = std::make_unique<TutorialVoice>(std::filesystem::u8path(base) / "tutorial");
                 narrator = std::make_unique<TutorialNarrator>(*voice);
             }

@@ -10,6 +10,7 @@ using Batch = SelectionBatch<SDL_GPUBuffer>;
 
 class Selection {
     SDL_GPUDevice *device = nullptr;
+    bool localIndices = false;
     SDL_GPUComputePipeline *pipeline = nullptr;
     SDL_GPUBuffer *commands = nullptr, *output = nullptr;
     uint32_t commandBytes = 0, outputBytes = 0;

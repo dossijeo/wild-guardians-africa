@@ -47,6 +47,15 @@ void unchanged(const WildTrip& a, const WildTrip& b, const char* label) {
 } // namespace
 
 int main() {
+    for (const char* page : {"biome", "culture", "preview"})
+        require(journeyDoor(page) == "new", "New game journey");
+    for (const char* page : {"library", "library-biome", "library-culture", "cinema", "credits"})
+        require(journeyDoor(page) == "library", "Library journey");
+    require(journeyDoor("delete") == "continue" && journeyDoor("light") == "options", "Nested journey");
+    for (const char* page : {"continue", "options", "exit"})
+        require(journeyDoor(page) == page, "Direct journey");
+    require(journeyDoor("home").empty() && journeyDoor("help").empty(), "Home journey");
+
     WildJourney journey;
     checkPose(journey.sample(0.0), 0.0, false, "", "initial home");
     journey.go("new", 10.0, false);

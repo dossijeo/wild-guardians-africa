@@ -569,21 +569,6 @@ bool initialize(App &app) {
     return true;
 }
 
-// Subpages of one section share a single camera journey.
-std::string journeyDoor(const std::string &screen) {
-    if (screen == "biome" || screen == "culture" || screen == "preview")
-        return "new";
-    if (screen == "library" || screen == "library-biome" || screen == "library-culture" ||
-        screen == "cinema" || screen == "credits")
-        return "library";
-    if (screen == "delete")
-        return "continue";
-    if (screen == "light")
-        return "options";
-    if (screen == "continue" || screen == "options" || screen == "exit")
-        return screen;
-    return ""; // home and help
-}
 void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
     auto &app = *static_cast<App *>(context);
     if (app.world.active && !app.campaignFilm) {

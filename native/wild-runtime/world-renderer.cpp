@@ -6,7 +6,7 @@
 #include "world-renderer.h"
 #include "background-job.h"
 #include "slot-photo.h"
-#include "resources/layout.h"
+#include "resources/sdl-root.h"
 #include "sky-pipeline.h"
 #include "world-camera.h"
 #include "prop-pipeline.h"
@@ -35,6 +35,7 @@
 #include "world-create-plan.h"
 #include "world-retirement.h"
 #include "shader-library.h"
+#include "gpu-options.h"
 #include "geometry/selection.h"
 #include "geometry/stream.h"
 #include "world-geometry-plan.h"
@@ -154,12 +155,15 @@ bool readSection(std::istream &file, uint8_t *dst, size_t bytes, const std::atom
 bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum,
                const std::atomic_bool *cancelled) {
     LoadReadScope timing(path);
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    auto f = wild::resource::locate(path).stream(true);
     if (!f)
         return false;
     const auto len = f.tellg();
-    if (len < 0 || static_cast<uint64_t>(len) > maximum)
+    if (len < 0 || static_cast<uint64_t>(len) > maximum) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Invalid size for %s (%lld, maximum %zu)",
+                     path.filename().u8string().c_str(), static_cast<long long>(len), maximum);
         return false;
+    }
     f.seekg(0);
     if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
     out.resize(static_cast<size_t>(len));
@@ -203,9 +207,12 @@ class UploadLayout {
         return Uint32(start);
     }
     static Uint32 rowPixels(Uint32 width) { return (width + 63u) & ~63u; }
-    Uint32 bc7(const uint8_t *pixels, wild::texture::Level level) {
+    static Uint32 blockPitch(wild::texture::Level level) {
+        return Uint32((level.row() + 255) & ~size_t(255));
+    }
+    Uint32 blocks(const uint8_t *pixels, wild::texture::Level level) {
         const auto offset = (size + 511) & ~uint64_t(511);
-        const size_t pitch = size_t(rowPixels(level.width)) * 4;
+        const size_t pitch = blockPitch(level);
         spans.push_back({pixels, level.row(), pitch, level.rows(), size_t(offset)});
         size = offset + pitch * uint64_t(level.rows());
         return Uint32(offset);
@@ -275,6 +282,9 @@ struct Texture {
     std::vector<uint8_t> pixels;
     SDL_GPUTexture *gpu = nullptr;
     bool panorama = false, bc7 = false;
+    Uint32 astc = 0;
+    bool compressed() const { return bc7 || astc; }
+    wild::texture::Level surface() const { return {w, h, astc ? astc : 4}; }
 };
 using Batch = wild::render::InstanceBatch;
 using wild::render::Meadow;
@@ -380,6 +390,7 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         t.w = image.w;
         t.h = image.h;
         t.bc7 = image.bc7;
+        t.astc = image.astc;
         if (!readAt(image.offset, t.pixels, 0, image.bytes))
             return SDL_SetError("Truncated WGL texture");
         textures.push_back(std::move(t));
@@ -595,9 +606,14 @@ struct WorldPreparedAssets {
             t.w = width;
             t.h = height;
             t.panorama = panorama;
+#ifdef WILD_ASTC_TEXTURES
+            t.astc = 6;
+            const size_t bytes = panorama ? t.surface().bytes() : t.surface().chain();
+#else
             const size_t bytes = size_t(t.w) * t.h * 4;
+#endif
             if (!readBytes(dir / "world" / name, t.pixels, bytes, cancelled) || t.pixels.size() != bytes)
-                return SDL_SetError("Invalid world texture: %s", name);
+                return SDL_SetError("Invalid world texture: %s (read %zu, expected %zu)", name, t.pixels.size(), bytes);
             id = textures.size();
             textures.push_back(std::move(t));
             return true;
@@ -785,7 +801,7 @@ struct WorldRenderer::Impl {
 
 bool WorldRenderer::Impl::recordWorldFinal(SDL_GPUCommandBuffer *cmd, const std::vector<Batch> &sunBatches) {
     for (const auto &t : textures)
-        if (!t.bc7 && t.levels > 1)
+        if (!t.compressed() && t.levels > 1)
             SDL_GenerateMipmapsForGPUTexture(cmd, t.gpu);
     SDL_GPUDepthStencilTargetInfo sunTarget{};
     sunTarget.texture = sunDepth;
@@ -857,9 +873,10 @@ bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
         info.format =
             t.panorama ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
         info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        if (t.panorama && t.astc) info.format = wild::texture::blockFormat(t.astc, true);
         if (!t.panorama) {
-            if (t.bc7)
-                info.format = SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM;
+            if (t.compressed())
+                info.format = wild::texture::blockFormat(t.astc);
             else
                 info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
             t.levels = wild::texture::Level{t.w, t.h}.levels();
@@ -889,7 +906,7 @@ bool WorldRenderer::Impl::startWorldUpload() {
         addWorldBuffer(payloads, std::move(source.waterData), waterVertices);
         addWorldBuffer(payloads, std::move(source.sunInstances), instances);
         for (auto &t : textures)
-            addWorldTexture(payloads, std::move(t.pixels), t.w, t.h, t.gpu, t.bc7);
+            addWorldTexture(payloads, std::move(t.pixels), t.w, t.h, t.gpu, t.compressed(), t.surface().block, t.panorama);
         worldUpload = std::make_unique<AsyncWorld>(this, std::move(source.sunBatches), std::move(payloads));
         worldCreate.reset();
         return true;
@@ -907,7 +924,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         return SDL_SetError("Datos del mundo inválidos");
     defenseTerrain.set(frame);
     effectMesh.invalidate();
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base)
         return false;
     const auto dir = std::filesystem::u8path(base);
@@ -1003,9 +1020,16 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const uint64_t clusterBytes = clusterData.size() * sizeof(wild::geometry::Meshlet);
     uint64_t total = vertexData.size() + indexData.size() + groundBytes + groundIndexBytes + waterBytes + clusterBytes +
                      sunInstances.size() * sizeof(Instance);
-    const bool bc7 = SDL_GPUTextureSupportsFormat(gpu, SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM,
-                                                   SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    const bool bc7 = wild::gpu::supportsSampler(gpu, SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM);
     for (auto &t : textures) {
+#ifdef WILD_ASTC_TEXTURES
+        if (t.astc && !wild::texture::canSampleAstc(gpu, t.astc, t.panorama)) {
+            if (total + size_t(t.w) * t.h * 4 > 512ull * 1024 * 1024)
+                return SDL_SetError("World texture expansion exceeds upload limit");
+            t.pixels = wild::texture::expandAstc(t.pixels.data(), t.surface());
+            t.astc = 0;
+        }
+#endif
         if (t.bc7 && !wild::texture::Level{t.w, t.h}.supportsBlocks(bc7)) {
             if (total + size_t(t.w) * t.h * 4 > 512ull * 1024 * 1024)
                 return SDL_SetError("World texture expansion exceeds upload limit");
@@ -1057,14 +1081,14 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const auto sunOffset = upload.buffer(sunInstances.data(), sunInstances.size() * sizeof(Instance));
     std::vector<Uint32> textureOffsets;
     for (const auto &t : textures) {
-        if (!t.bc7) {
+        if (!t.compressed()) {
             textureOffsets.push_back(upload.rgba(t.pixels.data(), t.pixels.size(), t.w, t.h));
             continue;
         }
         auto *data = t.pixels.data();
-        for (wild::texture::Level level{t.w, t.h};; level = level.next()) {
-            textureOffsets.push_back(upload.bc7(data, level));
-            if (level.last()) break;
+        for (wild::texture::Level level = t.surface();; level = level.next()) {
+            textureOffsets.push_back(upload.blocks(data, level));
+            if (t.panorama || level.last()) break;
             data += level.bytes();
         }
     }
@@ -1101,13 +1125,13 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const bool physicalBlocks = wild::texture::physicalBlockExtent(gpu);
     size_t cursor = 0;
     for (const auto &t : textures) {
-        wild::texture::Level level{t.w, t.h};
-        for (Uint32 mip = 0; mip < (t.bc7 ? t.levels : 1u); ++mip, level = level.next()) {
+        wild::texture::Level level = t.surface();
+        for (Uint32 mip = 0; mip < (t.compressed() ? t.levels : 1u); ++mip, level = level.next()) {
             SDL_GPUTextureTransferInfo src{};
             src.transfer_buffer = transfer;
             src.offset = textureOffsets[cursor++];
-            src.pixels_per_row = UploadLayout::rowPixels(level.width);
-            src.rows_per_layer = t.bc7 ? level.rows() * 4 : level.height;
+            src.pixels_per_row = t.compressed() ? UploadLayout::blockPitch(level) / 16 * level.block : UploadLayout::rowPixels(level.width);
+            src.rows_per_layer = t.compressed() ? level.rows() * level.block : level.height;
             SDL_GPUTextureRegion dst{};
             dst.texture = t.gpu;
             dst.mip_level = mip;
@@ -1138,7 +1162,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
 bool WorldRenderer::Impl::pipelines() {
     size_t size = 0;
     const auto *code = wild::shaders::find("geometry", "selectCS", size);
-    if (!selection.init(gpu, SDL_GPU_SHADERFORMAT_DXBC, code, size, "selectCS"))
+    if (!selection.init(gpu, wild::shaders::format, code, size, "selectCS"))
         return false;
     SDL_GPUShader *fullVS = createShader(gpu, "screenVS", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
                   *skyPS = createShader(gpu, "skyPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
@@ -1158,22 +1182,22 @@ bool WorldRenderer::Impl::pipelines() {
         auto backdrop = wild::sky::description(format);
         backdrop.info.vertex_shader = fullVS;
         backdrop.info.fragment_shader = skyPS;
-        sky = SDL_CreateGPUGraphicsPipeline(gpu, &backdrop.info);
+        sky = wild::gpu::createPipeline(gpu, &backdrop.info);
         auto surface = wild::terrain::description(format);
         auto &out = surface.color;
         auto &p = surface.info;
         p.rasterizer_state.enable_depth_clip = false; // Preserve terrain and object state.
         p.vertex_shader = terrainVS;
         p.fragment_shader = terrainPS;
-        terrain = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        terrain = wild::gpu::createPipeline(gpu, &p);
         wild::terrain::water(surface);
         p.fragment_shader = waterPS;
-        water = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        water = wild::gpu::createPipeline(gpu, &p);
         static_assert(sizeof(Instance) == 32);
         wild::terrain::contacts(surface);
         p.vertex_shader = shadowVS;
         p.fragment_shader = shadowPS;
-        shadows = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        shadows = wild::gpu::createPipeline(gpu, &p);
         SDL_GPUVertexBufferDescription pv[2]{};
         pv[0].slot = 0;
         pv[0].pitch = 32;
@@ -1190,7 +1214,7 @@ bool WorldRenderer::Impl::pipelines() {
         objects.info.rasterizer_state.enable_depth_clip = false;
         objects.info.vertex_shader = virtualVS;
         objects.info.fragment_shader = propPS;
-        props = SDL_CreateGPUGraphicsPipeline(gpu, &objects.info);
+        props = wild::gpu::createPipeline(gpu, &objects.info);
         p.depth_stencil_state.enable_depth_write = true;
         out.blend_state = {};
         p.vertex_shader = propVS;
@@ -1198,12 +1222,12 @@ bool WorldRenderer::Impl::pipelines() {
         p.fragment_shader = sunPS;
         p.target_info.num_color_targets = 0;
         p.target_info.color_target_descriptions = nullptr;
-        sunPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        sunPipeline = wild::gpu::createPipeline(gpu, &p);
         p.vertex_shader = fullVS;
         p.vertex_input_state = {};
         p.fragment_shader = resetPS;
         p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
-        resetSun = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        resetSun = wild::gpu::createPipeline(gpu, &p);
         p.target_info.num_color_targets = 1;
         p.target_info.color_target_descriptions = &out;
         p.vertex_shader = fullVS;
@@ -1211,7 +1235,7 @@ bool WorldRenderer::Impl::pipelines() {
         p.vertex_input_state = {};
         p.depth_stencil_state = {};
         p.target_info.has_depth_stencil_target = false;
-        screen = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        screen = wild::gpu::createPipeline(gpu, &p);
     }
     if (fullVS)
         SDL_ReleaseGPUShader(gpu, fullVS);
@@ -1686,7 +1710,7 @@ bool WorldRenderer::Impl::defenseInit() {
     auto &p = description.info;
     p.vertex_shader = vs;
     p.fragment_shader = ps;
-    defensePipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    defensePipeline = wild::gpu::createPipeline(gpu, &p);
     SDL_ReleaseGPUShader(gpu, vs);
     SDL_ReleaseGPUShader(gpu, ps);
     if (!defensePipeline)
@@ -1697,7 +1721,7 @@ bool WorldRenderer::Impl::defenseInit() {
         p.vertex_shader = vs;
         p.fragment_shader = ps;
         description.vortex();
-        vortexPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        vortexPipeline = wild::gpu::createPipeline(gpu, &p);
     }
     if (vs)
         SDL_ReleaseGPUShader(gpu, vs);
@@ -1825,15 +1849,15 @@ bool WorldRenderer::Impl::actorPipelines() {
         state->fragment_shader = ps;
         state->rasterizer_state.enable_depth_clip = false; // Preserve desktop depth clamping.
     }
-    actorOpaque = SDL_CreateGPUGraphicsPipeline(gpu, &opaque.info);
-    actorBlend = SDL_CreateGPUGraphicsPipeline(gpu, &blend.info);
+    actorOpaque = wild::gpu::createPipeline(gpu, &opaque.info);
+    actorBlend = wild::gpu::createPipeline(gpu, &blend.info);
 #ifdef WILD_GUARDIAN_FACE_BANK
     if (actorOpaque && actorBlend) {
         auto *faceVS = createShader(gpu, "speakingVS", SDL_GPU_SHADERSTAGE_VERTEX, 3, 0, 2);
         if (faceVS) {
             opaque.info.vertex_shader = blend.info.vertex_shader = faceVS;
-            speaking[1] = SDL_CreateGPUGraphicsPipeline(gpu, &blend.info);
-            speaking[0] = SDL_CreateGPUGraphicsPipeline(gpu, &opaque.info);
+            speaking[1] = wild::gpu::createPipeline(gpu, &blend.info);
+            speaking[0] = wild::gpu::createPipeline(gpu, &opaque.info);
             SDL_ReleaseGPUShader(gpu, faceVS);
         }
         if (!speaking[0] || !speaking[1])
@@ -1862,7 +1886,7 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     if (actorTrace.enabled) actorTrace.pipelineEnd = SDL_GetTicksNS();
 #endif
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base) {
         message = SDL_GetError();
         return false;
@@ -1917,7 +1941,7 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     // Resolve capabilities on the loader lane. Only a device without a required
     // sampling format needs CPU expansion and GPU mip generation.
     auto supports = [&](SDL_GPUTextureFormat f) {
-        return SDL_GPUTextureSupportsFormat(gpu, f, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+        return wild::gpu::supportsSampler(gpu, f);
     };
     const bool linearBC = supports(SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM);
     const bool colorBC = supports(SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB);
@@ -1925,7 +1949,11 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     uint64_t total = source.vertices.bytes + source.indices.bytes + source.matrices.bytes;
     for (size_t i = 0; i < source.images.size(); ++i) {
         auto &img = source.images[i];
-        if (img.needsExpansion((!color[i] || colorBC) && (!normal[i] || linearBC))) {
+        const bool compatible = img.astc ?
+            ((!color[i] || wild::texture::canSampleAstc(gpu, img.astc, true)) &&
+             (!normal[i] || wild::texture::canSampleAstc(gpu, img.astc, false))) :
+            ((!color[i] || colorBC) && (!normal[i] || linearBC));
+        if (img.needsExpansion(compatible)) {
             if (total + uint64_t(img.width) * img.height * 4 > 512ull * 1024 * 1024) {
                 message = "Actores demasiado grandes";
                 return false;
@@ -1980,15 +2008,15 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         t.num_levels = dst.levels;
         t.sample_count = SDL_GPU_SAMPLECOUNT_1;
         t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        if (!img.bc7) t.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        if (!img.compressed()) t.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
         if (color[i]) {
-            t.format = img.bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+            t.format = img.compressed() ? wild::texture::blockFormat(img.astc, true) : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
             dst.srgb = SDL_CreateGPUTexture(gpu, &t);
             if (!dst.srgb)
                 return fail();
         }
         if (normal[i]) {
-            t.format = img.bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            t.format = img.compressed() ? wild::texture::blockFormat(img.astc) : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
             dst.linear = SDL_CreateGPUTexture(gpu, &t);
             if (!dst.linear)
                 return fail();
@@ -2005,13 +2033,13 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     if (cancelled)
         return false;
     for (const auto &img : source.images) {
-        if (!img.bc7) {
+        if (!img.compressed()) {
             imageOffsets.push_back(upload.rgba(img.pixels, img.size(), img.width, img.height));
             continue;
         }
         const uint8_t *data = img.pixels;
-        for (wild::texture::Level level{img.width, img.height};; level = level.next()) {
-            imageOffsets.push_back(upload.bc7(data, level));
+        for (wild::texture::Level level = img.surface();; level = level.next()) {
+            imageOffsets.push_back(upload.blocks(data, level));
             data += level.bytes();
             if (level.last()) break;
         }
@@ -2067,13 +2095,13 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     for (size_t i = 0; i < source.images.size(); ++i) {
         const auto &img = source.images[i];
         const auto &gpuImage = asset->images[i];
-        wild::texture::Level level{img.width, img.height};
-        for (Uint32 mip = 0; mip < (img.bc7 ? gpuImage.levels : 1u); ++mip, level = level.next()) {
+        wild::texture::Level level = img.surface();
+        for (Uint32 mip = 0; mip < (img.compressed() ? gpuImage.levels : 1u); ++mip, level = level.next()) {
             SDL_GPUTextureTransferInfo src{};
             src.transfer_buffer = transfer;
             src.offset = imageOffsets[cursor++];
-            src.pixels_per_row = UploadLayout::rowPixels(level.width);
-            src.rows_per_layer = img.bc7 ? level.rows() * 4 : level.height;
+            src.pixels_per_row = img.compressed() ? UploadLayout::blockPitch(level) / 16 * level.block : UploadLayout::rowPixels(level.width);
+            src.rows_per_layer = img.compressed() ? level.rows() * level.block : level.height;
             for (SDL_GPUTexture *tex : {gpuImage.srgb, gpuImage.linear})
                 if (tex) {
                     SDL_GPUTextureRegion dst{};
@@ -2088,7 +2116,7 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     }
     SDL_EndGPUCopyPass(copy);
     for (size_t i = 0; i < asset->images.size(); ++i)
-        if (const auto &img = asset->images[i]; img.levels > 1 && !source.images[i].bc7) {
+        if (const auto &img = asset->images[i]; img.levels > 1 && !source.images[i].compressed()) {
             if (img.srgb)
                 SDL_GenerateMipmapsForGPUTexture(cmd, img.srgb);
             if (img.linear)

@@ -8,8 +8,8 @@
 #endif
 #include "campaign-templates.h"
 #include "world-sites.h"
-#include <windows.h>
-#include <objbase.h>
+#include "platform/slot-files.h"
+#include <climits>
 #include <json.hpp>
 #include <chrono>
 #include <fstream>
@@ -26,13 +26,6 @@ void require(bool ok) {
     if (!ok)
         throw std::runtime_error("Invalid campaign or preferences");
 }
-std::string uuid() {
-    GUID g{};
-    require(SUCCEEDED(CoCreateGuid(&g)));
-    wchar_t text[40]{};
-    require(StringFromGUID2(g, text, 40) == 39);
-    return std::string(text + 1, text + 37);
-}
 fs::path slot(const fs::path &root, const std::string &id) {
     require(!root.empty() && id.size() >= 1 && id.size() <= 100 &&
             id.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_") ==
@@ -41,7 +34,7 @@ fs::path slot(const fs::path &root, const std::string &id) {
 }
 fs::path stageFile(const fs::path &dest, const std::string &data) {
     fs::create_directories(dest.parent_path());
-    const auto temp = dest.parent_path() / (uuid() + ".tmp");
+    const auto temp = dest.parent_path() / (wild::platform::slotId() + ".tmp");
     try {
         std::ofstream out(temp, std::ios::binary);
         out.exceptions(std::ios::failbit | std::ios::badbit);
@@ -53,11 +46,6 @@ fs::path stageFile(const fs::path &dest, const std::string &data) {
         fs::remove(temp, ignored);
         throw;
     }
-}
-void commitFile(const fs::path &temp, const fs::path &dest, bool replace) {
-    if (!MoveFileExW(temp.c_str(), dest.c_str(),
-                     MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0)))
-        throw std::runtime_error("Cannot commit " + dest.filename().u8string());
 }
 std::string bytes(const fs::path &src, size_t maxBytes) {
     require(fs::is_regular_file(src));
@@ -181,7 +169,7 @@ void Profile::write(const Preferences &p) const {
     require(!root.empty());
     const auto dest = root / "settings.json", tmp = stageFile(dest, encode(p).dump());
     try {
-        commitFile(tmp, dest, true);
+        wild::platform::publishSlot(tmp, dest, true);
     } catch (...) {
         std::error_code ec;
         fs::remove(tmp, ec);
@@ -198,34 +186,46 @@ void PendingCampaign::stage(const fs::path &file) {
     destination = file;
     temporary = stageFile(destination, state.snapshot);
 }
-Campaign PendingCampaign::finish() {
+Campaign PendingCampaign::take() {
     require(!state.id.empty());
-    if (!temporary.empty()) {
-        commitFile(temporary, destination, false);
-        temporary.clear();
-    }
     return std::exchange(state, Campaign{});
+}
+void PendingCampaign::publish() {
+    require(staged() && state.id.empty());
+    wild::platform::publishSlot(temporary, destination, false);
+    temporary.clear();
+}
+Campaign PendingCampaign::finish() {
+    auto result = take();
+    if (staged()) publish();
+    return result;
+}
+Campaign Profile::previewSite(int biome, int culture) {
+    require(biome >= 0 && biome < 6 && culture >= 0 && culture < 5);
+    return decode(worldSites[biome][culture]);
 }
 Campaign Profile::start(int biome, int culture) const {
     return prepareStart(biome, culture)->finish();
 }
-std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, bool village) const {
-    // Sites were selected against the real WASM navigation and placement rules
-    // during the asset build. Only the identity of this new slot is assigned here.
+std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, bool village,
+                                                         const SiteResolver &resolve) const {
+    // A native random start resolves its seed before staging. External campaign
+    // hosts may still resolve the empty template in their own bootstrap.
     require(biome >= 0 && biome < 6 && culture >= 0 && culture < 5);
     auto state = village ? Json::parse(worldSites[biome][culture]) : templates().at(biome).at(culture);
     auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
                      std::chrono::system_clock::now().time_since_epoch())
                      .count();
-    state["slotId"] = uuid();
+    state["slotId"] = wild::platform::slotId();
     state["savedAt"] = stamp;
     if (!village) {
         state["seed"] = std::to_string(stamp);
         state["rng"] = uint32_t(stamp) ? uint32_t(stamp) : 918271u;
     }
     auto text = state.dump();
+    if (!village && resolve) text = resolve(text, worldSites[biome][culture]);
 #ifdef WILD_CPP_HOST
-    if (!village)
+    else if (!village)
         text = wild::campaign::resolveSite(text, worldSites[biome][culture]);
 #endif
     auto pending = std::make_unique<PendingCampaign>(decode(std::move(text)));
@@ -236,8 +236,8 @@ fs::path Profile::previewPath(const std::string &id) const {
     return slot(root, id).replace_extension(".png");
 }
 Campaign Profile::saveCopy(const std::string &snapshot) const {
-    // The engine assigns a fresh UUID. Its bootstrap compares serialized
-    // spatial state, so even sorting the keys breaks a valid checkpoint.
+    // The session has already assigned the slot identity and committed
+    // the snapshot. A profile stores those bytes without reinterpreting it.
     // Never publish a slot that load() cannot read back.
     require(snapshot.size() <= maxCampaignBytes);
     const auto state = parse(snapshot);

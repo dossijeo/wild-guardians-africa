@@ -10,13 +10,14 @@
 // CPU-only plan. Each batch describes one independently mapped transfer buffer.
 // RGBA8 rows are copied without resampling; padding is never read as image data.
 struct UploadItem {
-    enum class Kind { Buffer, RGBA8, BC7 } kind;
+    enum class Kind { Buffer, RGBA8, Blocks } kind;
     uint64_t bytes = 0;
-    uint32_t width = 0, height = 0, mip = 0;
-    uint32_t rows() const { return kind == Kind::BC7 ? (height + 3) / 4 : height; }
-    uint32_t rowBytes() const { return kind == Kind::BC7 ? (width + 3) / 4 * 16 : width * 4; }
-    static UploadItem blocks(uint32_t w, uint32_t h, uint32_t level) {
-        UploadItem v{Kind::BC7, 0, w, h, level};
+    uint32_t width = 0, height = 0, mip = 0, block = 4;
+    uint32_t rows() const { return kind == Kind::Blocks ? (height + block - 1) / block : height; }
+    uint32_t rowBytes() const { return kind == Kind::Blocks ? (width + block - 1) / block * 16 : width * 4; }
+    static UploadItem blocks(uint32_t w, uint32_t h, uint32_t level, uint32_t block = 4) {
+        if (block < 4 || block > 6) throw std::invalid_argument("invalid texture block");
+        UploadItem v{Kind::Blocks, 0, w, h, level, block};
         v.bytes = uint64_t(v.rows()) * v.rowBytes();
         return v;
     }
@@ -48,7 +49,7 @@ class UploadPlan {
                 if (!v.bytes || v.bytes > UINT32_MAX || (v.bytes & 3))
                     throw std::invalid_argument("invalid buffer");
             } else if (!v.width || !v.height || v.width > 4096 || v.height > 4096 ||
-                       v.mip > 12 || v.bytes != uint64_t(v.rowBytes()) * v.rows())
+                       v.mip > 12 || v.block < 4 || v.block > 6 || v.bytes != uint64_t(v.rowBytes()) * v.rows())
                 throw std::invalid_argument("invalid texture");
         }
     }

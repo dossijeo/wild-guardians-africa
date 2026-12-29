@@ -1,6 +1,6 @@
 #pragma once
 #include "clip.h"
-#include "../resources/archive.h"
+#include "../resources/layout.h"
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -21,9 +21,12 @@ inline std::vector<int16_t> decode(const std::filesystem::path &path, const Rang
         w.endSample - w.firstSample > w.decodedSamples)
         throw std::invalid_argument("Invalid score range");
     const auto key = "s" + std::to_string(w.track) + "-" + std::to_string(1000 + w.window).substr(1) + ".opus";
-    wild::resource::Input file(path, key);
+    auto location = wild::resource::locate(path);
+    location.key = key;
+    auto file = location.stream();
     const auto region = file.region();
-    if (!file || w.startByte != uint64_t(region.start) || w.endByte - w.startByte != uint64_t(region.length))
+    if (!file || region.start < location.outer.start ||
+        w.startByte != uint64_t(region.start - location.outer.start) || w.endByte - w.startByte != uint64_t(region.length))
         throw std::runtime_error("Score range does not match WRS");
     std::vector<uint8_t> bytes(size_t(region.length));
     if (!file.read(reinterpret_cast<char *>(bytes.data()), region.length))

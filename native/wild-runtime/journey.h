@@ -4,6 +4,22 @@
 #include <cmath>
 #include <string>
 
+// Subpages of one section share a single camera journey.
+inline std::string journeyDoor(const std::string &screen) {
+    if (screen == "biome" || screen == "culture" || screen == "preview")
+        return "new";
+    if (screen == "library" || screen == "library-biome" || screen == "library-culture" ||
+        screen == "cinema" || screen == "credits")
+        return "library";
+    if (screen == "delete")
+        return "continue";
+    if (screen == "light")
+        return "options";
+    if (screen == "continue" || screen == "options" || screen == "exit")
+        return screen;
+    return ""; // home and help
+}
+
 struct WildTrip {
     float progress = 0, arc = 0, sway = 0, opacity = 1;
     bool moving = false, departing = false;

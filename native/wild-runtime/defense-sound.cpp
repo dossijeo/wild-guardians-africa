@@ -1,3 +1,4 @@
+#include "resources/sdl-root.h"
 #include "audio/sdl-clip.h"
 #include "defense-sound.h"
 #include <algorithm>
@@ -129,7 +130,7 @@ void DefenseSound::open(float gain) {
     p.gain = std::isfinite(gain) ? std::clamp(gain, 0.f, 1.f) : 0.f;
     if (!p.active) {
         if (!p.thread.joinable()) {
-            const char *b = SDL_GetBasePath();
+            const char *b = wild::resource::basePath();
             p.base = b ? std::filesystem::u8path(b) : std::filesystem::path{};
             p.stop = false;
             try {

@@ -60,9 +60,23 @@ int main() {
     check(fs::is_empty(staging.root / "slots"));
     {
         auto prepared = staging.prepareImport(file);
-        check(prepared->preview().id == id);
+        check(prepared->preview().id == id && prepared->staged());
+        rejects([&] { prepared->publish(); });
+        auto trial = prepared->take();
+        check(trial.id == id && trial.snapshot == p.load(id).snapshot);
+        check(staging.list(damaged).empty() && !damaged);
+        rejects([&] { prepared->take(); });
     }
     check(fs::is_empty(staging.root / "slots"));
+    {
+        Profile accepted{temp / "accepted"};
+        auto prepared = accepted.prepareImport(file);
+        auto trial = prepared->take();
+        prepared->publish();
+        check(!prepared->staged() && accepted.load(id).snapshot == trial.snapshot);
+        rejects([&] { prepared->publish(); });
+        check(!accepted.prepareImport(file)->staged());
+    }
     {
         auto prepared = staging.prepareImport(file);
         auto conflict = staging.root / "slots" / file.filename();

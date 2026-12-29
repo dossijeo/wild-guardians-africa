@@ -1,4 +1,5 @@
 #pragma once
+#include "resources/layout.h"
 #include "gameplay-music-selection.h"
 #include <SDL3/SDL.h>
 #include "audio/clip.h"
@@ -84,9 +85,10 @@ class Library {
   public:
     explicit Library(const std::filesystem::path &directory) {
         const auto path = directory / "cortes.json";
-        if (std::filesystem::file_size(path) > 1024 * 1024)
+        auto input = wild::resource::locate(path).stream(true);
+        if (input && input.tellg() > 1024 * 1024)
             throw std::runtime_error("oversized cue manifest");
-        std::ifstream input(path);
+        if (!input.seekg(0)) throw std::runtime_error("cue manifest unavailable");
         const auto root = nlohmann::json::parse(input);
         if (root.at("version") != 1 || root.at("canales") != 2 || root.at("sample_rate") != 48000 ||
             root.at("formato") != "Ogg Opus" || root.at("bpm").at("A") != bpm('a') ||

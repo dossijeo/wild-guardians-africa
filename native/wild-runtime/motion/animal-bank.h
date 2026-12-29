@@ -1,6 +1,7 @@
 #pragma once
 #include "animal-sampler.h"
 #include "animal-motion.h"
+#include "../resources/layout.h"
 #include "../campaign-loader.h"
 #include <array>
 #include <cstdio>
@@ -75,7 +76,7 @@ class AnimalBank {
     void open(const std::filesystem::path &directory) {
         if (stopped_)
             throw std::logic_error("AnimalBank shut down");
-        if (!directory.is_absolute())
+        if (!wild::resource::motionDirectory(directory))
             throw std::invalid_argument("Motion directory must be absolute");
         close();
         dir_ = directory;

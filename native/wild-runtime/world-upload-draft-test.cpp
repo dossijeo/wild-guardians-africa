@@ -77,7 +77,7 @@ int main() {
         size_t offset = 0;
         for (size_t i = 0; i < chain.size(); ++i) {
             auto &mip = chain[i];
-            assert(mip.item.mip == i && mip.item.kind == UploadItem::Kind::BC7);
+            assert(mip.item.mip == i && mip.item.kind == UploadItem::Kind::Blocks);
             assert(mip.keepAlive == chain.front().keepAlive && mip.bytes == start + offset);
             offset += mip.size;
         }
@@ -94,6 +94,35 @@ int main() {
             const auto &s = batch.slices.front();
             assert(s.firstRow == j && s.rows == 1 && s.rowBytes == 512 && s.sourceOffset == j * 512);
         }
+    }
+    // Vulkan accepts partial blocks at the texture boundary. A split
+    // transfer must still start at a whole block row for every mip.
+    for (uint32_t k : {5u, 6u}) {
+        int target = 0;
+        const wild::texture::Level image{1024, 1024, k};
+        std::vector<WorldUploadPayload> chain;
+        addWorldTexture(chain, std::vector<uint8_t>(image.chain()), 1024, 1024, &target, true, k);
+        assert(chain.size() == image.levels() && chain.back().size == 16);
+        auto level = image;
+        for (const auto &p : chain) {
+            assert(p.size == level.bytes() && p.item.rowBytes() == level.row());
+            assert(p.item.rows() == level.rows() && p.item.block == k);
+            UploadPlan plan({p.item});
+            uint64_t cursor = 0;
+            for (;;) {
+                auto batch = plan.next(8192);
+                for (auto &slice : batch.slices) {
+                    assert(slice.sourceOffset == cursor && slice.rowPitch % 256 == 0);
+                    cursor += uint64_t(slice.rows) * slice.rowBytes;
+                }
+                if (batch.done) break;
+            }
+            assert(cursor == p.size);
+            level = level.next();
+        }
+        chain.clear();
+        addWorldTexture(chain, std::vector<uint8_t>(image.bytes()), 1024, 1024, &target, true, k, true);
+        assert(chain.size() == 1 && chain.front().size == image.bytes());
     }
     Fake gpu;
     End end;

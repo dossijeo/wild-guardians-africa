@@ -51,9 +51,10 @@ class Slice final : public std::streambuf {
         while (n) result = (result << 8) | b[--n];
         return result;
     }
-    bool locate(uint64_t size, const std::string &key) {
+    bool locate(uint64_t size, const std::string &key, Offset origin) {
+        length = 0; // A valid directory need not contain the requested member.
         unsigned char h[24];
-        if (!file.read(reinterpret_cast<char *>(h), sizeof h) || le(h,4) != 0x31535257 ||
+        if (size < sizeof h || !file.read(reinterpret_cast<char *>(h), sizeof h) || le(h,4) != 0x31535257 ||
             le(h+12,4) != 0 || le(h+16) != size || size > 9007199254740991ull) return false;
         const auto count = le(h+4,4), end = le(h+8,4);
         if (!count || count > 65535 || end < 24 + count*18 || end > 24 + count*144 || end > size)
@@ -76,7 +77,7 @@ class Slice final : public std::streambuf {
             if (name <= previous || name[0] == '.' || name[0] == '-') return false;
             previous = name;
             if (name == key) {
-                start = Offset(offset);
+                start = origin + Offset(offset);
                 length = Offset(span);
             }
             for (char &c : name) {
@@ -102,8 +103,8 @@ class Slice final : public std::streambuf {
                 cached->length > size - cached->start) return false;
             start = cached->start;
             length = cached->length;
-        } else if (key.empty()) length = size;
-        else if (!file.seekg(0) || !locate(uint64_t(size), key)) {
+        } else length = size;
+        if (!key.empty() && (!file.seekg(start) || !locate(uint64_t(length), key, start))) {
             length = 0;
             return false;
         }
@@ -119,9 +120,10 @@ class Input final : public std::istream {
     Input(const std::filesystem::path &path, const Region &cached) : std::istream(nullptr) {
         if (slice.open(path, {}, false, &cached)) rdbuf(&slice);
     }
-    Input(const std::filesystem::path &path, const std::string &key, bool atEnd = false)
+    Input(const std::filesystem::path &path, const std::string &key, bool atEnd = false,
+          const Region *outer = nullptr)
         : std::istream(nullptr) {
-        if (slice.open(path, key, atEnd)) rdbuf(&slice);
+        if (slice.open(path, key, atEnd, outer)) rdbuf(&slice);
     }
 };
 } // namespace wild::resource

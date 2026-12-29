@@ -43,10 +43,10 @@ class SDLUploadDriver final : public UploadDriver {
             SDL_GPUTextureTransferInfo source{};
             source.transfer_buffer = transfer;
             source.offset = Uint32(slice.transferOffset);
-            source.pixels_per_row = slice.rowPitch / 4;
-            const bool bc = item.kind == UploadItem::Kind::BC7;
+            const bool bc = item.kind == UploadItem::Kind::Blocks;
             const bool physical = bc && wild::texture::physicalBlockExtent(device);
-            const uint32_t scale = bc ? 4 : 1;
+            const uint32_t scale = bc ? item.block : 1;
+            source.pixels_per_row = bc ? slice.rowPitch / 16 * scale : slice.rowPitch / 4;
             source.rows_per_layer = slice.rows * scale;
             SDL_GPUTextureRegion dest{};
             dest.texture = static_cast<SDL_GPUTexture *>(target);

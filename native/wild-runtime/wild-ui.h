@@ -7,6 +7,10 @@
 #include <cstdint>
 #ifndef __EMSCRIPTEN__
 #include "ui-renderer.h"
+#ifdef WILD_ASTC_TEXTURES
+#include "block-texture-sdl.h"
+#endif
+#include "resources/sdl-root.h"
 #endif
 #include <algorithm>
 #include <array>
@@ -33,34 +37,36 @@ struct WildUI {
     static constexpr uint32_t photoWidth = wild::preview::width, photoHeight = wild::preview::height,
                               photoCount = wild::preview::count;
     uint32_t photoY = 0;
-    std::array<std::string, photoCount> photoIds{};
-    const uint8_t *reservePhotos(const uint8_t *rgba) {
-        if (!rgba || width < photoCount * photoWidth || photoY) return rgba;
-        if (rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
-        photoY = height;
-        height += photoHeight;
-        pixels.resize(size_t(width) * height * 4);
-        return pixels.data();
-    }
     // A PNG writer may finish after Continue first requested the row.
     void refreshMissingPhotos() {
         for (auto &id : photoIds)
             if (!id.empty() && !entries.count("save-" + id)) id.clear();
     }
+    bool astc = false;
+    uint32_t photoScale() const { return astc ? 4 : 1; }
+    std::array<std::string, photoCount> photoIds{};
+    const uint8_t *reservePhotos(const uint8_t *rgba) {
+        if (!rgba || width < photoCount * photoWidth * photoScale() || photoY) return rgba;
+        if (!astc && rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
+        photoY = height;
+        height += photoHeight * photoScale();
+        pixels.resize(size_t(width) * height * (astc ? 1 : 4));
+        return pixels.data();
+    }
     void bindPhoto(unsigned index, const std::string &id, bool ready) {
         if (!photoY || index >= photoCount) return;
         const auto old = entries.find("save-" + photoIds[index]);
-        if (old != entries.end() && old->second.x == index * photoWidth) entries.erase(old);
+        if (old != entries.end() && old->second.x == index * photoWidth * photoScale()) entries.erase(old);
         photoIds[index] = id;
         if (ready && !id.empty())
-            entries["save-" + id] = {index * photoWidth, photoY, photoWidth, photoHeight, 0, 0, 0};
+            entries["save-" + id] = {index * photoWidth * photoScale(), photoY, photoWidth * photoScale(), photoHeight * photoScale(), 0, 0, 0};
     }
 
 #ifndef __EMSCRIPTEN__
-    bool load(bool photos = false) {
-        const char* base = SDL_GetBasePath();
+    bool load(bool photos = false, SDL_GPUDevice *device = nullptr) {
+        const char* base = wild::resource::basePath();
         if (!base) return false;
-        std::ifstream file(std::filesystem::u8path(base) / "wild-ui.wgu", std::ios::binary | std::ios::ate);
+        auto file = wild::resource::locate(std::filesystem::u8path(base) / "wild-ui.wgu").stream(true);
         if (!file) return SDL_SetError("No se pudo abrir wild-ui.wgu junto al ejecutable");
         const auto size = file.tellg();
         if (size < 20 || size > 100 * 1024 * 1024) return SDL_SetError("Tamaño de atlas inválido");
@@ -75,8 +81,18 @@ struct WildUI {
                                   "culture2",     "culture3",  "culture4"};
         const auto* rgba = parseAtlas(data.data(), data.size(), required, SDL_SetError);
         if (!rgba) return false;
-        if (photos) rgba = reservePhotos(rgba);
-        if (rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
+#ifdef WILD_ASTC_TEXTURES
+        if (astc && (!device || !wild::texture::canSampleAstc(device, 4, false) ||
+                     (photos && (width < photoCount * photoWidth * 4 || height + photoHeight * 4 > 4096)))) {
+            pixels = wild::texture::expandAstc(pixels.data(), {width, height});
+            astc = false;
+            rgba = pixels.data();
+        }
+#else
+        (void)device;
+#endif
+        if (photos) reservePhotos(rgba);
+        else if (rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
         return true;
     }
 #endif
@@ -99,14 +115,17 @@ struct WildUI {
             return value;
         };
         const bool packed = u32(4) == 2;
-        if (std::memcmp(data, "WGUI", 4) || (!packed && u32(4) != 1))
+#ifdef WILD_ASTC_TEXTURES
+        astc = u32(4) == 3;
+#endif
+        if (std::memcmp(data, "WGUI", 4) || (!packed && !astc && u32(4) != 1))
             return fail("Versión de atlas incompatible");
         width = u32(8);
         height = u32(12);
         const uint32_t count = u32(16);
         const uint64_t pixelBytes = uint64_t(width) * height * 4, offset = 20ull + uint64_t(count) * 64;
         if (!width || !height || width > 4096 || height > 4096 || count > 10000 ||
-            offset >= size || (!packed && offset + pixelBytes != size))
+            (astc && (width % 4 || height % 4)) || offset >= size || (!packed && offset + (astc ? pixelBytes / 4 : pixelBytes) != size))
             return fail("Cabecera de atlas inválida");
         entries.clear();
         for (uint32_t i = 0; i < count; ++i) {
@@ -139,6 +158,11 @@ struct WildUI {
                 if (!validGlyph(cp)) return fail("Atlas sin glifo válido %c%u", prefix, cp);
             for (uint32_t cp : extra)
                 if (!validGlyph(cp)) return fail("Atlas sin glifo válido %c%u", prefix, cp);
+        }
+        if (astc) {
+            if (width % 4 || height % 4) return fail("Invalid ASTC atlas dimensions");
+            pixels.assign(data + offset, data + size);
+            return pixels.data();
         }
         if (packed) {
             if (!decodeAtlas(pixels, size_t(width) * height, data + offset, size - size_t(offset)))

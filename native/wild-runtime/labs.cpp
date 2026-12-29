@@ -2,9 +2,17 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "platform/private-file.h"
+#endif
+#include "resources/sdl-root.h"
 #include "labs.h"
-#include "wild-ui.h"
+#ifdef WILD_ASTC_TEXTURES
+#include "block-texture-sdl.h"
+#endif
+#include "ui-space.h"
 #include "shader-library.h"
 #include <json.hpp>
 #include <algorithm>
@@ -90,6 +98,7 @@ struct WildLabs::Impl {
     };
     struct Texture {
         Uint32 w = 0, h = 0, offset = 0, size = 0;
+        bool astc = false;
         SDL_GPUTexture *gpu = nullptr;
     };
     struct Button {
@@ -167,10 +176,10 @@ struct WildLabs::Impl {
 };
 
 bool WildLabs::Impl::load() {
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base)
         return false;
-    std::ifstream file(std::filesystem::u8path(base) / "wild-labs.wgl", std::ios::binary | std::ios::ate);
+    auto file = wild::resource::locate(std::filesystem::u8path(base) / "wild-labs.wgl").stream(true);
     if (!file)
         return SDL_SetError("No se pudo abrir wild-labs.wgl");
     auto length = file.tellg();
@@ -217,7 +226,21 @@ bool WildLabs::Impl::load() {
         return SDL_SetError("Geometría WGL demasiado grande");
     for (uint32_t i = 0; i < texCount; i++) {
         wild::wgl::ImageSpan image;
+#ifdef WILD_ASTC_TEXTURES
+        if (!table.image(data.data(), i, image, [&](uint32_t off) { return data.data() + off; }) ||
+            image.astc != 4 || image.w > 1024 || image.h > 1024 || image.offset % 16)
+            return SDL_SetError("Invalid ASTC lab image");
+        textures[i].astc = wild::texture::canSampleAstc(gpu, 4, false);
+        if (!textures[i].astc) {
+            auto rgba = wild::texture::expandAstc(data.data() + image.offset, {image.w, image.h});
+            if (data.size() + rgba.size() > 256u * 1024 * 1024) return SDL_SetError("Lab too large");
+            image.offset = Uint32(data.size());
+            image.bytes = Uint32(rgba.size());
+            data.insert(data.end(), rgba.begin(), rgba.end());
+        }
+#else
         if (!table.rgba(data.data(), i, image)) return SDL_SetError("Textura WGL inválida");
+#endif
         auto &t = textures[i];
         t.w = image.w;
         t.h = image.h;
@@ -242,6 +265,12 @@ bool WildLabs::Impl::load() {
         c.height = t.h;
         c.layer_count_or_depth = 1;
         c.num_levels = 1;
+#ifdef WILD_ASTC_TEXTURES
+        if (t.astc) {
+            c.format = SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM;
+            c.num_levels = wild::texture::Level{t.w, t.h}.levels();
+        }
+#endif
         c.sample_count = SDL_GPU_SAMPLECOUNT_1;
         t.gpu = SDL_CreateGPUTexture(gpu, &c);
         if (!t.gpu)
@@ -280,6 +309,12 @@ bool WildLabs::Impl::load() {
         SDL_UploadToGPUBuffer(copy, &src, &dst, false);
     }
     for (const auto &t : textures) {
+#ifdef WILD_ASTC_TEXTURES
+        if (t.astc) {
+            wild::texture::uploadAstc4(copy, transfer, t.offset, t.gpu, {t.w, t.h});
+            continue;
+        }
+#endif
         SDL_GPUTextureTransferInfo src{};
         src.transfer_buffer = transfer;
         src.offset = t.offset;
@@ -466,6 +501,7 @@ int cropStage(float growth) {
 
 bool WildLabs::Impl::atomicWrite(const std::filesystem::path &destination, const std::string &bytes) {
     // A unique sibling and an atomic same-volume replace preserve the old file on failure.
+#ifdef _WIN32
     const auto temp = destination.wstring() + L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
                       std::to_wstring(SDL_GetTicksNS());
     HANDLE handle =
@@ -484,6 +520,14 @@ bool WildLabs::Impl::atomicWrite(const std::filesystem::path &destination, const
     if (!ok)
         DeleteFileW(temp.c_str());
     return ok;
+#else
+    try {
+        wild::platform::replacePrivateFile(destination, bytes);
+        return true;
+    } catch (const std::exception &) {
+        return false;
+    }
+#endif
 }
 void WildLabs::Impl::savePreferences() {
     if (storageDir.empty())
@@ -720,11 +764,18 @@ void WildLabs::Impl::layout(int w, int h) {
     buttons.push_back({"zoom-out", "-", margin, 70, zoomSize, zoomSize});
     buttons.push_back({"zoom-in", "+", margin + zoomSize + gap, 70, zoomSize, zoomSize});
     const float utilityW = std::clamp(width * .10f, 54.f, 94.f);
-    const float start = width - margin - (utilityW * 3 + gap * 2);
+#ifdef SDL_PLATFORM_ANDROID
+    // SDLActivity already owns an immersive surface.
+    constexpr int utilityCount = 2;
+#else
+    constexpr int utilityCount = 3;
+#endif
+    const float start = width - margin - (utilityW * utilityCount + gap * (utilityCount - 1));
     buttons.push_back({"save", english ? "Save" : "Guardar", start, 70, utilityW, zoomSize});
     buttons.push_back({"load", english ? "Load" : "Cargar", start + utilityW + gap, 70, utilityW, zoomSize});
-    buttons.push_back(
-        {"fullscreen", english ? "Full" : "Pantalla", start + 2 * (utilityW + gap), 70, utilityW, zoomSize});
+    if (utilityCount == 3)
+        buttons.push_back({"fullscreen", english ? "Full" : "Pantalla",
+                           start + 2 * (utilityW + gap), 70, utilityW, zoomSize});
     const float freeStart = margin + 2 * (zoomSize + gap);
     if (kind == "walls" && start - freeStart >= utilityW + gap) {
         buttons.push_back({"tool", wallDraw ? (english ? "Orbit" : "Orbitar") : (english ? "Draw" : "Trazar"),
@@ -1309,7 +1360,11 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
     }
     const float delta = std::clamp(dt, 0.f, .1f);
     p.advance(delta);
-    p.layout(w, h);
+    wild::engine::UiSpace space;
+    space.resize(w, h, true);
+    const size_t firstVertex = ui.vertices.size();
+    const int uiW = space.width, uiH = space.height;
+    p.layout(uiW, uiH);
     const char *heading = p.kind == "crops" ? (p.english ? "Crop laboratory" : "Laboratorio de cultivos")
                           : p.kind == "walls"
                               ? (p.english ? "Bastion laboratory" : "Laboratorio Bastión")
@@ -1318,8 +1373,8 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
                           : p.kind == "walls" ? walls[p.choice]
                                               : houses[p.choice];
     // A simple translucent bar avoids stretching the decorative dialog artwork.
-    ui.sprite("white", 0, 0, float(w), 64, 0x211108e8);
-    ui.text(heading, float(w) * .5f, 28, 22, float(w) - 32, 0xfff4d2ff, true);
+    ui.sprite("white", 0, 0, float(uiW), 64, 0x211108e8);
+    ui.text(heading, float(uiW) * .5f, 28, 22, float(uiW) - 32, 0xfff4d2ff, true);
     std::string info = label(current, p.english);
     if (p.kind == "crops")
         info += (p.english ? " · Growth " : " · Crecimiento ") + std::to_string(int(p.growth * 100)) + "%";
@@ -1327,13 +1382,13 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
         info += (p.english ? " · Condition " : " · Estado ") + std::to_string(p.wallState + 1) + "/4";
     else
         info += (p.english ? " · Damage " : " · Daño ") + std::to_string(int(p.visualDamage * 100)) + "%";
-    ui.text(info, float(w) * .5f, 52, 16, float(w) - 32, 0xfff4d2ff, false);
+    ui.text(info, float(uiW) * .5f, 52, 16, float(uiW) - 32, 0xfff4d2ff, false);
     if (!p.notice.empty() && p.confirmation.empty())
-        ui.text(p.notice, float(w) * .5f, 125, 16, float(w) - 32, 0xfff4d2ff, false);
+        ui.text(p.notice, float(uiW) * .5f, 125, 16, float(uiW) - 32, 0xfff4d2ff, false);
     if (!p.confirmation.empty()) {
-        const float dialogW = std::min(float(w) - 16, 480.f), left = (w - dialogW) * .5f,
-                    top = (h - 160.f) * .5f;
-        ui.sprite("white", 0, 0, float(w), float(h), 0x000000b0);
+        const float dialogW = std::min(float(uiW) - 16, 480.f), left = (uiW - dialogW) * .5f,
+                    top = (uiH - 160.f) * .5f;
+        ui.sprite("white", 0, 0, float(uiW), float(uiH), 0x000000b0);
         ui.sprite("panel", left, top, dialogW, 160, 0xffffffff);
         const std::string question =
             p.confirmation == "save"
@@ -1341,7 +1396,7 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
             : p.confirmation == "load"
                 ? (p.english ? "Replace the current scene?" : "¿Sustituir la escena actual?")
                 : (p.english ? "Clear the current scene?" : "¿Vaciar la escena actual?");
-        ui.text(question, float(w) * .5f, top + 53, 20, dialogW - 30, 0xfff4d2ff, false);
+        ui.text(question, float(uiW) * .5f, top + 53, 20, dialogW - 30, 0xfff4d2ff, false);
     }
     for (size_t i = 0; i < p.buttons.size(); ++i) {
         const auto &b = p.buttons[i];
@@ -1351,6 +1406,10 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
         ui.text(b.label, b.x + b.w * .5f, b.y + b.h * .5f, std::min(19.f, b.h * .42f), b.w * .9f, 0xfff4d2ff,
                 false);
     }
+    space.apply(ui, firstVertex);
+    // Keep ray picking and the offscreen target in native pixels.
+    for (auto &button : p.buttons)
+        button = space.physical(std::move(button));
     SDL_GPUColorTargetInfo color{};
     color.texture = p.color;
     color.load_op = SDL_GPU_LOADOP_CLEAR;
