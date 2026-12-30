@@ -1360,6 +1360,52 @@ static void beasts(const fs::path& path) {
             check(out==draw.batch() && calls==allocation_test::calls,"Retarget did not settle or allocated");
             clock+=1;
         }
+    // A confirmed upward strike can carry the walk bearing into its
+    // wind-up. Tiny turns and late disclosures keep the published aim.
+    {
+        const auto saved=actors;
+        for(float arc:{.79f,-.79f,.01f})for(float age:{0.f,.039f,.08f}) {
+            links->clear();draw.clear();
+            for(auto &a:actors){
+                a.clip="walk";a.stance=State::none;a.gaitSample=-1;a.time=.21f;a.yaw=2.98f;
+            }
+            show(24.);
+            const auto calls=allocation_test::calls;
+            for(auto &a:actors){
+                a.clip="Charged_Upward_Slash";a.time=age;
+                a.yaw=std::remainder(2.98f+arc,6.2831853f);
+            }
+            auto *seen=show(24.04);
+            check(seen && seen->used()==original.size(),"Strike palette");
+            std::memcpy(original.data(),seen->data(),original.size()*64);
+            seen=show(24.04);
+            check(seen && !std::memcmp(original.data(),seen->data(),original.size()*64),"Paused wind-up moved");
+            for(auto &a:actors)a.time=.10f;
+            show(24.14-age);
+            for(auto &a:actors)a.time=.20f;
+            check(canonical(24.24-age) && calls==allocation_test::calls,"Wind-up delayed aim or allocated");
+            for(auto &a:actors)a.time=age;
+            links->clear();draw.clear();
+            for(auto &a:actors){a.clip="walk";a.time=.21f;}
+            show(25.);
+            for(auto &a:actors){a.clip="Charged_Upward_Slash";a.time=age;}
+            seen=show(25.04);
+            for(size_t i=0;i<actors.size();++i) {
+                const auto k=seen->offset(i);
+                const auto &p=original[k].v,&q=seen->data()[k].v;
+                float cross=0,dot=0;
+                for(int j:{0,4,8}) {
+                    cross+=p[j+2]*q[j]-p[j]*q[j+2];
+                    dot+=p[j]*q[j]+p[j+2]*q[j+2];
+                }
+                const float delta=std::abs(std::atan2(cross,dot));
+                const bool active=arc>.02f && age<=.04f &&
+                    (actors[i].model=="warthog" || actors[i].model=="hyena");
+                check(active ? delta>.6f && delta<.8f : delta<.0001f,"Wrong approach turn");
+            }
+        }
+        actors=saved;
+    }
     // The two wave132 boars entered Weapon_Combo on opposite arcs.
     // Compare against a straight approach at each identical local pose.
     for (float walk : {.13f,.723f}) for (float arc : {-2.80581f,2.46526f,3.1414f,-3.1414f}) for (float late : {0.f,.04f}) {

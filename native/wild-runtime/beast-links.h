@@ -499,6 +499,13 @@ class BeastLinks {
             s.pivot = kind == 3 && travelling && prev == Clip::walk && clip == Clip::combo &&
                       actor.time == 0 && !s.span && !residual && distance2 < .01f &&
                       s.last.phase >= .65f && s.last.phase <= .95f;
+            // Carry the last walk bearing through the opening of a fresh upward strike.
+            if ((kind==2 || kind==3) && travelling && prev==Clip::walk && clip==Clip::charge &&
+                actor.time<=.040001f && !s.span && !residual && distance2<.01f) {
+                // Both clips plant the right foot while the left swings.
+                const double cycle=animation::actionDuration(actor.model,"Walking");
+                s.pivot=s.last.phase>cycle*.10 && s.last.phase<cycle*(kind==3 ? .29 : .26);
+            }
             const auto &sourceKey=(prev==Clip::walk && s.span && now-s.start<=.050001) ? s.from : s.last;
             const bool unwind=kind==5 && clip==Clip::run && actor.stance==State::leave &&
                 sourceKey.clip==Clip::slash && sourceKey.phase+.05>=animation::actionDuration(actor.model,names[unsigned(Clip::slash)]);
@@ -566,14 +573,25 @@ class BeastLinks {
         }
         // The view can still be interpolating yaw after phase zero. Track
         // the continuous arc from the held walk across the +/-pi seam.
-        // The existing combo blend retires it at the original deadline.
+        // The existing attack blend retires it at the original deadline.
         if (s.pivot && s.span && (change || key.heading != s.last.heading)) {
-            // The authored wind-up already turns the hips about -76 degrees.
+            // The authored boar combo already turns the hips about -76 degrees.
             // Only counter that turn on the trailing step. Adding to it drags
             // the planted hoof. Decide on the first nonzero heading sample.
             const float delta=std::remainder(s.from.heading-key.heading-s.turn,6.2831853f);
             if (!s.turn && delta>0) s.pivot=false;
-            else s.turn+=delta;
+            else if (clip==Clip::charge) {
+                // Ease in and out of the support and leave larger changes of
+                // aim with the attack. Recompute from the held walk at each yaw.
+                const float phase=s.from.phase/float(animation::actionDuration(actor.model,"Walking"));
+                const float release=kind==3 ? (.29f-phase)/.04f : (.26f-phase)/.03f;
+                const float w=std::clamp(std::min((phase-.10f)/.05f,release),0.f,1.f);
+                const float arc=std::clamp(s.turn+delta,-.85f,0.f);
+                const float a=std::clamp((-arc-.0174533f)/.0349066f,0.f,1.f);
+                // Fade the correction as the approach becomes a reversal.
+                const float v=std::clamp((3.14159265f+s.turn+delta)/.78539816f,0.f,1.f);
+                s.turn=arc*w*w*(3-2*w)*a*a*(3-2*a)*v*v*(3-2*v);
+            } else s.turn+=delta;
         }
         s.at = now;
         s.last = key;
@@ -902,7 +920,7 @@ class BeastLinks {
                     for (int k = 0; k < 10; ++k)
                         anchor[j][k] = float(local[j].v[k]);
                 // Match the precision of a repeated draw at the same clock.
-                if (turningRetreat(s) ||
+                if (turningRetreat(s) || s.last.clip==Clip::charge ||
                     (s.last.clip == Clip::walk && s.from.clip == Clip::combo && s.turn))
                     for (size_t j = 0; j < n; ++j)
                         for (int k = 0; k < 10; ++k)

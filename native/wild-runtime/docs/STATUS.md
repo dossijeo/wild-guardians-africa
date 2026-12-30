@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**392 · Inicio de ataque de la hiena y el facóquero.** Al pasar de caminar al golpe ascendente con el pie derecho apoyado y el izquierdo en el aire, el cuerpo gira durante la preparación del golpe. El objetivo, el instante de impacto y la trayectoria de la partida se conservan. Se igualó la precisión de las poses de las cinco especies para que la pausa mantenga la postura inicial.
+
+En Windows se compararon 156 pares de imágenes desde dos ángulos, a intervalos de 17 y 40 ms. Las 52 parejas de la entrada recta fueron idénticas. Aún se aprecia algo de deslizamiento en el apoyo. La comparación visual en Android físico queda pendiente.
+
 **390–391 · Retirada del rinoceronte.** Tras el golpe de derecha, si el rinoceronte da media vuelta al iniciar la retirada sobre el apoyo central, la animación deshace el giro de la cadera por el recorrido corto. El rumbo de la partida se conserva. Si la orden llega durante una pausa, la pose anterior se mantiene hasta el primer avance.
 
 En Windows se compararon dos ángulos con intervalos de 17 y 40 ms. Queda algo de deslizamiento en el primer apoyo. La prueba de vista ahora compila el bloque de animales nativos y distingue ambos sentidos de la media vuelta de los giros de ±3,14 radianes. Pendiente el contraste visual en Android físico.
