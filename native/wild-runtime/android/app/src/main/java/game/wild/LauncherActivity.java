@@ -25,6 +25,25 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 // SDL owns the menu, input and world. Java only supplies Android delivery and playback.
 public final class LauncherActivity extends SDLActivity implements PackDelivery.View {
+    private boolean loadedTouchRuntime;
+    @Override public void loadLibraries() {
+        super.loadLibraries();
+        loadedTouchRuntime = true;
+    }
+
+    private static native boolean markTouchPacket(boolean begin);
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (!loadedTouchRuntime || e.getActionMasked() != android.view.MotionEvent.ACTION_MOVE ||
+                e.getPointerCount() != 2 || !markTouchPacket(true))
+            return super.dispatchTouchEvent(e);
+        try {
+            return super.dispatchTouchEvent(e);
+        } finally {
+            markTouchPacket(false);
+        }
+    }
+
     private static final int GOLD = 0xfff6c875;
     private static final int INK = 0xff151611;
     private final ConcurrentLinkedQueue<String[]> events = new ConcurrentLinkedQueue<>();

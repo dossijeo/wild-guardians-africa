@@ -15,6 +15,19 @@
 #include "frame-report.h"
 #endif
 
+#ifdef __ANDROID__
+#include "touch-packet.h"
+static std::atomic<Uint32> motionMarker{0};
+extern "C" JNIEXPORT jboolean JNICALL
+Java_game_wild_LauncherActivity_markTouchPacket(JNIEnv *, jclass, jboolean begin) {
+    SDL_Event e{};
+    e.type = motionMarker.load();
+    if (!e.type) return JNI_FALSE;
+    e.user.code = begin ? 1 : 0;
+    return SDL_PushEvent(&e) ? JNI_TRUE : JNI_FALSE;
+}
+#endif
+
 namespace {
 using namespace wild::engine;
 void check(bool valid) {
@@ -69,6 +82,9 @@ class Runtime {
 
   public:
     ~Runtime() {
+#ifdef __ANDROID__
+        motionMarker.store(0);
+#endif
         if (watching) SDL_RemoveEventWatch(Lifecycle::observe, &events);
         if (device) {
             SDL_WaitForGPUIdle(device);
@@ -137,12 +153,19 @@ class Runtime {
 #ifdef __ANDROID__
         bool paused = false;
         FrameReport report;
+        TouchPacket touchPacket;
+        const Uint32 marker = SDL_RegisterEvents(1);
+        motionMarker.store(marker);
+        const auto deliver = [&](SDL_Event &motion) { view.event(motion); };
         unsigned surfaceRetries = 0;
 #endif
         FieldGamepad fieldPad;
         while (!events.terminating.load()) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
+#ifdef __ANDROID__
+                if (touchPacket.handle(e, marker, deliver)) continue;
+#endif
                 fieldPad.device(e);
                 if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return;
                 if (e.type == SDL_EVENT_WINDOW_MINIMIZED || e.type == SDL_EVENT_WINDOW_HIDDEN) hidden = true;
@@ -156,6 +179,9 @@ class Runtime {
                 if (e.type != SDL_EVENT_LOW_MEMORY) view.event(e);
                 if (view.exiting()) return;
             }
+#ifdef __ANDROID__
+            touchPacket.endPoll(deliver);
+#endif
             if (events.lowMemory.exchange(false)) {
                 SDL_Event pressure{};
                 pressure.type = SDL_EVENT_LOW_MEMORY;

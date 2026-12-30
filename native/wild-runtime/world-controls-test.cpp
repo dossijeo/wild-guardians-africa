@@ -1,5 +1,6 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
+#include "portable/touch-packet.h"
 #include "ui-space.h"
 #include "tutorial-panel.h"
 #include "hud-defense.h"
@@ -9,6 +10,7 @@
 #include "webgpu/action-hud.h"
 #include <cmath>
 #include <cstdio>
+#include <vector>
 float WorldFrame::heightAt(float x, float z) const {
     return 2.f + .1f * x + .05f * z + ((x > 13 && x < 18) ? 20.f : 0.f);
 }
@@ -24,6 +26,43 @@ static void key(WorldControls &c, SDL_Keycode k, bool down = true) {
     e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     e.key.key = k;
     c.event(e);
+}
+static void touchPackets() {
+    wild::engine::TouchPacket packet;
+    constexpr Uint32 marker = SDL_EVENT_USER + 1;
+    std::vector<SDL_FingerID> delivered;
+    auto emit = [&](const SDL_Event &event) { delivered.push_back(event.tfinger.fingerID); };
+    auto send = [&](Uint32 type, int id) {
+        SDL_Event event{};
+        event.type = type;
+        if (type == marker) event.user.code = id;
+        else event.tfinger.fingerID = id;
+        if (!packet.handle(event, marker, emit)) emit(event);
+    };
+    send(marker, 1);
+    send(SDL_EVENT_FINGER_MOTION, 7);
+    packet.endPoll(emit);
+    check(delivered.empty(), "split drag must not draw a one-finger pinch");
+    send(SDL_EVENT_FINGER_MOTION, 9);
+    send(marker, 0);
+    packet.endPoll(emit);
+    check(delivered == std::vector<SDL_FingerID>{7, 9}, "drag pair delivered together in order");
+    delivered.clear();
+    send(marker, 1);
+    send(SDL_EVENT_FINGER_MOTION, 7);
+    send(marker, 0);
+    check(delivered.size() == 1, "stationary second finger does not hold a move");
+    send(marker, 1);
+    send(SDL_EVENT_FINGER_MOTION, 9);
+    packet.endPoll(emit);
+    packet.endPoll(emit);
+    check(delivered == std::vector<SDL_FingerID>{7, 9}, "missing packet end cannot stall input");
+    delivered.clear();
+    send(marker, 1);
+    send(SDL_EVENT_FINGER_MOTION, 7);
+    send(SDL_EVENT_FINGER_UP, 9);
+    send(SDL_EVENT_FINGER_MOTION, 7);
+    check(delivered == std::vector<SDL_FingerID>{7, 9, 7}, "release and single-finger motion stay ordered");
 }
 static void terrainPick() {
     WorldCamera cam{3, 0, 4, 0, .68f, 22};
@@ -378,6 +417,7 @@ int main() {
     }
     scaledHud();
     sessionKeyboard();
+    touchPackets();
     terrainPick();
     {
         LiveHud live;
