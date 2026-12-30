@@ -31,7 +31,7 @@ class BeastLinks {
         float phase = 0;
         Inclination head{}, chest{};
         float relax = 0, brace = 0, settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
-        bool step = false, wrapped = false;
+        bool step = false, wrapped = false, paw = false;
     };
     struct Slot {
         uint64_t id = 0;
@@ -298,6 +298,19 @@ class BeastLinks {
                 std::clamp(1. - (remaining - (clip == Clip::run ? .025 : 0.)) / width, 0., 1.);
             key.close = float(u * u * (3 - 2 * u));
         }
+        // Carry the left paw through zero only on a continuing lion stride.
+        // An isolated Walking 0 is also the neutral pose used by a stopped animal.
+        if (kind==1 && travelling && cyclic && clip==Clip::walk && s.last.clip==clip) {
+            if (key.phase<.140f && s.last.paw) {
+                const double step=key.phase-s.last.phase;
+                key.paw=step<0 ? key.wrapped : step<=now-s.at+.0001;
+            }
+            else if (key.close>0 && key.phase>.55f) {
+                const double dt=now-s.at;
+                const double advance=key.phase-s.last.phase;
+                key.paw=(advance==0 && s.last.paw) || (advance>0 && advance<=dt+.0001);
+            }
+        }
         if (s.still >= 0) {
             const double age = now - s.still;
             // Keep the arrival stop intact. Stagger the two leg adjustments by identity.
@@ -438,7 +451,7 @@ class BeastLinks {
         // animal can also lose its path without changing stance. Leave
         // natural loop closures and the native entry stop alone.
         const bool stopping = !wasStill && s.still >= 0 && prev == Clip::walk &&
-                              now >= s.arrivalUntil && s.last.phase > 0 &&
+                              now >= s.arrivalUntil && (s.last.phase > 0 || s.last.paw) &&
                               (previousStance == State::none ||
                                (previousStance == State::pause &&
                                 s.last.phase + (now - s.at) + .001 <
@@ -547,7 +560,7 @@ class BeastLinks {
         s.seen = generation;
         if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
             s.span = 0;
-        return s.span > 0 || s.corner || key.phase != actor.time || (key.wrapped && key.phase>0) || key.close || key.settle || key.brace || key.relax || key.lead || key.drag ||
+        return s.span > 0 || s.corner || key.phase != actor.time || key.paw || (key.wrapped && key.phase>0) || key.close || key.settle || key.brace || key.relax || key.lead || key.drag ||
                (actor.stance == State::none && (key.head.pitch || key.head.yaw || key.head.roll)) ||
                key.chest.pitch ||
                key.chest.yaw || key.chest.roll;
@@ -746,6 +759,38 @@ class BeastLinks {
                     if (!mix(out[j.bone], j.local, j.weight*t*t*(3-2*t))) return false;
             }
         }
+        const auto lionChain=[&]() {
+            const auto &nodes=asset.rig.nodes();
+            const auto &joints=asset.rig.joints();
+            if (joints.size()<=16) return false;
+            const size_t hip=joints[14].node;
+            if (hip+2>=nodes.size() || joints[15].node!=hip+1 || joints[16].node!=hip+2 ||
+                nodes[hip+1].parent!=int(hip) || nodes[hip+2].parent!=int(hip+1) ||
+                !nodes[hip].bone || !nodes[hip+1].bone || !nodes[hip+2].bone) return false;
+            size_t k=0;
+            for (size_t n=0;n<hip;n++) k+=nodes[n].bone;
+            return k==14;
+        };
+        if (key.paw && asset.species=="lion" && asset.rest.size()>16 && lionChain() &&
+            asset.jointNames.size()>16 && asset.jointNames[14]=="LeftUpLeg" &&
+            asset.jointNames[15]=="LeftLeg" && asset.jointNames[16]=="LeftFoot") {
+            // Rotate the femur and shin in opposite directions and undo each
+            // rotation in the child frame to retain the authored paw angle.
+            const double remain=key.phase<.140f ? key.phase/.140 :
+                                (clip.duration()-key.phase)/.140;
+            const double u=std::clamp(1.-remain,0.,1.);
+            const double half=.080*u*u*(3.-2.*u);
+            const auto fold=[](motion::Transform &a, motion::Transform &b, double angle) {
+                const double c=std::cos(angle), s=std::sin(angle);
+                const auto x=a.v, y=b.v;
+                a.v[3]=x[3]*c+x[6]*s; a.v[4]=x[4]*c+x[5]*s;
+                a.v[5]=x[5]*c-x[4]*s; a.v[6]=x[6]*c-x[3]*s;
+                b.v[3]=y[3]*c-y[6]*s; b.v[4]=y[4]*c+y[5]*s;
+                b.v[5]=y[5]*c-y[4]*s; b.v[6]=y[6]*c+y[3]*s;
+            };
+            fold(out[14],out[15],-half);
+            fold(out[15],out[16],1.16*half);
+        }
         if (key.clip == Clip::walk && asset.species == "lion") {
             constexpr auto spine = animation::lionSpine;
             animation::WalkCorrection walk{lion.data(), lion.size(), spine, nullptr};
@@ -774,7 +819,7 @@ class BeastLinks {
         const auto &chain = rigs[s.species - 1].get(resident);
         if (asset.rig.jointCount() != count || count > joints.size() || asset.jointNames.size() != count)
             return false;
-        if (!s.span && !s.corner && s.last.phase == actor.time && !(s.last.wrapped && s.last.phase>0) && !s.last.close && !s.last.settle && !s.last.brace && !s.last.relax) {
+        if (!s.span && !s.corner && s.last.phase == actor.time && !s.last.paw && !(s.last.wrapped && s.last.phase>0) && !s.last.close && !s.last.settle && !s.last.brace && !s.last.relax) {
             std::copy_n(existing, count, joints.data());
             const auto &h = s.last.head;
             if (actor.stance == State::none && (h.pitch || h.yaw || h.roll) &&

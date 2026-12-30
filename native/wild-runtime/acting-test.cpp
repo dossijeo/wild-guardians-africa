@@ -1127,6 +1127,70 @@ static void beasts(const fs::path& path) {
         check(canonical(clock+.04,false),"stride while disabled");
         clock+=1;
     }
+    // A continuous lion walk carries the swinging paw past the loop.
+    {
+        const auto saved=actors;
+        draw.clear(); links->clear();
+        for(auto &a:actors){
+            a.clip="walk"; a.stance=State::none; a.gaitSample=-1; a.yaw=0;
+            a.time=float(animation::actionDuration(a.model,motion::actionName(a.clip)))-.08f;
+        }
+        show(28.);
+        for(auto &a:actors){a.time+=.04f;a.z+=.06f;}
+        show(28.04);
+        const auto calls=allocation_test::calls;
+        for(float t:{0.f,.04f,.08f,.12f}){
+            for(auto &a:actors){a.time=t;a.z+=.06f;}
+            const auto *seen=show(28.08+t);
+            check(seen && seen!=draw.batch(),"missing lion paw lift");
+            for(size_t i=0;i<actors.size();++i) if(actors[i].model=="lion"){
+                const auto *p=seen->data()+seen->offset(i);
+                const auto *q=draw.batch()->data()+draw.batch()->offset(i);
+                if (t==0 || t>.084f) {
+                    check(std::abs(p[14].v[5]-q[14].v[5])+std::abs(p[14].v[6]-q[14].v[6])>.0001f,"missing knee fold");
+                    for(int j:{0,1,2,4,5,6,8,9,10})
+                        check(std::abs(p[16].v[j]-q[16].v[j])<.00001f,"paw orientation changed");
+                }
+            }
+            std::memcpy(original.data(),seen->data(),original.size()*64);
+            seen=show(28.08+t);
+            check(seen && !std::memcmp(original.data(),seen->data(),original.size()*64),"paused lift moved");
+        }
+        for(auto &a:actors){a.time=.16f;a.z+=.06f;}
+        check(canonical(28.24) && calls==allocation_test::calls,"late paw lift or allocation");
+        actors=saved;
+    }
+    // At a natural wrap Walking 0 can have a raised paw. A subsequent
+    // stationary Walking 0 must start the stop from that exact pose.
+    {
+        const auto saved=actors;
+        for(float arc:{0.f,.06f}) {
+            draw.clear(); links->clear();
+            for(auto &a:actors){
+                a.clip="walk"; a.stance=State::none; a.gaitSample=-1; a.yaw=0;
+                a.time=float(animation::actionDuration(a.model,motion::actionName(a.clip)))-.08f;
+            }
+            show(26.);
+            for(auto &a:actors){a.time+=.04f;a.z+=.06f;a.yaw=arc;}
+            show(26.04);
+            for(auto &a:actors){a.time=0;a.z+=.06f;a.yaw=2*arc;}
+            const auto *seen=show(26.08);
+            check(seen && seen!=draw.batch(),"missing wrap before stop");
+            std::memcpy(original.data(),seen->data(),original.size()*64);
+            for(auto &a:actors) a.stance=State::pause;
+            seen=show(26.12);
+            check(seen,"missing stop");
+            for(size_t i=0;i<actors.size();++i) if(actors[i].model=="lion"){
+                float delta=0;
+                for(int j:{14,15,16})for(int k=0;k<16;++k){
+                    auto n=seen->offset(i)+j;
+                    delta=std::max(delta,std::abs(seen->data()[n].v[k]-original[n].v[k]));
+                }
+                check(delta<.00001f,"lion dropped paw on stop");
+            }
+        }
+        actors=saved;
+    }
     // An ordinary start is not a wrap. Keep a paused sample still and release
     // the correction before the first tenth of the new stride.
     {
