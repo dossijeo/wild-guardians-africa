@@ -196,10 +196,27 @@ void straightenWorkerSteps(){
   path[write++]=end.x;path[write++]=end.z;
   path.resize(write);
 }
+// Alternate grid anchors often visit the same corner. Reuse an exact
+// two-leg clearance result only inside this one search with fixed endpoints.
+// No terrain, gate or body decision survives a new query.
+struct CornerChecks {
+  struct Entry {uint32_t x,z;bool clear;};
+  std::array<Entry,64> entries;
+  size_t used=0;
+  bool clear(Point start,Point corner,Point end,bool reuse){
+    if(!reuse)return clearWorld(start,corner)&&clearWorld(corner,end);
+    const auto x=bits(corner.x),z=bits(corner.z);
+    for(size_t i=0;i<used;i++)
+      if(entries[i].x==x&&entries[i].z==z)return entries[i].clear;
+    const bool ok=clearWorld(start,corner)&&clearWorld(corner,end);
+    if(used<entries.size())entries[used++]={x,z,ok};
+    return ok;
+  }
+};
 // A sector path can wrap a building through many grid cells even when one
 // validated corner joins the continuous endpoints. Test only the points on
 // that already discovered path, and only for a substantial detour.
-void shortenOneCorner(Point start,Point end){
+void shortenOneCorner(Point start,Point end,CornerChecks& checks,bool reuse){
   WorldRoute& out=result();
   const float direct=distance(start,end);
   float original=0;Point previous=start;
@@ -237,8 +254,7 @@ void shortenOneCorner(Point start,Point end){
   }
   for(size_t index=0;index<count;index++){
     const Candidate& choice=candidates[index];
-    if(!clearWorld(start,choice.corner)||
-       !clearWorld(choice.corner,end))continue;
+    if(!checks.clear(start,choice.corner,end,reuse))continue;
     out.points={choice.corner.x,choice.corner.z,end.x,end.z};
     return;
   }
@@ -303,6 +319,7 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
   // workers compare alternate connectors once a valid path exists.
   const bool workRoute=lazy_selected_context()==1;
   const float acceptable=workRoute?distance(start,end)*1.5f+2.f:0;
+  CornerChecks checks;
   for(int i=0;i<startCount;i++){
     const Anchor& from=starts[i];
     if(!spatial_walkable(from.x,from.z)||
@@ -336,7 +353,7 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
         bool usesPortal=false;
         if(!appendSectorRoute(count,usesPortal)){out.points.clear();unknown=true;out.graphReason=11;break;}
         if(distance(last({float(from.x),float(from.z)}),end)>1e-6f)append(end);
-        if(animalRadius==0)shortenOneCorner(start,end);
+        if(animalRadius==0)shortenOneCorner(start,end,checks,workRoute&&!extra);
         float length=0;Point previous=start;
         bool valid=true;
         for(size_t at=0;at<out.points.size();at+=2){
