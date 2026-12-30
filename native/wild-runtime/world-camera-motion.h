@@ -25,11 +25,31 @@ inline void villageFocus(float &x, float &z, int biome, bool built, const std::v
     x = (minX + maxX) * .5f;
     z = (minZ + maxZ) * .5f;
 }
-inline WorldCamera homeOrbit(float x, float z, int biome, bool populated, float scale) {
-    const bool canyon = populated && biome == 4;
+template <class Height>
+inline WorldCamera homeOrbit(float x, float z, int biome, bool populated, float scale, Height heightAt) {
+    if (biome == 4) {
+        // Look along the canyon floor. A settlement may be
+        // on either bank. Sample the resident home mesh only on entry/reset.
+        WorldCamera view{x, 0, z, 0, .36f, 35.f * scale};
+        const float reach = view.distance * std::cos(view.pitch);
+        float best = INFINITY;
+        for (int i = -7; i <= 7; ++i) {
+            const float yaw = i * .1f;
+            const float dx = std::sin(yaw) * reach, dz = std::cos(yaw) * reach;
+            const float eye = heightAt(x + dx, z + dz);
+            const float mid = heightAt(x + dx * .5f, z + dz * .5f);
+            if (!std::isfinite(eye) || !std::isfinite(mid)) continue;
+            const float cost = eye + .5f * mid + .25f * std::abs(yaw);
+            if (cost < best) {
+                best = cost;
+                view.yaw = yaw;
+            }
+        }
+        return view;
+    }
     const bool village = populated && biome == 0;
-    return {x, 0, z, canyon ? 1.21f : .5f, canyon ? .64f : village ? .72f : .4107963f,
-            std::min(65.f, (canyon ? 52.f : village ? 25.f : 38.f) * scale)};
+    return {x, 0, z, .5f, village ? .72f : .4107963f,
+            std::min(65.f, (village ? 25.f : 38.f) * scale)};
 }
 inline void panCamera(WorldCamera &camera, float homeX, float homeZ, float dx, float dy) {
     float scale = camera.distance * .0017f, c = std::cos(camera.yaw), s = std::sin(camera.yaw);

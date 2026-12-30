@@ -1280,7 +1280,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         {
             if (!screen->homeCamera) {
                 auto home = wild::homeOrbit(screen->homeX, screen->homeZ, screen->biome,
-                                            screen->populated, scale);
+                                            screen->populated, scale, ground);
                 if (!wild::liftCamera(home, ground)) return 0;
                 screen->homeCamera = home;
             }

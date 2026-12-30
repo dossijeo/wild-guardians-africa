@@ -437,7 +437,13 @@ int main() {
     c.update(.01f);
     check(c.camera.distance <= 65, "zoom upper bound");
     key(c, SDLK_R);
-    check(c.camera.x == 10 && c.camera.z == -5 && c.camera.distance == 38, "recenter");
+    check(c.camera.x == 10 && c.camera.z == -5 && c.camera.distance == 35 && c.camera.pitch == .36f,
+          "recenter canyon without buildings");
+    for (int biome : {0, 1, 2, 3}) {
+        const auto plain = wild::homeOrbit(10, -5, biome, false, 1, [](float, float) { return 0.f; });
+        check(plain.distance == 38 && plain.yaw == .5f && plain.pitch == .4107963f,
+              "unchanged framing outside canyon");
+    }
     float old = c.camera.yaw;
     e = {};
     e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -1760,10 +1766,21 @@ int main() {
         WorldControls river;
         river.resize(1280, 720);
         river.open(canyon, initial, p);
-        check(river.camera.x == 15 && river.camera.z == -2 && river.camera.distance == 52 &&
-              river.camera.yaw == 1.21f && river.camera.pitch == .64f, "canyon framing");
+        check(river.camera.x == 15 && river.camera.z == -2 && river.camera.distance == 35 &&
+              std::abs(river.camera.yaw) <= .7f && river.camera.pitch == .36f, "canyon framing");
+        const auto first = river.camera;
+        river.camera.yaw = 2;
+        river.camera.x += 40;
+        river.recenter();
+        check(river.camera.x == first.x && river.camera.z == first.z && river.camera.yaw == first.yaw,
+              "canyon home orbit");
+        for (float side : {-1.f,1.f}) {
+            auto valley = [side](float x,float) {return std::abs(x - side*12) < 6 ? 3.f : 34.f;};
+            const auto v = wild::homeOrbit(0,0,4,true,1, valley);
+            check(valley(std::sin(v.yaw)*v.distance*std::cos(v.pitch),0)==3.f, "home in canyon");
+        }
         river.resize(390, 844);
-        check(river.camera.distance == 65, "portrait orbit limit");
+        check(river.camera.distance == 35.f * 1.55f, "portrait canyon orbit");
         initial.buildings = 1;
         river.open(canyon, initial, p);
         check(river.camera.x == 10 && river.camera.z == -5, "existing settlement origin");

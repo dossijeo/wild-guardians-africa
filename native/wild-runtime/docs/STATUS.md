@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**406 · Encuadre de Gran Cañón.** Al entrar o pulsar «Al centro», la cámara elige la orientación a partir del relieve de ambas orillas para mirar desde el valle. En Windows se comprobó el retorno con R, el encuadre vertical y horizontal y la distancia original en los otros biomas.
+
+En Edge a 1280 × 720, la prueba recorrió veinte desplazamientos y dos regresos con peticiones de terreno pendientes. En una partida nueva el encuadre vuelve al río entre las casas, incluso después de construir. Al reabrir la partida centra el edificio de la orilla. En el Pixel 10a de Geometría, «Al centro» encuadró el edificio desde la misma sesión. En ambos casos la vista quedó dentro del valle.
+
 **405 · Primera siembra guiada.** En el día 1, con el tutorial activo, la jornada espera la confirmación del primer contrato. El guía y los mandos siguen disponibles. En SDL los diez segundos para terminar la siembra se cuentan en tiempo real. Al omitir el tutorial, el reloj puede avanzar desde la construcción del centro.
 
 En Windows pasaron las pruebas de sesión y reloj, incluida la reconstrucción del día 94. Pasaron 51 pruebas de JavaScript. En el motor WebAssembly se comprobaron seis situaciones con 60 intentos de avance por situación, incluida la reapertura tras sembrar y durante la contratación. Tras el pago se consumieron exactamente 250 ms en el primer avance solicitado de 250 ms. Geometría comprobó en Pixel 10a con la versión 69 que el tiempo seguía a cero tras un minuto y que una partida de la 67 conservaba sus 4,423297 s.

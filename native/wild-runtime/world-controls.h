@@ -553,7 +553,8 @@ class WorldControls {
         eventFrame.manual = false;
         cameraFocus.cancel();
         camera = wild::homeOrbit(homeX, homeZ, game ? game->biome : -1,
-                                 world && !world->items.empty(), portraitScale());
+                                 world && !world->items.empty(), portraitScale(),
+                                 [this](float x,float z) { return world ? world->heightAt(x,z) : 0.f; });
         correctHeight();
     }
     void focusCenter(float x, float z, bool setHome = true, bool guide = false) {
