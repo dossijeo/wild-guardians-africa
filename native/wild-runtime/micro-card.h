@@ -54,6 +54,16 @@ class Card {
         return {};
     }
     static bool fits(float x,float y,float width,float height) {return layout(x,y,width,height).w>0;}
+    // Keep the entire gesture radius clear of the HUD. A nearby anchor
+    // may use the nearest safe centre, shared by drawing and pointer input.
+    static bool locate(float x,float &y,float w,float h) {
+        const auto area=safe(w,h);
+        if(area.w<156 || area.h<156 || !std::isfinite(x) || !std::isfinite(y))return false;
+        const float v=std::clamp(y,area.y+78,area.y+area.h-78);
+        if(std::abs(v-y)>24 || !fits(x,v,w,h))return false;
+        y=v;
+        return true;
+    }
     void reset(){const bool chosen=accepted;*this=Card{};accepted=chosen;}
     void phase(CardPhase next){
         if(next==state)return;

@@ -89,6 +89,110 @@ void pauseAndBlock(){
     s.step(.04f);s.f.observation();s.f.settings("off",false,false);s.step(.04f);
     const auto off=s.f.observation();check(off&&off->at("frequency")=="off"&&!s.f.held()&&!s.f.selectable(),"off");
 }
+void nearFooter(){
+    // Mapungubwe, crop near the lower edge at the initial orbit.
+    constexpr int width=907,height=408;
+    Fixture s;
+    s.camera.x=83; s.camera.z=0; s.camera.y=0;
+    s.camera.yaw=.5f; s.camera.pitch=.72f; s.camera.distance=25;
+    s.plants.front().x=82.5f; s.plants.front().z=6;
+    auto frame=[&](bool roof=false){
+        s.f.frame(s.plants,s.walls,s.camera,width,height,1,false,.04f,false,false,
+                  [roof](float,float,float){return roof;});
+    };
+    float vp[16],u=0,v=0;
+    wild::WorldScene scene{};
+    check(wild::worldView(83,0,0,.5f,.72f,25,width,height,scene,vp)&&
+          wild::worldNdc(vp,82.5f,.85f,6,u,v),"initial crop projection");
+    float x=(.5f+.5f*u)*width,y=(.5f-.5f*v)*height;
+    auto safe=Card::safe(width,height);
+    const float limit=safe.y+safe.h-78;
+    check(y>limit&&y<limit+24,"fixture no longer near footer");
+    check(!Card::fits(x,y,width,height),"original projection was inside");
+    float u1=x,v1=y;
+    check(Card::locate(u1,v1,width,height)&&u1==x&&v1==limit,"footer projection");
+    auto b=Card::layout(u1,v1,width,height);
+    check(b.w>0 && b.y>=safe.y && b.y+b.h<=v1-78 && b.x>=safe.x &&
+          b.x+b.w<=safe.x+safe.w,"card crossed gesture or HUD");
+    std::cout<<"orbit "<<x<<" "<<y<<" -> "<<u1<<" "<<v1<<" card "<<b.x<<" "<<b.y
+             <<" "<<b.w<<" "<<b.h<<" safe bottom "<<safe.y+safe.h<<'\n';
+    for(auto invalid:std::array<Card::Box,5>{{
+        {x,limit+24.1f},{x,365.f},{855.f,y},{x,35.f},{x,-1.f}}}){
+        check(!Card::locate(invalid.x,invalid.y,width,height),"HUD target acquired");
+    }
+    for(int delta:{-20,0,20}){
+        float yy=safe.cy()+delta;
+        check(Card::locate(x,yy,width,height)&&yy==safe.cy()+delta,"valid centre moved");
+    }
+    for(const std::string kind:{"seeds","debris"})for(bool hold:{false,true})for(bool reduced:{false,true}){
+        Fixture q;q.camera=s.camera;q.plants=s.plants;
+        q.f.settings("adaptive",hold,false);
+        q.d["microevent"]={{"id","swipe"},{"targetId","plant-1"},{"type",kind},{"status","active"},
+                           {"remainingMicros",10000000},{"durationMicros",10000000},{"effect","M"},{"amount",1}};
+        q.f.read(q.d);
+        int contacts=0,finished=0;
+        auto sample=[&]{
+            q.f.frame(q.plants,q.walls,q.camera,width,height,1,false,.04f,reduced);
+            auto view=q.f.observation();
+            if(view){
+                contacts+=view->value("contact","")=="swipe";
+                finished+=view->value("completed","")=="swipe";
+            }
+        };
+        sample();
+        check(q.f.begin(x,limit),"missed first piece");
+        // Sweep across the shifted target without entering the footer.
+        if(!hold)for(int j=0;j<7;j++){
+            float y2=limit+(j-3)*16;
+            for(int i=0;i<15;i++)q.f.move(x+(j%2?70-i*10:i*10-70),y2);
+        }
+        for(int i=0;i<36;i++)sample();
+        q.f.release();sample();
+        check(contacts==1&&finished==1,"full gesture");
+    }
+    for(auto wh:std::array<std::array<int,2>,5>{{{907,408},{390,844},{1280,720},{844,390},{520,240}}}){
+        auto a=Card::safe(wh[0],wh[1]);
+        for(int i=0;i<=wh[1];i++){
+            float yy=i;bool ok=Card::locate(a.cx(),yy,wh[0],wh[1]);
+            if(ok)check(std::abs(yy-i)<=24&&yy>=a.y+78&&yy<=a.y+a.h-78,"bounds");
+            if(Card::fits(a.cx(),i,wh[0],wh[1])) check(ok&&yy==i,"valid point moved");
+        }
+    }
+    for (const auto &style:styles) {
+        Fixture q;
+        q.camera=s.camera;q.plants=s.plants;
+        q.f.settings("adaptive",false,false);
+        q.d["microevent"]={{"id","tap"},{"targetId","plant-1"},{"type",std::string(style.type)},
+                          {"status","active"},{"remainingMicros",10000000},{"durationMicros",10000000},
+                          {"effect",std::string(style.effect)},{"amount",1}};
+        q.f.read(q.d);
+        q.f.frame(q.plants,q.walls,q.camera,width,height,1,false,.04f);
+        check(q.f.selectable()&&q.draw().sprites>0,"normal gesture hidden");
+        check(!q.f.hit(841,370)&&!q.f.begin(841,370)&&!q.f.hit(854,257)&&
+              !q.f.begin(854,257)&&!q.f.hit(742,372),"gesture on button");
+        if(style.type=="seeds"||style.type=="debris"){
+            check(q.f.begin(x,limit),"missed shifted gesture");
+            q.f.move(x+42,limit);q.f.release();
+        }
+    }
+    s.f.settings("adaptive",true,false);
+    s.f.read(s.d);frame();
+    auto initial=s.f.observation();
+    check(initial&&initial->at("visible")==Json::array({"plant-1"}),"initial crop lost");
+    s.d["microevent"]={{"id","near"},{"targetId","plant-1"},{"type","seeds"},{"status","active"},
+       {"remainingMicros",10000000},{"durationMicros",10000000},{"effect","M"},{"amount",1},{"intro",true}};
+    s.f.read(s.d);
+    frame();frame();
+    check(s.f.selectable()&&s.draw().sprites>0,"near crop not drawn");
+    check(s.f.begin(x,limit),"adjusted touch");
+    s.f.release();
+    frame(true);
+    check(!s.f.selectable()&&!s.f.hit(x,limit),"occluded target moved into view");
+    frame();s.camera.yaw+=.15f;frame();
+    check(!s.f.selectable(),"orbit retained touch");
+    s.plants.front().z=60;frame();
+    check(!s.f.selectable(),"offscreen crop moved into view");
+}
 void responses(){
     Fixture s;
     for(const auto &row:styles){
@@ -123,7 +227,7 @@ void responses(){
 }
 }
 int main()try{
-    pauseAndBlock();responses();
+    pauseAndBlock();responses();nearFooter();
     std::cout<<"field: 40 hold receipts and expiries, pause, camera, occlusion, prompts, rejection paths passed\n";
     return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}

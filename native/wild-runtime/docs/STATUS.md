@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**396 · Microeventos cerca de los bordes.** Cuando al gesto le faltan hasta 24 unidades lógicas para caber en vertical, el dibujo y la zona táctil se desplazan juntos. Se conserva el margen de 78 unidades respecto a los controles. La visibilidad se sigue comprobando sobre el cultivo o la empalizada en su posición original.
+
+En el Zenfone 9 a 2400×1080 se completaron Semillas y Escombros desde la cámara inicial, con un único abono de una moneda en cada prueba. En esa prueba de Android se retiró la oferta previa de Grano derramado y apareció Escombros más tarde. Al abrir la misma partida en Edge 159 a 907×408 en una sesión libre de prueba, el primer avance recuperó Grano derramado con su identificador original. Queda por aclarar la diferencia en la reanudación.
+
 **395 · Entrada de las hordas en terreno estrecho.** Al buscar sitio para cada animal, el motor reutiliza la comprobación de la salida mientras solo varía el punto de ataque. Si el grupo no cabe, omite los intentos más cortos que conservan todos los animales que ya bloquearon esa misma aproximación. Ambos resultados se descartan al cerrar la búsqueda de esa alarma.
 
 En las reproducciones web de las noches 52 y 97 se conservaron el orden y el reparto de las oleadas (8+1 y 8+3), también tras reabrir. En un Zenfone 9, con el guardado previo a la incursión del día 97 a velocidad normal y tres arranques en frío por versión, la mediana de la primera respuesta pasó de 1592 a 557 ms. Aún se percibe una pausa de más de medio segundo.

@@ -165,8 +165,8 @@ class Field {
                 auto project=[&](float ax,float ay,float az,bool current) {
                     float u,v;
                     if(!worldNdc(vp,ax,ay,az,u,v))return false;
-                    const float px=(.5f+.5f*u)*width,py=(.5f-.5f*v)*height;
-                    if(!Card::fits(px,py,float(width),float(height)))return false;
+                    float px=(.5f+.5f*u)*width,py=(.5f-.5f*v)*height;
+                    if(!Card::locate(px,py,float(width),float(height)))return false;
                     if constexpr(!std::is_same_v<Occluded,std::nullptr_t>)
                         if(occluded(ax,ay,az))return false;
                     if(current){
