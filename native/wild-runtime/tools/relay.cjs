@@ -51,13 +51,13 @@ function run(dir,[cmd='status',id,who,...more],now=Date.now(),allowWake=true){
  const unacknowledged=b.state==='working'&&!missing.length&&last&&b.roles.includes(last.who);
  const cooldown=last&&now-last.time<(unacknowledged?2:90)*60000;
  if(cmd==='status')return JSON.stringify({...info,cooldown:!!cooldown});
- // Luna must base the decision solely on thread activity and reservations.
- // Completion markers are for Astra's review and never gate an idle wake.
+ // Luna monitors only assigned Terra threads. Astra may be busy integrating,
+ // and reservations must not prevent a notification.
  if(cmd==='watch'){
-   const threads=[team.astra,...info.agents.map(([,thread])=>thread)];
-   if(!['working','integrating'].includes(b.state)||locks.length||threads.some(t=>!t)||
-      new Set(threads).size!==b.roles.length+1||threads.length!==b.roles.length+1||
-      (last&&now-last.time<120000))return 'WAIT';
+   const threads=info.agents.map(([,thread])=>thread);
+   if(!['working','integrating'].includes(b.state)||!threads.length||threads.some(t=>!t)||
+      new Set(threads).size!==b.roles.length||threads.length!==b.roles.length||
+      (last&&now-last.time<15*60000))return 'WAIT';
    const revision=b.state+'-'+b.since+'-'+claims.length;
    if(!id)return JSON.stringify({action:'CHECK',batch:b.id,revision,threads});
    if(who!==revision||more.length!==threads.length)return 'WAIT';
@@ -68,7 +68,7 @@ function run(dir,[cmd='status',id,who,...more],now=Date.now(),allowWake=true){
  if(!['finish','claim','watch'].includes(cmd))throw Error('unknown action');
  if(cmd==='finish'&&(!allowWake||missing.length||b.state!=='working'))return 'RECORDED';
  if(cmd==='claim'&&who!=='luna')throw Error('monitor only');
- if(locks.length||(cmd!=='watch'&&cooldown))return 'WAIT';
+ if(cmd!=='watch'&&(locks.length||cooldown))return 'WAIT';
  // Numbered exclusive files protect simultaneous completions. A lost message
  // can be retried only by the independent monitor after the cooldown.
  if(claims.length&&cmd==='finish')return 'RECORDED';

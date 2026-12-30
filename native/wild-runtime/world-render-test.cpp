@@ -1880,6 +1880,23 @@ int main(int argc, char **argv) {
                     fail("Missing tutorial voice rig", r.renderer.error);
                     return 1;
                 }
+#ifdef WILD_GUARDIAN_FACE_BANK
+                if (const char *dir = SDL_getenv("WG_GUIDE_CAPTURE")) {
+                    const auto folder = fs::u8path(dir);
+                    if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
+                    for (int i = 0; i < 175; ++i) {
+                        const double t = i / 25.;
+                        r.renderer.tutorialPortrait(140,0,360,float(t));
+                        if (auto gesture = cues->sample("ES_01","es",t,t,true,false))
+                            r.renderer.tutorialGesture(*gesture);
+                        if (auto expression = faces->sample("ES_01","es",t,t,true,false,false,false))
+                            r.renderer.tutorialFace(*expression);
+                        if (!r.renderer.update({},frame.night) || !capture(r,close,animated) ||
+                            !saveParityPng(folder,std::to_string(1000+i)+".png",animated)) return 1;
+                    }
+                    r.renderer.tutorialPortrait(12,214,138,.25f);
+                }
+#endif
                 const auto explain = cues->sample("ES_01", "es", .25, 2.9, true, false);
                 if (!explain || explain->gestureWeight <= 0)
                     return 1;

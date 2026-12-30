@@ -55,28 +55,26 @@ async function race(){
       put('work/'+role+'/beta3/'+id+'/REPORT.md','PASS');
       invoke('finish '+id+' '+role);
     }
-    const t=121000;
+    const t=6000000;
+    put('work/astra/busy.json','busy');
+    put('GPU-LOCK.json','busy');
     const plan=JSON.parse(invoke('watch',t));
-    assert.deepEqual(plan.threads,['A','B','C']);
-    assert.equal('missing' in plan,false);
+    assert.deepEqual(plan.threads,['B','C']);
     const prefix='watch '+id+' '+plan.revision+' ';
-    for(const states of ['A=active B=idle C=idle','A=idle B=active C=idle','A=idle B=idle C=unknown',
-                         'A=idle B=idle','A=idle B=idle B=idle']){
+    for(const states of ['B=active C=idle','B=idle C=unknown','B=idle','B=idle B=idle']){
       assert.equal(invoke(prefix+states,t),'WAIT');
     }
-    const attempt=prefix+'A=idle B=notLoaded C=interrupted';
-    put('GPU-LOCK.json','busy');
-    assert.equal(invoke(attempt,t),'WAIT');
-    fs.unlinkSync(path.join(root,'.coordination','GPU-LOCK.json'));
+    const attempt=prefix+'B=notLoaded C=interrupted';
     assert.equal(invoke(attempt,t),'WAKE '+id+' A');
     assert.equal(invoke(attempt,t+1),'WAIT');
-    assert.equal(invoke(attempt,t+900000),'WAIT'); // obsolete revision
     assert.equal(JSON.parse(invoke('status',t)).missing.length,2-n);
-    const prior=JSON.parse(invoke('watch',t+900000));
-    invoke('ack '+id,t+900001);
-    assert.equal(invoke('watch '+id+' '+prior.revision+' A=idle B=idle C=idle',t+900002),'WAIT');
-    const fresh=JSON.parse(invoke('watch',t+900003));
-    assert.equal(invoke('watch '+id+' '+fresh.revision+' A=idle B=idle C=idle',t+900004),'WAKE '+id+' A');
+    fs.unlinkSync(path.join(root,'.coordination','GPU-LOCK.json'));
+    fs.unlinkSync(path.join(root,'.coordination','work','astra','busy.json'));
+    const fresh=JSON.parse(invoke('watch',t+5400000));
+    invoke('ack '+id,t+5400001);
+    assert.equal(invoke('watch '+id+' '+fresh.revision+' B=idle C=idle',t+5400002),'WAIT');
+    const after=JSON.parse(invoke('watch',t+5400003));
+    assert.equal(invoke('watch '+id+' '+after.revision+' B=idle C=idle',t+5400004),'WAKE '+id+' A');
   }
   assert.equal(invoke('watch idle1 wrong A=idle B=idle C=idle'),'WAIT');
   invoke('pause idle2');assert.equal(invoke('watch'),'PAUSED');

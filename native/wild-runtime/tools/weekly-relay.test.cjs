@@ -56,7 +56,7 @@ async function check(){
   assert.equal(await guarded(dir,['join','ab2','0'],async()=>limits(++queries===1?97:98)),'QUOTA_STOP');
   const backup=JSON.parse(await call('watch',97));
   assert.equal(backup.action,'CHECK');
-  assert.equal(await call('watch ab2 '+backup.revision+' A=idle B=idle',97),'WAKE ab2 A');
+  assert.equal(await call('watch ab2 '+backup.revision+' B=idle',97),'WAKE ab2 A');
   assert.equal(await call('ack ab2',97),'integrating');
   assert.equal(await call('join ab2 0',97),'integrating');
   console.log('PASS direct joins, timeouts, locking, quota recheck and independent fallback');
