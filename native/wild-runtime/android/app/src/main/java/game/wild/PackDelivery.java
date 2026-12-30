@@ -14,6 +14,8 @@ import com.google.android.play.core.assetpacks.model.AssetPackStatus;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -174,9 +176,19 @@ final class PackDelivery {
                 String path;
                 long start, bytes;
                 if (root != null) {
-                    File file = new File(root, key).getCanonicalFile();
-                    if (!file.getPath().startsWith(root.getPath() + File.separator) || !file.isFile())
-                        throw new IOException("Missing " + pack + "/" + key);
+                    File entry = new File(root, key);
+                    File file = entry.getCanonicalFile();
+                    if (!file.getPath().startsWith(root.getPath() + File.separator))
+                        throw new IOException("Invalid asset path " + pack + "/" + key);
+                    if (!file.isFile()) {
+                        IOException missing = new IOException("Missing " + pack + "/" + key);
+                        // Only a confirmed missing entry in an existing extracted pack is repairable.
+                        // Leave inaccessible entries, directories and indeterminate I/O to Retry.
+                        if (root.isDirectory() && entry.equals(file)
+                                && Files.notExists(entry.toPath(), LinkOption.NOFOLLOW_LINKS))
+                            throw new InvalidPack(pack, missing.getMessage(), missing);
+                        throw missing;
+                    }
                     path = file.getPath();
                     start = 0;
                     bytes = file.length();
@@ -228,7 +240,7 @@ final class PackDelivery {
             fail(id, plan, error);
             return;
         }
-        // An interrupted install can leave an extracted WRS shorter than
+        // An interrupted install can leave an extracted file missing or shorter than
         // its own directory declares, even when Play reports a location.
         attempted.add(pack);
         Log.w("WildDelivery", "Repairing " + error.getMessage());

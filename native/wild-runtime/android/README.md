@@ -5,6 +5,14 @@ Foundation ships at install time. Only confirming a new site starts the
 local opening. Java presents it over SDL while Play delivers missing assets
 and C++ prepares the scene. Missing packs are requested automatically.
 Continue, library and chapter loads use the same path without the opening.
+
+If Play reports an installed pack but an expected file is confirmed missing
+from its extracted directory, the launcher requests one replacement per
+pack per load. The same limit applies to a truncated archive. Foundation
+and files inside APKs are excluded. During a film request, only the new
+film pack can be replaced. If the directory is unavailable, the file status
+is uncertain or the replacement fails, the player can choose Retry.
+
 Play handles mandatory consent and can wait for Wi-Fi. After playback or
 Skip, the first ready frame replaces the video. Back returns to the menu. The sky transition,
 terrain, village, virtual geometry, UI and touch controls use the shared C++

@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**400 · Recursos de Android.** Si Google Play indica que un paquete está instalado y se confirma que falta un archivo en su directorio, el juego pide una copia del paquete una sola vez por intento. El paquete base queda protegido y, al abrir una película, solo se puede sustituir el capítulo solicitado. Si falla la reparación, se ofrece «Reintentar».
+
+La comparación en la JVM con un gestor simulado cubrió 17 casos antes y después del cambio, incluidos fallos al retirar y descargar el paquete. La compilación privada ARM64 pasó la comprobación de empaquetado. Queda por comprobar la reparación con una instalación real de Google Play.
+
 **398 · Reanudar una oferta en Windows y Android.** El reloj espera a que termine el plano del cielo y esté disponible la cámara de juego. Si no quedan cultivos ni murallas visibles, la partida también puede avanzar. La comprobación de escritorio con «--smoke-field» y una oferta guardada exige que reaparezca su identificador sin mover la cámara. Con una partida de prueba anterior a la primera oferta, el control completa Semillas y comprueba el pago.
 
 En el Zenfone 9, las dos ofertas se perdían cuando el primer avance se enviaba sin vista y el cultivo aparecía en el paso 43. Con el cambio, Grano derramado y Semillas se recuperaron en el primer paso. El plazo descontado en cada caso coincidió con el tiempo jugado. Completar Semillas sumó una moneda, de 695 a 696, y reabrir conservó el mismo libro. En Windows con Direct3D 12 se recuperaron los dos identificadores del teléfono con el saldo intacto. La prueba sin oferta inicial terminó con un único abono.
