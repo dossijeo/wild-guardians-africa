@@ -6,7 +6,7 @@
 
 namespace wild::campaign::test {
 // Both transports must distinguish initial placement from a paused hiring
-// modal. Only the request between placement and hiring advances the day.
+// modal. A guided native session also waits through the first sowing.
 template<class Send>
 void preparationClock(const nlohmann::json &start, Send send, bool requireCenter=true) {
     using Json = nlohmann::json;
@@ -14,9 +14,9 @@ void preparationClock(const nlohmann::json &start, Send send, bool requireCenter
         const Json view=send(Json{{"action","advance"},{"requestId",request},{"seconds",.25}});
         const auto &ack=view.at("advanceAck");
         const bool waiting=requireCenter && request<3;
-        const auto time=requireCenter ? (waiting ? 0. : .25) : .25*(hiring?3:request);
-        if (ack.at("requestId")!=request || ack.at("inputSecondsConsumed")!=((hiring || waiting)?0.:.25) ||
-            (requireCenter && view.at("waitingForCenter")!=waiting) ||
+        const auto time=requireCenter ? 0. : .25*(hiring?3:request);
+        if (ack.at("requestId")!=request || ack.at("inputSecondsConsumed")!=((hiring || requireCenter)?0.:.25) ||
+            (requireCenter && (view.at("waitingForCenter")!=waiting || view.at("waitingForFirstHire")==waiting)) ||
             view.at("hiring")!=hiring || std::abs(view.at("time").get<double>()-time)>1e-9 ||
             std::abs(view.at("elapsed").get<double>()-time)>1e-9)
             throw std::runtime_error("Initial clock mismatch at receipt "+std::to_string(request));

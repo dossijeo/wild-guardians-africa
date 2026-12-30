@@ -51,6 +51,14 @@ bool waitingForCenter(const Json &game) {
     return !attacked;
 }
 
+// Only the guided opening waits for the first payroll. This is derived
+// on every receipt, including restores. A saved time is never rewound.
+bool waitingForFirstHire(const Json &game, bool guided) {
+    return guided && game.at("day")==1 && game.value("initialPreparation",false) &&
+           game.at("hiringPaidDay")!=game.at("day") && game.at("tutorial").at("basicSkipped")!=true &&
+           !workforce::present(game,"result") && !workforce::present(game,"raid") && activeCenter(game);
+}
+
 // Only an already scheduled group can request work. Do not select any
 // occupants, change the random stream, or delay an encounter for readiness.
 void prepareApproaches(const Json &game,simtime::Tick elapsed) {
@@ -380,7 +388,8 @@ struct NativeSession::State {
                 throw std::invalid_argument("Inconsistent advance request");
             simtime::Tick consumed=0;
             const bool inRaid=workforce::present(game,"raid");
-            if (game.at("pauses").empty() && !workforce::present(game,"result") && !waitingForCenter(game)) {
+            if (game.at("pauses").empty() && !workforce::present(game,"result") && !waitingForCenter(game) &&
+                !waitingForFirstHire(game,tutorial.has_value())) {
                 // Use the last camera observation on the next step. A moving
                 // camera must not compete with user commands or add a step.
                 if (input.contains("microView")) director.observe(game,input.at("microView"));
@@ -514,7 +523,9 @@ struct NativeSession::State {
         reply.update(extra);
         publishFieldPace(reply,game,tutorial.has_value());
         reply["waitingForCenter"]=waitingForCenter(game);
-        if (reply.at("waitingForCenter")==true) reply["holdFastForward"]=true;
+        reply["waitingForFirstHire"]=waitingForFirstHire(game,tutorial.has_value());
+        if (reply.at("waitingForCenter")==true || reply.at("waitingForFirstHire")==true)
+            reply["holdFastForward"]=true;
         reply["note"] = note;
         reply["nativeAnimals"] = 1;
         reply["palettes"] = Json::array();

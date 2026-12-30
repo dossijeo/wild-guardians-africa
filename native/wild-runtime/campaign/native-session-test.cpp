@@ -757,6 +757,63 @@ static void narrowRaid(bool fullBudget) {
     throw std::runtime_error("Narrow raid stalled");
 }
 
+static void testFirstSowing(const Json &saved) {
+    FarmReplay run;
+    const Json options{{"enabled",true},{"language","es"},{"seen",Json::array({"basic.complete"})}};
+    auto open=[&](const Json &scene) {
+        run.engine.reset();
+        run.engine=std::make_unique<NativeSession>("engine",".");
+        return run.send({{"action","start"},{"snapshot",scene.dump()},{"tutorial",options}});
+    };
+    int id=0;
+    auto tick=[&]() {return run.send({{"action","advance"},{"requestId",++id},{"seconds",.25}});};
+    auto wait=[&](bool hiring) {
+        auto before=run.save();
+        for (int n=0;n<3;++n) {
+            auto v=tick();
+            if (v.at("waitingForCenter")!=false || v.at("waitingForFirstHire")!=true ||
+                v.at("holdFastForward")!=true || v.at("hiring")!=hiring ||
+                v.at("time")!=before.at("time") || v.at("elapsed")!=before.at("elapsed") ||
+                v.at("advanceAck").at("inputMicrosConsumed")!=0)
+                throw std::runtime_error("Time spent before first hire");
+        }
+        auto after=run.save();
+        for (auto k:{"day","plants","workers","ledger","rng","dayPlan","nightPlan"})
+            if (before.at(k)!=after.at(k)) throw std::runtime_error(std::string("Modified ")+k);
+    };
+    auto fresh=Json::parse(worldSites[4][2]);
+    open(fresh);
+    run.send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    run.send({{"action","recommended"}});
+    wait(false);
+    if (run.send({{"action","openInitialHiring"}}).at("note")!="rejected")
+        throw std::runtime_error("Hiring before planting");
+    auto at=run.send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
+    auto sown=run.send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]},{"keepPlanting",true}});
+    if (sown.at("note")!="" || sown.at("placed").at("plants").size()!=1) throw std::runtime_error("Plant refused");
+    wait(false);
+    open(run.save());
+    wait(false);
+    run.send({{"action","openInitialHiring"}});
+    wait(true);
+    open(run.save());
+    wait(true);
+    run.send({{"action","hire"},{"crew",{1,0,0,0}}});
+    const auto t=tick();
+    if (t.at("waitingForFirstHire")!=false || t.at("time")!=.25 ||
+        t.at("advanceAck").at("inputMicrosConsumed")!=250000) throw std::runtime_error("First paid tick");
+    open(saved);
+    wait(false);
+    open(fresh);
+    run.send({{"action","tutorialSkip"}});
+    run.send({{"action","recommended"}});
+    if (tick().at("time")!=.25) throw std::runtime_error("Skipped lesson held");
+    run.start(fresh);
+    run.send({{"action","recommended"}});
+    if (tick().at("time")!=.25) throw std::runtime_error("Unguided opening held");
+    std::cout<<"Guided sowing, two restores, first pay, prior save, skip and unguided PASS\n";
+}
+
 static void waitingCenterControl(const Json &ruins) {
     FarmReplay run;
     int seq=0;
@@ -2045,6 +2102,10 @@ int main(int argc,char **argv) try {
         const auto dir=std::filesystem::u8path(argv[2]);
         if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
         firstWater(worldSites[0][0],{{"enabled",true},{"language","es"},{"seen",Json::array()}},"contact",dir);
+        return 0;
+    }
+    if (argc==3 && std::string(argv[1])=="--first-sowing") {
+        testFirstSowing(Json::parse(std::ifstream(argv[2])));
         return 0;
     }
     if (argc==3 && std::string(argv[1])=="--waiting-center") {

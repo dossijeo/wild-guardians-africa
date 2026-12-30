@@ -85,7 +85,7 @@ template <class Transport> class SessionOwner {
         Json view = std::move(*startupReply_);
         if (!publishView(view, startupBody_))
             throw std::runtime_error("start visual rejected");
-        if (waitingForCenter_) {
+        if (waitingForSetup_) {
             clock_.discardUnspentTime();
             clock_.resumeBoundary();
         }
@@ -453,7 +453,7 @@ template <class Transport> class SessionOwner {
                     if (resumeHiring && state_ == State::Running && clock_.boundaryBlocked())
                         clock_.resumeBoundary();
                 }
-                if (waitingForCenter_) {
+                if (waitingForSetup_) {
                     // This stop supersedes even a partially consumed tick.
                     // The view gate below still admits build, guide and save.
                     clock_.discardUnspentTime();
@@ -566,8 +566,8 @@ template <class Transport> class SessionOwner {
         // Keep accepting commands and let only a new authority view clear
         // this gate. Manual pauses and unconfirmed advances remain independent.
         if (auto p = view.find("pauses"); p != view.end() && p->is_array()) {
-            waitingForCenter_ = view.value("waitingForCenter", false);
-            authorityWaiting_ = !p->empty() || waitingForCenter_;
+            waitingForSetup_ = view.value("waitingForCenter", false) || view.value("waitingForFirstHire", false);
+            authorityWaiting_ = !p->empty() || waitingForSetup_;
         }
         // A raid (including a zero-time entry) or ticket can start while the
         // renderer still has the last idle view. Do not charge another frame
@@ -744,7 +744,7 @@ template <class Transport> class SessionOwner {
     uint64_t lastCommandId_ = 0;
     std::optional<int64_t> hiringBoundaryDay_, victoryBoundaryDay_;
     bool authorityWaiting_ = false;
-    bool waitingForCenter_ = false;
+    bool waitingForSetup_ = false;
     bool automatic_ = false, fastForwardAllowed_ = false;
     std::optional<double> peacefulElapsed_;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;

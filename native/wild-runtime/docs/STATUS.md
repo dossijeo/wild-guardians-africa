@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**405 · Primera siembra guiada.** En el día 1, con el tutorial activo, la jornada espera la confirmación del primer contrato. El guía y los mandos siguen disponibles. En SDL los diez segundos para terminar la siembra se cuentan en tiempo real. Al omitir el tutorial, el reloj puede avanzar desde la construcción del centro.
+
+En Windows pasaron las pruebas de sesión y reloj, incluida la reconstrucción del día 94. Pasaron 51 pruebas de JavaScript. En el motor WebAssembly se comprobaron seis situaciones con 60 intentos de avance por situación, incluida la reapertura tras sembrar y durante la contratación. Tras el pago se consumieron exactamente 250 ms en el primer avance solicitado de 250 ms. Geometría comprobó en Pixel 10a con la versión 69 que el tiempo seguía a cero tras un minuto y que una partida de la 67 conservaba sus 4,423297 s.
+
 **403 · Texturas rectangulares en Vulkan.** En el Pixel 10a, el último nivel de la textura de pestañas de 512 × 256 quedaba en 1 × 0 al contratar a la granjera joven. El renderizador de mundo y actores genera los niveles de las texturas RGBA rectangulares con un mínimo de un píxel por eje en Vulkan. Las texturas comprimidas conservan sus niveles preparados. La prueba `wild-mipmap-test` comprueba las dimensiones y la selección de ruta en 16.388 casos.
 
 Con la validación Vulkan activa, Geometría observó el error 12519 en tres arranques de la versión 67 y en ninguno de los tres de la 68. Las pruebas cubren la granjera sola, cuatro perfiles y dieciséis trabajadores. El resultado se refiere a las dimensiones de copia. La pérdida del dispositivo gráfico sigue siendo una incidencia independiente.

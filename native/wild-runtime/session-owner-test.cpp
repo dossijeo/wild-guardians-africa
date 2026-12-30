@@ -184,6 +184,7 @@ static void authorityPause() {
 }
 int main() {
     try {
+        for (auto gate : {"waitingForCenter","waitingForFirstHire"})
         for (bool unpaid : {false,true}) for (double consumed : {0., .05, .15}) {
             Fake t;
             VisualPublication v;
@@ -191,14 +192,14 @@ int main() {
             SessionOwner<Fake> o(t,v,q,94);
             t.custom=true; t.consumed=consumed;
             t.extra={{"result",nullptr},{"pauses",J::array()},{"hiring",false},{"raid",false},
-                     {"waitingForCenter",true}};
+                     {gate,true}};
             o.step(.41);
             o.step(.2);
             drain(q);
             for (int i=0;i<5;++i) o.step(.15);
             check(t.sends==1 && o.clockStatus().backlog==0, "center wait leaked a tick");
             auto build=[&](uint64_t id,bool accepted) {
-                t.extra["waitingForCenter"]=!accepted;
+                t.extra[gate]=!accepted;
                 t.extra["note"]=accepted?"":"rejected";
                 check(o.command(id,{{"action","recommended"}}), "blocked center command");
                 o.step(.1);

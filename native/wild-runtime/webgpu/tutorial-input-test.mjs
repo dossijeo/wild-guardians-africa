@@ -407,7 +407,8 @@ test('auto speed follows confirmed field intervals, not repeated views, panel ch
   }
 });
 
-test('waiting for the center stops advances but keeps build and manual pause available', async () => {
+for (const gate of ['waitingForCenter','waitingForFirstHire'])
+test(gate+' stops advances but keeps commands and manual pause available', async () => {
   const {campaignPlayback} = await import('./campaign-playback.mjs');
   const previous = globalThis.document;
   const doc = globalThis.document = new Surface();
@@ -415,14 +416,14 @@ test('waiting for the center stops advances but keeps build and manual pause ava
   const requests = [], hud = [], errors = [];
   let discarded=0, builds=0, tick;
   const once = new Promise(resolve => { tick=resolve; });
-  const initial={elapsed:0,raid:false,actors:[],hiring:false,result:null,pauses:[],waitingForCenter:true};
+  const initial={elapsed:0,raid:false,actors:[],hiring:false,result:null,pauses:[],[gate]:true};
   const module={
     _wildClockOpen:()=>1, _wildClockFrame(){}, _wildClockClose(){}, _wildClockResume(){},
     _wildClockDiscard:()=>++discarded, _wildClockTake:()=>.05, _wildClockConfirm(){}
   };
   const player=campaignPlayback(module,async req=>{
     requests.push(req.action);
-    if(req.action==='recommended') return {...initial, waitingForCenter:++builds===1};
+    if(req.action==='recommended') return {...initial, [gate]:++builds===1};
     return {...initial,advanceAck:{requestId:req.requestId,inputSecondsConsumed:0,inputMicrosConsumed:0}};
   },s=>{ if(s.advanceAck) tick(); },e=>{errors.push(e);tick();},(enabled,paused)=>hud.push([enabled,paused]));
   try {
