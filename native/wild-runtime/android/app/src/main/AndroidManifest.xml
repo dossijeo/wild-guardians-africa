@@ -3,6 +3,7 @@
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x00400000"
         android:required="true" />
     <application android:allowBackup="false" android:label="Wild Guardians Africa"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
         android:usesCleartextTraffic="false">
         <activity android:name="game.wild.LauncherActivity" android:exported="true"
