@@ -19,7 +19,7 @@ export async function packRepair(bytes, preview, decoder, options) {
   if (size > preview.byteLength - 20) throw Error('Invalid preview JSON');
   const source = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(preview.subarray(20, 20 + size)));
   const [parts, repair] = await Promise.all([
-    readHoe(preview, decoder),
+    readHoe(preview, decoder, options?.compactHoe),
     openRepair(preview, decoder, walk.bones),
   ]);
   if (parts.length !== 4 || !repair.hasHoe) throw Error('Expected four hoe pieces');

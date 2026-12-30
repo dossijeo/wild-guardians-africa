@@ -1,6 +1,6 @@
 import {multiply, localMatrix} from './actor-rig.mjs';
 // Geometry under Prop_Hoe; `local` deliberately excludes the root transform.
-export async function readHoe(bytes, decoder) {
+export async function readHoe(bytes, decoder, compact) {
   const fail = (m) => {
     throw Error(`Hoe GLB: ${m}`);
   };
@@ -175,5 +175,5 @@ export async function readHoe(bytes, decoder) {
       stack.push({id: child, transform: local, root: false});
   }
   if (!result.length) fail('no hoe meshes');
-  return result;
+  return compact ? result.map(compact) : result;
 }

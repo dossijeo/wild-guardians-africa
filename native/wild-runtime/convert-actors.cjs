@@ -66,6 +66,8 @@ if (inputsOnly) {
 
 async function main() {
   const requireRoot = createRequire(path.join(root, 'package.json'));
+  const {compactGrid} = await import('./actors/compact-grid.mjs');
+  const {compactCrate} = await import('./actors/compact-crate.mjs');
   const {levelWarthogHooves} = await import('./actors/warthog-hooves.mjs');
   const repair = await import('./actors/validated-repair.mjs');
   const decoder = requireRoot('meshoptimizer/decoder.cjs');
@@ -208,7 +210,12 @@ async function main() {
       // Preserve the eyes, mouth, cloth and authored fur mask.
       if (beast && channel && (object.name === 'Mesh_0' || object.name === 'Mesh_0_1') &&
           descriptors.materials[material].alphaMode === 'OPAQUE') bakeCavity(vertices,indices);
-      const vertexOffset=append(vertices), indexOffset=append(indices);
+      let mesh = {vertices,indices};
+      if (rigid && workers.includes(p.id))
+        mesh = object.name.startsWith('Prop_FruitCrate_')
+          ? compactCrate(object.name,vertices,indices,descriptors.materials[material])
+          : compactGrid(object.name,vertices,indices);
+      const vertexOffset=append(mesh.vertices), indexOffset=append(mesh.indices);
       let blinkOffset, mouthOffset;
       const dict = object.morphTargetDictionary;
       if (workers.includes(p.id) && dict?.mouthOpen != null && channel) {
@@ -246,7 +253,7 @@ async function main() {
         }
         blinkOffset = append(lids);
       }
-      descriptors.meshes.push({name:object.name,vertexOffset,vertexCount:position.count,indexOffset,indexCount:idx.count,material,
+      descriptors.meshes.push({name:object.name,vertexOffset,vertexCount:mesh.vertices.length/60,indexOffset,indexCount:mesh.indices.length/4,material,
         blinkOffset, mouthOffset,
         channel:channel?.name ?? null, bindMatrix:channel?.bindMatrix ?? null, bindMatrixInverse:channel?.bindMatrixInverse ?? null,
         attachment:rigid ? object.name : null});

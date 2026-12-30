@@ -1,12 +1,13 @@
 import {verifyWorkerBank} from './verify-worker-bank.mjs';
 import assert from 'node:assert/strict';
 import {openActorModel, openRepair, readHoe, samplePalette} from './index.mjs';
+import {compactHoe} from './compact-hoe.mjs';
 import {packRepair} from './pack-repair.mjs';
 import {checkRepairPack} from './check-repair-pack.mjs';
 import {multiply} from './actor-rig.mjs';
 
 export async function validatedRepair(id, bytes, preview, decoder, actions, options) {
-  const extended = await packRepair(bytes, preview, decoder, options);
+  const extended = await packRepair(bytes, preview, decoder, {...options, compactHoe});
   const check = checkRepairPack(bytes, extended, options);
   assert.equal(check.id, id);
   const model = openActorModel(extended, options),
@@ -15,7 +16,7 @@ export async function validatedRepair(id, bytes, preview, decoder, actions, opti
   assert.equal(clip.playback, action.loop ? 'loop' : 'once');
   assert(Math.abs(clip.duration - action.duration) < 1e-5);
   const raw = await openRepair(preview, decoder, clip.bones);
-  const parts = await readHoe(preview, decoder);
+  const parts = await readHoe(preview, decoder, compactHoe);
   const bones = new Float32Array(clip.bones.length * 16),
     tool = new Float32Array(16);
   const packed = new Float32Array(bones.length + 64),
