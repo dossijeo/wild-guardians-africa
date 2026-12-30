@@ -1127,6 +1127,39 @@ static void beasts(const fs::path& path) {
         check(canonical(clock+.04,false),"stride while disabled");
         clock+=1;
     }
+    // An ordinary start is not a wrap. Keep a paused sample still and release
+    // the correction before the first tenth of the new stride.
+    {
+        const auto saved=actors;
+        for(auto stance:{State::none,State::enter,State::leave}){
+            const bool run=stance!=State::none;
+            draw.clear();links->clear();
+            for(auto &a:actors){
+                a.clip=run?"run":"walk"; a.time=.017f; a.gaitSample=-1;
+                a.stance=stance; a.yaw=0; a.z=0;
+            }
+            check(canonical(27.5),"Changed initial stride");
+            for(auto &a:actors)
+                a.time=float(animation::actionDuration(a.model,motion::actionName(a.clip)))-.023f;
+            show(27.54);
+            for(auto &a:actors){a.time=.017f;a.z=run?.152f:.06f;}
+            const auto before=allocation_test::calls;
+            const auto *seen=show(27.58);
+            check(seen && seen!=draw.batch(),"Missing stride follow-through");
+            for(size_t i=0;i<actors.size();++i){
+                const bool changed=std::memcmp(seen->data()+seen->offset(i),
+                    draw.batch()->data()+draw.batch()->offset(i),64*seen->count(i))!=0;
+                const auto &m=actors[i].model;
+                check(changed==(m=="rhino" || m=="lion" || m=="buffalo"),"Unexpected stride response");
+            }
+            std::memcpy(original.data(),seen->data(),original.size()*64);
+            seen=show(27.58);
+            check(seen && !std::memcmp(original.data(),seen->data(),original.size()*64),"Paused stride moved");
+            for(auto &a:actors){a.time=.097f;a.z*=3;}
+            check(canonical(27.66) && before==allocation_test::calls,"Late stride correction or allocation");
+        }
+        actors=saved;
+    }
     // A missed interval drops the actor link but retains the motion pack.
     // Switching the gait must select its own seam, including a return to walk.
     draw.clear(); links->clear();
@@ -1595,7 +1628,25 @@ static void beasts(const fs::path& path) {
             for (auto &a : actors) {a.x+=.1f; a.time=std::fmod(phase+.04f*k,2.f/3);}
             out=show(clock+.72+.04*k);
         }
-        check(out==draw.batch(),"hands outlived release");
+        // The second sample is 35.8 ms into the next run. Only the three
+        // padded rigs still interpolate. Verify every joint, including hands.
+        const bool crossed=phase+.24f>2.f/3;
+        check(out && out->size()==actors.size() && (out==draw.batch())==!crossed,
+              "wrong release batch");
+        for (size_t i=0;i<actors.size();++i) {
+            const auto &m=actors[i].model;
+            const bool follow=crossed && (m=="lion" || m=="buffalo" || m=="rhino");
+            check(out->id(i)==draw.batch()->id(i) && out->count(i)==draw.batch()->count(i) &&
+                  out->origin(i)==draw.batch()->origin(i),"changed retreat identity");
+            const bool changed=std::memcmp(out->data()+out->offset(i),
+                draw.batch()->data()+draw.batch()->offset(i),64*out->count(i))!=0;
+            check(changed==follow,"hands outlived release or missing stride");
+        }
+        if (crossed) {
+            for (auto &a : actors) {a.x+=.08f; a.time+=.032f;}
+            check(canonical(clock+.992),"late stride after release");
+            for (auto &a : actors) a.x-=.08f;
+        }
         clock+=.16;
         for (auto &a : actors) {a.x-=.6f; a.time=phase;}
         for (int k=0;k<=18;k++) out=show(clock+.84+.04*k);

@@ -31,7 +31,7 @@ class BeastLinks {
         float phase = 0;
         Inclination head{}, chest{};
         float relax = 0, brace = 0, settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
-        bool step = false;
+        bool step = false, wrapped = false;
     };
     struct Slot {
         uint64_t id = 0;
@@ -217,6 +217,15 @@ class BeastLinks {
         key.heading = s.last.heading + (1-orientation)*s.turn;
         s.from = key;
     }
+    static constexpr float runWindow = .0625f;
+    static constexpr float walkWindow = .084f;
+    static float gaitLead(float t, float cap, bool running=false) noexcept {
+        // The pad ends at 1/48 s. Ease in more gently under the loaded
+        // running foot and release by the third half-key.
+        const float u=std::max(0.f,1.f-t/(running ? .032f : .018f));
+        const float v=std::max(0.f,1.f-t/(running ? runWindow : walkWindow));
+        return cap*(1-u*u*u*u)*v*v;
+    }
     template <class Frame>
     bool observe(Slot &s, const WorldActor &actor, double now, const Frame &frame, double ground) noexcept {
         const Clip clip = identify(actor.clip);
@@ -266,11 +275,27 @@ class BeastLinks {
         const bool cyclic = !attack(clip) && !(actor.stance == State::pause && now < s.arrivalUntil);
         if (cyclic && actor.gaitSample >= 0)
             key.phase = actor.gaitSample;
+        // Half a 24 Hz key is held near the seam on these three rigs.
+        // Leave the published phase intact for attack and stop decisions.
+        const bool steady = travelling || (clip==Clip::run && actor.stance==previousStance &&
+                                             (actor.stance==State::enter || actor.stance==State::leave));
+        const bool padded = (kind==1 || kind>=4) && steady && cyclic;
+        const float window=clip==Clip::run ? runWindow : walkWindow;
+        if (padded && s.last.clip==clip && key.phase<window) {
+            if (s.last.phase<window) key.wrapped=s.last.wrapped && key.phase>=s.last.phase;
+            else if (s.last.phase>.55f) {
+                const double dt=now-s.at;
+                const double advance=animation::actionDuration(actor.model,names[unsigned(clip)])-s.last.phase+key.phase;
+                key.wrapped=dt>0 && advance>=0 && advance<=dt+.0001;
+            }
+        }
         if (cyclic && key.phase > .55f) {
             const double end = animation::actionDuration(actor.model, names[unsigned(clip)]);
+            key.wrapped=padded && clip==Clip::walk && end>key.phase && end-key.phase<walkWindow;
+            const double remaining=end-key.phase+(key.wrapped ? gaitLead(float(end-key.phase),.009f) : 0.f);
             const double width = clip == Clip::walk ? .15 : .088;
             const double u =
-                std::clamp(1. - (end - key.phase - (clip == Clip::run ? .025 : 0.)) / width, 0., 1.);
+                std::clamp(1. - (remaining - (clip == Clip::run ? .025 : 0.)) / width, 0., 1.);
             key.close = float(u * u * (3 - 2 * u));
         }
         if (s.still >= 0) {
@@ -522,7 +547,7 @@ class BeastLinks {
         s.seen = generation;
         if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
             s.span = 0;
-        return s.span > 0 || s.corner || key.phase != actor.time || key.close || key.settle || key.brace || key.relax || key.lead || key.drag ||
+        return s.span > 0 || s.corner || key.phase != actor.time || (key.wrapped && key.phase>0) || key.close || key.settle || key.brace || key.relax || key.lead || key.drag ||
                (actor.stance == State::none && (key.head.pitch || key.head.yaw || key.head.roll)) ||
                key.chest.pitch ||
                key.chest.yaw || key.chest.roll;
@@ -625,7 +650,10 @@ class BeastLinks {
         if (i >= asset.clips.size())
             return false;
         const auto &clip = asset.clips[i];
-        if (!clip.sample(std::min(double(key.phase), clip.duration()), asset.rest.data(), out,
+        float time=key.phase;
+        if (key.wrapped)
+            time+=time<walkWindow ? gaitLead(time,.021f,key.clip==Clip::run) : -gaitLead(float(std::max(0.,clip.duration()-time)),.009f);
+        if (!clip.sample(std::min(double(time), clip.duration()), asset.rest.data(), out,
                          asset.rest.size()))
             return false;
         // The last locomotion keys do not meet frame zero. Close the local
@@ -746,7 +774,7 @@ class BeastLinks {
         const auto &chain = rigs[s.species - 1].get(resident);
         if (asset.rig.jointCount() != count || count > joints.size() || asset.jointNames.size() != count)
             return false;
-        if (!s.span && !s.corner && s.last.phase == actor.time && !s.last.close && !s.last.settle && !s.last.brace && !s.last.relax) {
+        if (!s.span && !s.corner && s.last.phase == actor.time && !(s.last.wrapped && s.last.phase>0) && !s.last.close && !s.last.settle && !s.last.brace && !s.last.relax) {
             std::copy_n(existing, count, joints.data());
             const auto &h = s.last.head;
             if (actor.stance == State::none && (h.pitch || h.yaw || h.roll) &&
