@@ -549,7 +549,8 @@ class LiveWorld {
                 a.y = wild::render::actorSurfaceY(y);
         }
     }
-    bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
+    bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt,
+                    bool opening) {
         auto &h = controls.live;
         auto &s = *testing;
         // Handle the music baseline before its alert/retreat cues. The mixer
@@ -625,7 +626,7 @@ class LiveWorld {
                 s.dispatch();
         }
         // Narration can continue over gameplay. Only actual pause reasons block the clock.
-        const bool suspended = applicationSuspended || !h.active || stopped || pendingMovie || h.paused ||
+        const bool suspended = opening || applicationSuspended || !h.active || stopped || pendingMovie || h.paused ||
                                info || h.hiring || authorityPaused || controls.bloqueaReloj();
         if (s.clockEnabled()) updateSpeed(h, suspended);
         s.syncClock(suspended, h.speed, fieldSpeed.automatic() && h.speed == 5);
@@ -1071,7 +1072,8 @@ class LiveWorld {
 
     // True means a fresh publication was received. Simulation commands and
     // interpolation never query the renderer or wait for a model.
-    bool advance(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
+    bool advance(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt,
+                 bool fieldCameraReady = true) {
         auto &h = controls.live;
         bool changed = false;
         sound.fieldPause(info || h.paused || h.hiring || authorityPaused || controls.bloqueaReloj());
@@ -1082,7 +1084,11 @@ class LiveWorld {
         try {
 
             if (testing) {
-                controls.observeField(dt,info || pendingMovie || (reading.view() && reading.view()->reading));
+                // pollPaused can accept the first publication and unpause the owner in one
+                // call. Keep the clock parked until its targets and final camera are available.
+                const bool opening = !h.active || !fieldCameraReady;
+                if (!opening)
+                    controls.observeField(dt, info || pendingMovie || (reading.view() && reading.view()->reading));
                 if (controls.takeFieldHold()) {
                     try {
                         auto preferences=profile.read();
@@ -1093,7 +1099,7 @@ class LiveWorld {
                     }
                 }
                 if (auto sample=h.field.observation()) testing->observeField(std::move(*sample));
-                return pollPaused(game, frame, controls, info, dt);
+                return pollPaused(game, frame, controls, info, dt, opening);
             }
             // No process handle is visible here until the worker publishes it.
             auto opened = starter.poll();

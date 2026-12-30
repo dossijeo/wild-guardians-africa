@@ -1,8 +1,12 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**398 · Reanudar una oferta en Windows y Android.** El reloj espera a que termine el plano del cielo y esté disponible la cámara de juego. Si no quedan cultivos ni murallas visibles, la partida también puede avanzar. La comprobación de escritorio con «--smoke-field» y una oferta guardada exige que reaparezca su identificador sin mover la cámara. Con una partida de prueba anterior a la primera oferta, el control completa Semillas y comprueba el pago.
+
+En el Zenfone 9, las dos ofertas se perdían cuando el primer avance se enviaba sin vista y el cultivo aparecía en el paso 43. Con el cambio, Grano derramado y Semillas se recuperaron en el primer paso. El plazo descontado en cada caso coincidió con el tiempo jugado. Completar Semillas sumó una moneda, de 695 a 696, y reabrir conservó el mismo libro. En Windows con Direct3D 12 se recuperaron los dos identificadores del teléfono con el saldo intacto. La prueba sin oferta inicial terminó con un único abono.
+
 **397 · Reanudar una oferta en WebGPU.** Al continuar una partida, el reloj espera al primer dibujo con espacio para los controles (320 × 240 o más). El tiempo de carga queda fuera del plazo de la oferta. La pausa manual y el cierre siguen teniendo efecto durante la espera.
 
-En Edge 159 a 907 × 408, con el primer dibujo retrasado unos 310 ms, la versión anterior avanzaba sin saber qué cultivo estaba a la vista y retiraba Grano derramado. Con el cambio se recuperó la misma oferta y quedaban 14,982 de los 15 segundos en el primer avance. También se recuperó al ampliar desde 319 × 239 y en una apertura sin retraso añadido. La comprobación de Android se lleva por separado.
+En Edge 159 a 907 × 408, con el primer dibujo retrasado unos 310 ms, la versión anterior avanzaba sin saber qué cultivo estaba a la vista y retiraba Grano derramado. Con el cambio se recuperó la misma oferta y quedaban 14,982 de los 15 segundos en el primer avance. También se recuperó al ampliar desde 319 × 239 y en una apertura sin retraso añadido.
 
 **396 · Microeventos cerca de los bordes.** Cuando al gesto le faltan hasta 24 unidades lógicas para caber en vertical, el dibujo y la zona táctil se desplazan juntos. Se conserva el margen de 78 unidades respecto a los controles. La visibilidad se sigue comprobando sobre el cultivo o la empalizada en su posición original.
 

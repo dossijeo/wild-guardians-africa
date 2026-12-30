@@ -222,6 +222,7 @@ class Field {
     std::optional<Json> observation(){return std::exchange(pending,std::nullopt);}
     bool holdMode()const{return hold;}
     bool selectable()const{return located&&phase==CardPhase::Offer;}
+    bool offering(const std::string &id) const { return selectable() && ticket == id; }
     bool hit(float u,float v)const{return card.promptHit(u,v)||(selectable()&&gesture.hit(u-x,v-y));}
     bool begin(float u,float v){
         if(card.promptBegin(u,v))return true;

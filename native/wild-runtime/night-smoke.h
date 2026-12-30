@@ -29,12 +29,13 @@ struct NightSmoke {
                     audio.pullStarted, audio.pickupStarted, view.card.game.time);
         return ok ? Result::passed : Result::failed;
     }
+    std::string restoredOffer;
     int initialCoins = 0;
     float fingerX=0, fingerY=0;
     int sweepIndex=0;
     float sweepX=0,sweepY=0,stepX=0,stepY=0;
     Uint64 lastSweepNs=0;
-    // The test save is poised before the first offer. Use the same projected
+    // A save without an active ticket exercises the first offer in the projected
     // hit area as touch, with a field sweep unless hold was explicitly enabled.
     Result harvestSeeds(WorldView &view,int w,int h,Uint64 now) {
         auto &c=view.controls;
@@ -43,7 +44,13 @@ struct NightSmoke {
         if (!stage) {
             if (c.live.crops.empty()) return Result::pending;
             const auto &plant=c.live.crops.front();
-            c.focusCenter(plant.x,plant.z,false);
+            const auto saved = nlohmann::json::parse(game.snapshot);
+            if (saved.contains("wildMicro") && saved.at("wildMicro").contains("ticket")) {
+                restoredOffer = saved.at("wildMicro").at("ticket").at("id").get<std::string>();
+                initial = saved.at("time").get<double>();
+            } else {
+                c.focusCenter(plant.x,plant.z,false);
+            }
             initialCoins=game.money;
             lastProgressNs=now;
             ++stage;
@@ -52,6 +59,14 @@ struct NightSmoke {
         if (now-lastProgressNs>30000000000ULL) {
             std::fprintf(stderr,"FIELD_TIMEOUT stage=%u balance=%d time=%.6f\n",stage,int(game.money),game.time);
             return Result::failed;
+        }
+        // A restored ticket must be playable in the initial camera. Moving
+        // the camera first would both mask a bad framing and cancel the offer.
+        if (!restoredOffer.empty()) {
+            if (game.time <= initial || !c.live.field.selectable()) return Result::pending;
+            if (!c.live.field.offering(restoredOffer) || game.money != initialCoins) return Result::failed;
+            std::printf("FIELD_RESTORED %s balance=%d time=%.6f\n",restoredOffer.c_str(),initialCoins,game.time);
+            return Result::passed;
         }
         auto finger=[&](Uint32 type){
             SDL_Event e{};

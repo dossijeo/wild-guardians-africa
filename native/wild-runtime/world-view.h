@@ -116,6 +116,7 @@ class WorldView {
         return !reveal.moving() && live.reading.view().has_value() && !card.active && !controls.bloqueaReloj();
     }
     WorldReveal reveal;
+    bool fieldCameraReady = false;
     float elapsed = 0;
     bool itemsChanged = false;
     uint64_t landscapeRevision = 0;
@@ -341,6 +342,7 @@ class WorldView {
         active = true;
         itemsChanged = false;
         elapsed = 0;
+        fieldCameraReady = false;
         reveal.start(settings.reduced);
         // Opening and resuming share one launch path. Only a new campaign
         // should receive the fresh tutorial policy, prologue and first photo.
@@ -485,7 +487,7 @@ class WorldView {
     void advance(float dt) {
         if (sessionActive() && photos && !photos->firstSite.empty() && !reveal.moving()) photograph(true);
         // Keep the latest full publication across skipped presents.
-        itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+        itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt, fieldCameraReady);
         if (frame->landscapeRevision != landscapeRevision) {
             if (!renderer.load(*frame)) throw std::runtime_error(renderer.error);
             landscapeRevision = frame->landscapeRevision;
@@ -609,6 +611,8 @@ class WorldView {
         camera.y += shift*.4f;
         wild::clearCameraEye(camera, *frame, pixelWidth, pixelHeight);
         controls.presentCamera(camera);
+        // The reveal looks at the sky. Never use it to validate a restored field offer.
+        fieldCameraReady = !reveal.moving();
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
         const auto guide = layout.portrait();
         renderer.tutorialPortrait(guide.x, guide.y, guide.w, travel.seconds());
