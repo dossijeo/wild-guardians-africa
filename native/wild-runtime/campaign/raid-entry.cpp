@@ -160,30 +160,41 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     Draws random{game.at("rng").get<std::uint32_t>()};
     Formation formation;
     const auto side=random.index(4);
-    // The alarm is due now. Exhaust bearings on each operational center
-    // before giving up, retaining a single draw for the whole formation.
-    for (const auto &candidate:game.at("structures")) {
-        if (candidate.at("kind")!="center" || candidate.at("status")!="intact") continue;
-        const auto hull=terrain::centerFootprint(candidate,game.at("villages").front(),game);
-        for (int attempt=0;attempt<8;++attempt) {
-            Formation trial;
-            trial.barrier=shield::active(game);
-            for (const auto &s:game.at("structures")) if (walls::standing(s))
-                trial.defenses.push_back({walls::physicalSpan(s),&s});
-            for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
-                trial.civilians.push_back({w.at("x"),w.at("z")});
-            if (!trial.select(group,candidate,hull,side,nextBody,attempt*.7853981633974483)) {
-                // A 45-degree offset reorders the same 64 bearings. It can
-                // change which combination fits, but not a fully blocked ring.
-                if (trial.sites.empty()) break;
-                continue;
+    // Try the complete authored formation on every center first. When a
+    // pressure wave cannot fit, put its untouched suffix in the next wave.
+    // Retry an ordered prefix, never the transient body-size sort order.
+    auto admit=[&](const Json &roster) {
+        for (const auto &candidate:game.at("structures")) {
+            if (candidate.at("kind")!="center" || candidate.at("status")!="intact") continue;
+            const auto hull=terrain::centerFootprint(candidate,game.at("villages").front(),game);
+            for (int attempt=0;attempt<8;++attempt) {
+                Formation trial;
+                trial.barrier=shield::active(game);
+                for (const auto &s:game.at("structures")) if (walls::standing(s))
+                    trial.defenses.push_back({walls::physicalSpan(s),&s});
+                for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
+                    trial.civilians.push_back({w.at("x"),w.at("z")});
+                if (!trial.select(roster,candidate,hull,side,nextBody,attempt*.7853981633974483)) {
+                    // A 45-degree offset reorders the same 64 bearings. It can
+                    // change which combination fits, but not a fully blocked ring.
+                    if (trial.sites.empty()) break;
+                    continue;
+                }
+                center=&candidate;
+                formation.sites.swap(trial.sites);
+                formation.bodies.swap(trial.bodies);
+                break;
             }
-            center=&candidate;
-            formation.sites.swap(trial.sites);
-            formation.bodies.swap(trial.bodies);
-            break;
+            if (center) break;
         }
-        if (center) break;
+        return center!=nullptr;
+    };
+    if (!admit(group) && (continuing || plan.value("pressureVersion",0)==1)) {
+        auto prefix=group;
+        while (prefix.size()>1) {
+            prefix.erase(prefix.end()-1);
+            if (admit(prefix)) break;
+        }
     }
     if (spatial_select_nav_profile_index(1)<=0) throw std::runtime_error("Worker profile unavailable after raid selection");
     if (formation.sites.empty()) return false;
@@ -199,6 +210,17 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
         raid["waves"]=plan.at("waves");
         raid["waveIndex"]=0;
         raid["pressureFacts"]=plan.at("pressureFacts");
+    }
+    if (formation.sites.size()<group.size()) {
+        auto &waves=raid.at("waves");
+        const auto index=raid.at("waveIndex").get<size_t>();
+        auto &current=waves.at(index);
+        if (!current.is_array() || current.size()!=group.size() || current!=plan.at("actors"))
+            throw std::invalid_argument("Inconsistent pressure wave");
+        auto cut=current.begin()+formation.sites.size();
+        Json tail(cut,current.end());
+        current.erase(cut,current.end());
+        waves.insert(waves.begin()+index+1,tail);
     }
     int living=0,wounded=0;
     for (const auto &crop:game.at("plants")) if (crop.at("alive")==true) {

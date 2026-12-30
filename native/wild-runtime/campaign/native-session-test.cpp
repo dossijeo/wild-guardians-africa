@@ -695,6 +695,63 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+// The Swahili center in Gran Cañón could not admit the nine animals from
+// night 52 simultaneously. Use the generated site, without a device save.
+static void narrowRaid(bool fullBudget) {
+    Json game=Json::parse(worldSites[4][2]);
+    test::prepareCollapse(game,true,false);
+    game.at("structures").front()["hp"]=600;
+    game["rng"]=2122406293u;
+    Json group=Json::array(),roster=Json::array();
+    // With no crops to absorb hits, the full budget destroys the center.
+    // Also test a lighter attack so the ninth animal gets a turn.
+    const int hits[]={3,4,4,2,3,4,2,3,3};
+    for (int budget:hits) {
+        group.push_back(group.empty()?"hyena":"warthog");
+        roster.push_back({{"species",group.back()},{"hits",fullBudget?budget:1+budget%2}});
+    }
+    auto &plan=game.at("nightPlan");
+    plan["group"]=group;
+    plan["actors"]=roster;
+    plan["waves"]=Json::array({roster});
+    FarmReplay run;
+    run.start(game);
+    size_t admissions=0;
+    for (int step=0;step<600;++step) {
+        const auto frame=run.send({{"action","advance"},{"seconds",.15},{"requestId",step+1}});
+        if (!frame.at("raid").get<bool>()) {
+            if (!admissions) continue;
+            if (admissions!=(fullBudget?1u:2u) || frame.at("center")==fullBudget ||
+                spatial_body_count() || nav_intent_route_reservation_count())
+                throw std::runtime_error("Incomplete narrow raid");
+            std::cout<<"Narrow raid: 8+1, restored "<<admissions<<" wave(s)"<<std::endl;
+            return;
+        }
+        const auto state=run.save();
+        const auto &raid=state.at("raid");
+        const auto index=raid.at("waveIndex").get<size_t>();
+        if (index<admissions) continue;
+        const auto &waves=raid.at("waves"), &animals=raid.at("animals");
+        if (index!=admissions || waves.size()!=2 || waves[0].size()!=8 || waves[1].size()!=1 ||
+            animals.size()!=8+index || state.at("nightPlan").at("waves")!=plan.at("waves"))
+            throw std::runtime_error("Unexpected narrow raid split");
+        Json flat=waves.front();
+        flat.push_back(waves.back().front());
+        if (flat!=roster) throw std::runtime_error("Changed strike order or budget");
+        std::set<std::string> ids;
+        for (size_t i=0;i<animals.size();++i) {
+            const auto &a=animals[i];
+            if (!ids.insert(a.at("id").get<std::string>()).second || a.at("species")!=group[i] ||
+                (i>=8*index && a.at("hitsRemaining")!=roster[i].at("hits")))
+                throw std::runtime_error("Repeated or changed narrow raid actor");
+        }
+        run.start(state);
+        if (run.save().at("raid")!=raid) throw std::runtime_error("Changed narrow raid on resume");
+        ++admissions;
+    }
+    throw std::runtime_error("Narrow raid stalled");
+}
+
 static void waitingCenterControl(const Json &ruins) {
     FarmReplay run;
     int seq=0;
@@ -1975,6 +2032,7 @@ static void checkAnimalStrikeFacts() {
     }
 }
 int main(int argc,char **argv) try {
+    if (argc==2 && std::string(argv[1])=="--narrow-raid") { narrowRaid(false); narrowRaid(true); return 0; }
     checkAnimalStrikeFacts();
     test::farmContacts();
     test::fieldEffects();
@@ -2118,6 +2176,8 @@ int main(int argc,char **argv) try {
         dayAlarm(row.at("snapshot"),row.at("command"),test::duringDelivery,false,true);
         return 0;
     }
+    narrowRaid(false);
+    narrowRaid(true);
     test::occupiedBoundary(Json::parse(worldSites[0][0]));
     test::collapse(Json::parse(worldSites[0][0]),false,false);
     test::collapse(Json::parse(worldSites[0][0]),true,true);
