@@ -95,8 +95,25 @@ class Runtime {
         check(window != nullptr);
         device = wild::gpu::createVulkan();
         check(device != nullptr);
+#ifdef __ANDROID__
+        // Android can finish entering full screen during swapchain creation.
+        // Compare drawable pixels before and after the claim. Retry only here,
+        // before any frame has been acquired, and bound retries during rotation.
+        for (int attempt = 0; ; ++attempt) {
+            int w = 0, h = 0, afterW = 0, afterH = 0;
+            const bool known = SDL_GetWindowSizeInPixels(window, &w, &h);
+            claimed = SDL_ClaimWindowForGPUDevice(device, window);
+            check(claimed);
+            if (attempt >= 2 || !known || !SDL_GetWindowSizeInPixels(window, &afterW, &afterH) ||
+                afterW <= 0 || afterH <= 0 || (w == afterW && h == afterH))
+                break;
+            SDL_ReleaseWindowFromGPUDevice(device, window);
+            claimed = false;
+        }
+#else
         claimed = SDL_ClaimWindowForGPUDevice(device, window);
         check(claimed);
+#endif
         const auto format = SDL_GetGPUSwapchainTextureFormat(device, window);
         SDL_Log("Wild renderer %s, format %u", SDL_GetGPUDeviceDriver(device), unsigned(format));
         if (options.sessionTrace) SDL_SetLogPriority(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_DEBUG);
