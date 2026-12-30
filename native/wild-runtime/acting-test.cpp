@@ -11,6 +11,7 @@
 #include "worker-nape.h"
 #include "worker-ears.h"
 #include "worker-stride.h"
+#include "worker-roll.h"
 #include "worker-focus.h"
 #include "older-rest.h"
 #include "worker-step.h"
@@ -2206,6 +2207,31 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
                 check(std::abs(strideRows[p]-walk[p]-delta)<1e-6f,"Distorted stance or packed pose");
             }
         }
+        const auto transferred = strideRows, loadedRows = box;
+        const auto atRoll = allocation_test::calls;
+        stride::rollingStep(model,data,strideRows,box);
+        check(atRoll == allocation_test::calls, "Roll allocated during preparation");
+        const auto checkRoll = [&](const auto &prior, const auto &next, size_t width) {
+            unsigned moved = 0;
+            for (size_t i=0;i<88;++i) {
+                const auto *a=prior.data()+i*width*16, *b=next.data()+i*width*16;
+                check(!std::memcmp(a,b,18*64) && !std::memcmp(a+28*16,b+28*16,(width-28)*64),
+                      "Boot roll moved torso or props");
+                for (unsigned j : {20u,25u}) {
+                    float dz=b[j*16+14]-a[j*16+14];
+                    check(std::abs(dz)<.024f,"Excessive boot travel");
+                    moved+=std::abs(dz)>.01f;
+                    for (size_t f=j*16;f<(j+3)*16;++f)
+                        check(std::abs(b[f]-a[f]-(f%16==14 ? dz : 0.f))<1e-6f,"Boot lost its shape");
+                }
+            }
+            check(moved>10 && !std::memcmp(prior.data()+88*width*16,next.data()+88*width*16,
+                  (prior.size()-88*width*16)*sizeof(float)), "Missing roll or changed recovery");
+            for (size_t f=18*16;f<28*16;++f)
+                check(std::abs(next[f]-next[87*width*16+f])<.0001f,"Open boot loop");
+        };
+        checkRoll(transferred,strideRows,28);
+        checkRoll(loadedRows,box,37);
         std::copy(walk.begin(),walk.end(),strideRows.begin());
     }
     WorldActor worker{};
