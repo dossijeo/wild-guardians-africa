@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**395 · Entrada de las hordas en terreno estrecho.** Al buscar sitio para cada animal, el motor reutiliza la comprobación de la salida mientras solo varía el punto de ataque. Si el grupo no cabe, omite los intentos más cortos que conservan todos los animales que ya bloquearon esa misma aproximación. Ambos resultados se descartan al cerrar la búsqueda de esa alarma.
+
+En las reproducciones web de las noches 52 y 97 se conservaron el orden y el reparto de las oleadas (8+1 y 8+3), también tras reabrir. En un Zenfone 9, con el guardado previo a la incursión del día 97 a velocidad normal y tres arranques en frío por versión, la mediana de la primera respuesta pasó de 1592 a 557 ms. Aún se percibe una pausa de más de medio segundo.
+
 **394 · Ataque lateral del búfalo.** Si el golpe empieza durante un giro brusco con la pezuña izquierda en el aire, el búfalo completa parte del giro en los primeros 45 ms. El gesto conserva su duración y su objetivo. En la toma de Windows de dos ángulos cambian dos fotogramas con pasos de 17 ms y uno con pasos de 40 ms. A esa última cadencia la diferencia apenas se aprecia. Falta la comprobación visual en Android físico.
 
 **392 · Inicio de ataque de la hiena y el facóquero.** Al pasar de caminar al golpe ascendente con el pie derecho apoyado y el izquierdo en el aire, el cuerpo gira durante la preparación del golpe. El objetivo, el instante de impacto y la trayectoria de la partida se conservan. Se igualó la precisión de las poses de las cinco especies para que la pausa mantenga la postura inicial.

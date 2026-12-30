@@ -49,7 +49,7 @@ struct Formation {
         for (auto id:bodies) spatial_body_remove(double(id));
     }
     bool place(const recipe::Animal &a,Point focus,const spatial::Polygon &hull,
-               double direction,double distance,std::uint64_t id,double offset) {
+               double direction,double distance,std::uint64_t id,double offset,signed char &exitClear) {
         const double x=std::sin(direction),z=std::cos(direction);
         const Point start{focus[0]+x*distance,focus[1]+z*distance};
         const Point exit{start[0]+x*3,start[1]+z*3};
@@ -85,13 +85,16 @@ struct Formation {
                 spatial::clearance({other.service,other.entry},start)<=gap ||
                 spatial::clearance({service,start},other.entry)<=gap) return false;
         }
-        if (!swept(exit) || !swept(service) || !spatialAdmitAnimal(id,start[0],start[1],a.body)) return false;
+        // The bend changes only the service point. Reuse the exit sweep
+        // while this body, start, radius and all reservations are unchanged.
+        if (!exitClear) exitClear=swept(exit)?1:-1;
+        if (exitClear<0 || !swept(service) || !spatialAdmitAnimal(id,start[0],start[1],a.body)) return false;
         bodies.push_back(id);
         sites.push_back({a,start,exit,service,centerService,std::atan2(service[0]-start[0],service[1]-start[1]),wall});
         return true;
     }
     bool select(const Json &group,const Json &center,const spatial::Polygon &hull,
-                int side,std::uint64_t nextBody,double base) {
+                int side,std::uint64_t nextBody,double base,size_t &failedAt) {
         // With no camera hint, prefer the seeded approach and expand to
         // neighboring directions in pairs. Failed probes never draw again.
         const Point focus{center.at("x"),center.at("z")};
@@ -105,23 +108,34 @@ struct Formation {
         std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b){
             return definition(group[a]).body>definition(group[b]).body;
         });
+        size_t required=0;
         for (const auto index:order) {
+            required=std::max(required,index+1);
             const auto &a=definition(group[index]);
             if (spatial_build_nav_profile(a.context,float(a.body),0)<=0) return false;
+            std::array<signed char,4*64> exits{};
             bool placed=false;
             for (int k=0;k<=16 && !placed;++k) {
+              size_t probe=0;
               const auto bend=(k%2?(k+1)/2:-k/2)*pi/32;
               for (double d:{10.+a.body,14.+a.body,18.+a.body,8.+a.body}) {
                 for (int i=0;i<64;++i) {
+                    auto &clear=exits[probe++];
+                    if (clear<0) continue;
                     const int offset=(i%2?(i+1)/2:-i/2);
                     const double seed[]={-pi*.5,pi*.5,pi,0.};
                     const double angle=seed[side]+base+pi*offset/32;
-                    if (place(a,focus,hull,angle,d,nextBody+index,bend)) { placed=true; break; }
+                    if (place(a,focus,hull,angle,d,nextBody+index,bend,clear)) { placed=true; break; }
                 }
                 if (placed) break;
               }
             }
-            if (!placed) return false;
+            // A shorter roster still fails if all bodies tried up to and
+            // including this one are present in the same stable size order.
+            if (!placed) {
+                failedAt=required;
+                return false;
+            }
         }
         std::vector<Site> ordered;
         ordered.reserve(sites.size());
@@ -163,21 +177,32 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     // Try the complete authored formation on every center first. When a
     // pressure wave cannot fit, put its untouched suffix in the next wave.
     // Retry an ordered prefix, never the transient body-size sort order.
+    // Per center and bearing, only within this alarm. No contact, ownership
+    // or terrain state changes between unsuccessful trials.
+    std::vector<std::array<size_t,8>> rejected;
     auto admit=[&](const Json &roster) {
+        size_t centerIndex=0;
         for (const auto &candidate:game.at("structures")) {
             if (candidate.at("kind")!="center" || candidate.at("status")!="intact") continue;
+            if (centerIndex==rejected.size()) rejected.emplace_back();
+            auto &limits=rejected[centerIndex++];
             const auto hull=terrain::centerFootprint(candidate,game.at("villages").front(),game);
             for (int attempt=0;attempt<8;++attempt) {
+                auto &limit=limits[attempt];
+                if (limit && roster.size()>=limit) continue;
                 Formation trial;
                 trial.barrier=shield::active(game);
                 for (const auto &s:game.at("structures")) if (walls::standing(s))
                     trial.defenses.push_back({walls::physicalSpan(s),&s});
                 for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
                     trial.civilians.push_back({w.at("x"),w.at("z")});
-                if (!trial.select(roster,candidate,hull,side,nextBody,attempt*.7853981633974483)) {
+                if (!trial.select(roster,candidate,hull,side,nextBody,attempt*.7853981633974483,limit)) {
                     // A 45-degree offset reorders the same 64 bearings. It can
                     // change which combination fits, but not a fully blocked ring.
-                    if (trial.sites.empty()) break;
+                    if (trial.sites.empty()) {
+                        if (limit) std::fill(limits.begin()+attempt+1,limits.end(),limit);
+                        break;
+                    }
                     continue;
                 }
                 center=&candidate;
