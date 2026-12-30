@@ -74,7 +74,7 @@ function context(options = {}) {
     hireInput: () => [1, 0, 0, 0],
     ...options.hud
   };
-  let clock = {_wildClockOpen: () => 1, _wildClockFrame() {}, _wildClockResume() {}, _wildClockClose() {}};
+  let clock = {_wildClockOpen: () => 1, _wildClockFrame() {}, _wildClockResume() {}, _wildClockClose() {}, ...options.clock};
   let errors = [];
   const session = campaignSession({
     module: clock,
@@ -99,6 +99,73 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 function click(c) {
   c.canvas.emit('pointerdown', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}});
   c.canvas.emit('pointerup', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}})
+}
+test('a restored field waits for its first draw without charging the opening time', async () => {
+  let drawn, reads = 0;
+  const frames = [];
+  const c = context({
+    slotId: 'field', store: {native:true, async load() {return '{}';}},
+    hud: {afterNextFieldDraw(callback) { drawn = callback; }},
+    clock: {
+      _wildClockFrame: (_, dt, paused) => frames.push({dt, paused}),
+      _wildClockTake: () => .05, _wildClockConfirm() {},
+      _wildFieldObservation: () => ++reads === 1 ? 1 : 0,
+      UTF8ToString: () => JSON.stringify({visible:['plant-3']})
+    }
+  });
+  const state = {...base, raid:false, actors:[], idleField:true, holdFastForward:false};
+  try {
+    await tick();
+    document.hidden = false;
+    c.worker.reply(state, [], ground);
+    await c.session.ready;
+    assert.equal(c.session.playback.speed, 5);
+    await tick();
+    assert.equal(c.worker.sent.length, 1);
+    assert.equal(reads, 0);
+    assert.ok(frames.every(f => f.paused && f.dt === 0));
+    drawn();
+    assert.deepEqual(frames.at(-1), {dt:0, paused:0});
+    await tick();
+    const first = c.worker.sent[1].command;
+    assert.equal(first.action, 'advance');
+    assert.deepEqual(first.microView.visible, ['plant-3']);
+    c.worker.reply({...state, advanceAck:{requestId:first.requestId, inputSecondsConsumed:.05}});
+    await tick();
+    await tick();
+    assert.equal(c.worker.sent[2].command.action, 'advance');
+    assert.equal(c.worker.sent[2].command.microView, undefined);
+  } finally {
+    document.hidden = true;
+    c.session.close();
+  }
+  assert.deepEqual(c.errors, []);
+});
+for (const state of ['paused', 'closed']) {
+  test('a delayed first draw respects a ' + state + ' session', async () => {
+    let drawn;
+    const c = context({
+      slotId: 'field', store: {native: true, async load() { return '{}'; }},
+      hud: {afterNextFieldDraw(callback) { drawn = callback; }},
+      clock: {_wildClockTake: () => .05}
+    });
+    try {
+      await tick();
+      document.hidden = false;
+      c.worker.reply(base, [], ground);
+      await c.session.ready;
+      if (state === 'closed') c.session.close();
+      else assert.ok(c.session.playback.control(11));
+      drawn();
+      await tick();
+      assert.equal(c.worker.sent.length, 1);
+      if (state === 'paused') assert.ok(c.session.playback.paused);
+      assert.deepEqual(c.errors, []);
+    } finally {
+      document.hidden = true;
+      c.session.close();
+    }
+  });
 }
 test('a confirmed WGP1 field reaches the clock and HUD once, without an extra worker request', async () => {
   const updates = [];

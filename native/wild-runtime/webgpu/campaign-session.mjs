@@ -215,7 +215,8 @@ export function campaignSession({
       if (first.note) throw Error(first.note);
     }
     hud.startActors();
-    playback = campaignPlayback(module, send, publish, fail, hud.player, hud.pauseField);
+    playback = campaignPlayback(module, send, publish, fail, hud.player, hud.pauseField,
+                                restoring ? hud.afterNextFieldDraw : undefined);
     attachInput();
     playback.update(first);
     publish(first);

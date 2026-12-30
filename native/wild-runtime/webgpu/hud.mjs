@@ -11,7 +11,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   if (!ptr) throw Error('Invalid HUD atlas size or duplicate session');
   module.HEAPU8.set(bytes, ptr);
   if (!module._wildOpen(bgra)) throw Error('HUD initialization failed');
-  let closed = false, pending = 0, submitted = 0, noticeTimer;
+  let closed = false, pending = 0, submitted = 0, noticeTimer, fieldDraw;
   let day, time, money, width, height, english, cancelReveal;
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
@@ -29,6 +29,12 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick()))
       throw Error('HUD draw failed');
     ++submitted;
+    // Match ActionHud::draw. A smaller canvas only renders the header.
+    if (fieldDraw && width >= 320 && height >= 240) {
+      const notify = fieldDraw;
+      fieldDraw = undefined;
+      notify();
+    }
     // Finish presentation motion even when the campaign clock is paused.
     if (module._wildGuideVisible() || module._wildRaidMoving() || module._wildFeedbackMoving?.()) refresh();
   }
@@ -356,6 +362,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       fz = z;
       refresh();
     },
+    afterNextFieldDraw(callback) {
+      fieldDraw = callback;
+    },
     get submitted() {
       return submitted;
     },
@@ -381,6 +390,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     close() {
       if (closed) return;
       closed = true;
+      fieldDraw = undefined;
       cancelReveal?.();
       clearTimeout(noticeTimer);
       guide.close();

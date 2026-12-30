@@ -2,11 +2,14 @@ import {guidedTool} from './tutorial-input.mjs';
 
 // One session owns the clock and the transport. The presenter receives confirmed
 // replies but never decides how much time the campaign has consumed.
-export function campaignPlayback(module, send, publish, onError, player, pauseField) {
+export function campaignPlayback(module, send, publish, onError, player, pauseField, afterNextFieldDraw) {
   let clock = module._wildClockOpen();
   if (!clock) throw Error('Campaign clock unavailable');
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
   let musicBlocked = true;
+  // A restored offer needs the camera from the first draw. Later observations
+  // may legitimately be absent when the visible targets have not changed.
+  let opening = !!afterNextFieldDraw;
   // Construction can stop the clock without disabling the placement HUD.
   let waitingForCenter = false;
   // Match wild::FieldSpeed. A save, panel or repeated view is not a new
@@ -22,13 +25,14 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   // Start suspended. Reading the tutorial must not accumulate simulation time.
   module._wildClockFrame(clock, 0, 1, speed);
 
-  function frame() {
+  function frame(reset = false) {
     const now = performance.now();
-    module._wildClockFrame(clock, (now - previous) / 1000, +(blocked || waitingForCenter || paused || panel || document.hidden), speed);
+    const suspended = opening || blocked || waitingForCenter || paused || panel || document.hidden;
+    module._wildClockFrame(clock, reset || opening ? 0 : (now - previous) / 1000, +suspended, speed);
     previous = now;
   }
   function schedule(delay = 0) {
-    if (clock && !busy && !issuing && !panel && !blocked && !waitingForCenter && !paused && !document.hidden && timer === null)
+    if (clock && !opening && !busy && !issuing && !panel && !blocked && !waitingForCenter && !paused && !document.hidden && timer === null)
       timer = setTimeout(step, delay);
   }
   function changed(notify = false) {
@@ -193,6 +197,12 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     onIdle = null;
     player(false, paused, speed);
   }
+  afterNextFieldDraw?.(() => {
+    if (!clock || !opening) return;
+    opening = false;
+    frame(true);
+    schedule();
+  });
   document.addEventListener('visibilitychange', changed);
   return {update, control, close, issue, setPanel, get active() { return !!clock && !blocked; },
           get busy() { return busy || issuing; },

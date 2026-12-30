@@ -1,8 +1,12 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**397 · Reanudar una oferta en WebGPU.** Al continuar una partida, el reloj espera al primer dibujo con espacio para los controles (320 × 240 o más). El tiempo de carga queda fuera del plazo de la oferta. La pausa manual y el cierre siguen teniendo efecto durante la espera.
+
+En Edge 159 a 907 × 408, con el primer dibujo retrasado unos 310 ms, la versión anterior avanzaba sin saber qué cultivo estaba a la vista y retiraba Grano derramado. Con el cambio se recuperó la misma oferta y quedaban 14,982 de los 15 segundos en el primer avance. También se recuperó al ampliar desde 319 × 239 y en una apertura sin retraso añadido. La comprobación de Android se lleva por separado.
+
 **396 · Microeventos cerca de los bordes.** Cuando al gesto le faltan hasta 24 unidades lógicas para caber en vertical, el dibujo y la zona táctil se desplazan juntos. Se conserva el margen de 78 unidades respecto a los controles. La visibilidad se sigue comprobando sobre el cultivo o la empalizada en su posición original.
 
-En el Zenfone 9 a 2400×1080 se completaron Semillas y Escombros desde la cámara inicial, con un único abono de una moneda en cada prueba. En esa prueba de Android se retiró la oferta previa de Grano derramado y apareció Escombros más tarde. Al abrir la misma partida en Edge 159 a 907×408 en una sesión libre de prueba, el primer avance recuperó Grano derramado con su identificador original. Queda por aclarar la diferencia en la reanudación.
+En el Zenfone 9 a 2400×1080 se completaron Semillas y Escombros desde la cámara inicial, con un único abono de una moneda en cada prueba. En esa prueba de Android se retiró la oferta previa de Grano derramado y apareció Escombros más tarde. Al abrir la misma partida en Edge 159 a 907×408 en una sesión libre de prueba, el primer avance recuperó Grano derramado con su identificador original.
 
 **395 · Entrada de las hordas en terreno estrecho.** Al buscar sitio para cada animal, el motor reutiliza la comprobación de la salida mientras solo varía el punto de ataque. Si el grupo no cabe, omite los intentos más cortos que conservan todos los animales que ya bloquearon esa misma aproximación. Ambos resultados se descartan al cerrar la búsqueda de esa alarma.
 
