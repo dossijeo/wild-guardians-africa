@@ -87,6 +87,12 @@ float4 glowPS(GlowOut i):SV_Target {
     float core=1-smoothstep(.008,.045,d);
     return float4(lerp(i.color.rgb,float3(1,1,.9),core*.55),i.color.a*max(halo,core));
 }
+// Compact pools of reflected light on the sanctuary. Fade at the source
+// as well as at the edge so a surface crossing the center never flashes.
+float accent(float3 N,float3 offset,float radiusSquared) {
+    float falloff=saturate(1-dot(offset,offset)/radiusSquared);
+    return falloff*falloff*saturate(dot(N,offset));
+}
 float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
     float3 N=normalize(i.normal)*(front ? 1 : -1);
     float3 dp1=ddx(i.world), dp2=ddy(i.world);
@@ -105,32 +111,44 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
     }
     float3 albedo=pow(albedoTex.SampleBias(albedoSampler,i.uv,plateMotion.w).rgb,2.2);
     float3 orm=ormTex.SampleBias(ormSampler,i.uv,plateMotion.w).rgb;
-    float hemi=.10+.12*saturate(N.y*.5+.5);
-    float sun=saturate(dot(N,normalize(float3(9,7.2,-6))))*2.4*viewportTime.w;
-    float fill=saturate(dot(N,normalize(float3(-4,6,9))))*.18;
+    float hemi=.025+.075*saturate(N.y*.5+.5);
+    float sun=saturate(dot(N,normalize(float3(9,7.2,-6))))*1.35*viewportTime.w;
+    float fill=saturate(dot(N,normalize(float3(-4,6,9))))*.085;
     float3 delta=activeLamp.xyz-i.world;
     float pulse=.9+.1*sin(viewportTime.z*2.7);
-    float lamp=saturate(dot(N,normalize(delta)))/(1+dot(delta,delta)*.65)*2.1*pulse*abs(activeLamp.w);
+    float lamp=saturate(dot(N,normalize(delta)))*6.5*pulse*abs(activeLamp.w)/(.45+dot(delta,delta));
+    lamp*=saturate(1-dot(delta,delta)/36);
     float3 fireDelta=float3(.9,1.8,3.8)-i.world;
     float flicker=.86+.14*sin(viewportTime.z*7.7)*sin(viewportTime.z*3.1);
-    float fire=saturate(dot(N,normalize(fireDelta)))/(1+dot(fireDelta,fireDelta)*.16)*flicker*2.0;
-    float3 lampColor=activeLamp.w>=0 ? float3(.14,1,.32) : float3(1,.42,.08);
-    float3 light=hemi*float3(.75,.85,.82)+sun*float3(1,.63,.24)+fill*float3(.70,.80,1)+lamp*lampColor+fire*float3(1,.28,.05);
+    float fire=saturate(dot(N,normalize(fireDelta)))*flicker*3.6/(.4+dot(fireDelta,fireDelta));
+    float3 lampColor=activeLamp.w>=0 ? float3(.42,1,.06) : float3(1,.42,.08);
+    float3 light=hemi*float3(.75,.85,.82)+sun*float3(1,.63,.24)+fill*float3(.70,.80,1)+lamp*lampColor+fire*float3(1,.45,.07);
+    // The entrance foliage and carved terrace stay lit between firefly passes.
+    light+=abs(activeLamp.w)*(
+        float3(.07,12,10)*accent(N,float3(-2.15,2.1,3.8)-i.world,4)+
+        float3(8,1.65,8.5)*accent(N,float3(-1.4,5,2.65)-i.world,4));
+    float3 view=normalize(eyePosition.xyz-i.world);
+    float3 reflected=reflect(-view,N);
+    float3 local=0;
     [unroll] for(uint j=0;j<4;j++) {
         float3 offset=sceneFireflies[j].xyz-i.world;
         float distanceSquared=max(dot(offset,offset),1e-4);
-        float distance=sqrt(distanceSquared);
-        float reach=saturate(1-distance/4.2);
-        float diffuse=saturate(dot(N,offset/distance));
-        float strength=(.25+.75*sceneFireflies[j].w)*reach*reach/(1+distanceSquared*.3);
-        light+=fireflyColor(j)*diffuse*strength*1.7*eyePosition.w*plateMotion.z;
+        // A finite source near the leaves and a smooth cutoff at 4.2 world units.
+        float reach=saturate(1-distanceSquared/(4.2*4.2));
+        float strength=(2.6+5*sceneFireflies[j].w)*reach*reach/(.28+distanceSquared);
+        float3 L=offset*rsqrt(distanceSquared);
+        float diffuse=saturate(dot(N,L));
+        float highlight=saturate(dot(reflected,L));
+        highlight*=highlight;
+        highlight*=highlight;
+        float3 tint=fireflyColor(j);
+        local+=tint*tint*strength*diffuse*(albedo+.065*highlight*highlight);
     }
-    float3 view=normalize(eyePosition.xyz-i.world);
     float3 halfSun=normalize(normalize(float3(9,7.2,-6))+view);
     float spec=pow(saturate(dot(N,halfSun)),lerp(64,5,orm.g))*(.04+orm.b*.2)*sun;
-    float3 color=albedo*light*lerp(1,orm.r,.72)+spec*float3(1,.75,.44);
+    float3 color=(albedo*light+local*eyePosition.w*plateMotion.z)*orm.r+spec*float3(1,.75,.44);
     // A soft shoulder preserves detail in the brightest warm and green lights.
-    color=color/(1+color*.55);
+    color=color/(1+color*.92);
     return float4(pow(saturate(color),1/2.2),1);
 }
 struct ScreenOut { float4 position:SV_Position; float2 uv:TEXCOORD0; };
