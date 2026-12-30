@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import {join, isAbsolute} from 'node:path';
 import assert from 'node:assert/strict';
 import {openActorModel} from './actor-model.mjs';
+import {verifyGuardianBank} from './verify-release-banks.mjs';
 import {samplePalette} from './actor-sampler.mjs';
 import {hoofTriangles} from './physics-walk-hooves.mjs';
 import {skinPoint} from './actor-skin.mjs';
@@ -124,7 +125,7 @@ export function checkBanks(dir) {
       bytes.copy(shifted, 1);
       bytes = shifted.subarray(1);
     }
-    const model = openActorModel(bytes);
+    const model = id === 'guardian' ? verifyGuardianBank(bytes) : openActorModel(bytes);
     assert.equal(model.id, id);
     if (id === 'warthog') checkHooves(model);
     assert.ok(model.clips.size > 0);

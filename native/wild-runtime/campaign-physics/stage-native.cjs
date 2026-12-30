@@ -28,12 +28,9 @@ function nativeHost(app, assets) {
   return inventory;
 }
 
-function stageNative(app, assets, dest, verifyWorkerBank) {
+function stageNative(app, assets, dest, verifyReleaseBanks) {
   const inventory = nativeHost(app, assets);
-  if (verifyWorkerBank) {
-    for (const id of ['youngMale', 'youngFemale', 'olderMale', 'olderFemale'])
-      verifyWorkerBank(id, fs.readFileSync(path.join(assets, 'world', 'actors', id + '.wga')));
-  }
+  verifyReleaseBanks?.(id => fs.readFileSync(path.join(assets, 'world', 'actors', id + '.wga')));
   if (dest === '--preflight') return inventory;
   if (!path.isAbsolute(dest)) throw Error('Expected absolute destination');
   const output = path.join(fs.realpathSync(path.dirname(dest)), path.basename(dest));
@@ -56,8 +53,8 @@ function stageNative(app, assets, dest, verifyWorkerBank) {
 // Both CMake entry points validate the same banks as the WebGPU release.
 // The synchronous inventory test uses a minimal tree with no actor assets.
 async function stageRelease(app, assets, dest) {
-  const {verifyWorkerBank} = await import('../actors/verify-worker-bank.mjs');
-  return stageNative(app, assets, dest, verifyWorkerBank);
+  const {verifyReleaseBanks} = await import('../actors/verify-release-banks.mjs');
+  return stageNative(app, assets, dest, verifyReleaseBanks);
 }
 module.exports = {stageNative, stageRelease};
 if (require.main === module) {

@@ -120,13 +120,13 @@ function addChapterFiles(add, media, parseTimeline) {
   }
 }
 // Keep the synchronous file-list harness independent of ESM on Node 20.
-// The release entry point additionally checks the actual worker banks.
+// The release entry point checks the worker and guardian banks before copying.
 async function stageRelease(graphics, engine, dest, resources, env = process.env) {
-  const {verifyWorkerBank} = await import('../actors/verify-worker-bank.mjs');
+  const {verifyReleaseBanks} = await import('../actors/verify-release-banks.mjs');
   const {parseTimeline} = await import('./campaign-cinematic.mjs');
-  return stage(graphics, engine, dest, resources, env, verifyWorkerBank, parseTimeline);
+  return stage(graphics, engine, dest, resources, env, verifyReleaseBanks, parseTimeline);
 }
-function stage(graphics, engine, dest, resources, env = process.env, verifyWorkerBank, parseTimeline) {
+function stage(graphics, engine, dest, resources, env = process.env, verifyReleaseBanks, parseTimeline) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
   const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
         worker = fs.realpathSync(env.WILD_NATIVE_WORKER || e),
@@ -170,10 +170,7 @@ function stage(graphics, engine, dest, resources, env = process.env, verifyWorke
     throw Error('Invalid native campaign module');
   if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))
     throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
-  if (verifyWorkerBank) {
-    for (const id of workers)
-      verifyWorkerBank(id, fs.readFileSync(files.get('actors/' + id + '.wga')));
-  }
+  verifyReleaseBanks?.(id => fs.readFileSync(files.get('actors/' + id + '.wga')));
   fs.mkdirSync(out);
   for (const [name, source] of files) {
     const target = path.join(out, ...name.split('/'));

@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**382 · Recursos del guardián.** Windows y WebGPU comprueban antes de copiar los archivos que el guardián incluye los seis clips, el gesto de señalar y las posiciones de ambas manos para los efectos de cada hechizo. El lector conserva la compatibilidad con los modelos anteriores.
+
+Los dos conjuntos originales pasaron la comprobación. En cada uno, `node actors/guardian-layout-test.mjs <directorio-de-actores>` detectó 22 variantes alteradas en memoria. Al omitir Despertar, ambos empaquetadores se detuvieron antes de crear el destino.
+
 **381 · Giros de retirada.** Al levantarse tras un golpe del guardián, la bestia retoma la carrera desde la última pose del derribo si acaba de mostrarse. Un golpe nuevo tiene prioridad. Abrir una partida con la bestia ya en marcha conserva su pose actual. El facóquero también reparte el giro cuando da su primera zancada un instante después de terminar un ataque. En una retirada libre, el facóquero y el búfalo suavizan el primer paso al girar casi 180°.
 
 Se reprodujeron tres secuencias de facóquero de los días 13 y 46 en D3D12 con dos ángulos y suelo plano. La posición, el rumbo de simulación y los tiempos de cada publicación se conservaron. Persiste algo de deslizamiento durante el cambio de apoyo. Queda por comprobar el resultado en pendientes y en Android físico.
