@@ -139,3 +139,26 @@ test('only a confirmed village purchase can replace the terrain', async () => {
     c.terminate();
   }
 });
+test('camera work is bounded and cannot steal a live frame or change command numbering', async () => {
+  const w=new Fake(), c=campaignChannel({worker:w});
+  const first=c.send({action:'start'});
+  w.reply({id:1, frame:frame(), ground});
+  await first;
+  for (let i=1;i<=128;++i) {
+    const visual=c.camera(i,-i);
+    assert.deepEqual(w.messages.at(-1),{cameraId:i,cx:i,cz:-i});
+    assert.equal(await c.camera(i+1,0),null);
+    const tick=c.send({action:'tick'});
+    w.reply({cameraId:i-1 || 1000,ground});
+    if (i%2) w.reply({cameraId:i,ground});
+    w.reply({id:i+1,frame:frame({day:i})});
+    if (!(i%2)) w.reply({cameraId:i,error:'retained'});
+    assert.equal((await tick).state.day,i);
+    assert.equal(await visual,i%2 ? ground : null);
+    assert.equal(c.count,i+1);
+  }
+  assert.equal(await c.camera(999999,0),null);
+  const last=c.camera(0,0);
+  c.terminate();
+  assert.equal(await last,null);
+});

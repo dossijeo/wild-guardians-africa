@@ -621,7 +621,8 @@ struct WorldPreparedAssets {
         if (!loadTexture("sky-day.rgba", daySky, 2048, 1024, true) ||
             !loadTexture("sky-night.rgba", nightSky, 2048, 1024, true))
             return false;
-        if (water && (!loadTexture("environment-day.rgba", dayEnvironment, 256, 128) ||
+        // Even an initially dry camera can reach water in another sector.
+        if ((!loadTexture("environment-day.rgba", dayEnvironment, 256, 128) ||
                                    !loadTexture("environment-night.rgba", nightEnvironment, 256, 128) ||
                                    !loadTexture("water-slope.rgba", slopeTexture, 256, 256)))
             return false;
@@ -630,6 +631,33 @@ struct WorldPreparedAssets {
         if (!failure.empty())
             return SDL_SetError("%s", failure.c_str());
         return true;
+    }
+};
+
+struct CameraGeometry {
+    PreparedGeometry ground;
+    wild::render::BiomeProps props;
+};
+
+struct CameraBuffers {
+    SDL_GPUDevice *gpu;
+    SDL_GPUBuffer *land = nullptr, *indices = nullptr, *water = nullptr, *clusters = nullptr;
+    Uint32 waterCount = 0;
+    Texture bed;
+    float low = 0, span = 0, bounds[4]{};
+    Matrix sun{};
+    std::vector<Sector> sectors;
+    Meadow meadow;
+    DefenseTerrain defense;
+    std::array<std::vector<Instance>,20> props;
+    size_t fixed = 0;
+    std::unique_ptr<wild::geometry::Stream> pages;
+    explicit CameraBuffers(SDL_GPUDevice *device) : gpu(device) {}
+    ~CameraBuffers() {
+        pages.reset();
+        for (auto *b : {land, indices, water, clusters})
+            if (b) SDL_ReleaseGPUBuffer(gpu,b);
+        if (bed.gpu) SDL_ReleaseGPUTexture(gpu,bed.gpu);
     }
 };
 
@@ -715,10 +743,19 @@ struct WorldRenderer::Impl {
     size_t bedTexture = 0;
     float bedLow = 0, bedSpan = 0;
     SDL_GPUGraphicsPipeline *resetSun = nullptr;
-    SDL_GPUGraphicsPipeline *sky = nullptr, *terrain = nullptr, *props = nullptr, *water = nullptr,
+    SDL_GPUGraphicsPipeline *sky = nullptr, *terrain = nullptr, *props = nullptr, *cropProps = nullptr, *water = nullptr,
                             *sunPipeline = nullptr, *shadows = nullptr, *screen = nullptr;
     std::vector<Mesh> meshes;
-    wild::geometry::Stream stream; // borrows page sources from meshes and sectors
+    std::unique_ptr<wild::geometry::Stream> stream = std::make_unique<wild::geometry::Stream>();
+    std::unique_ptr<CameraBuffers> homeTerrain, retiringTerrain, returningTerrain;
+    Uint32 staticClusters = 0;
+    void swapTerrain(CameraBuffers &);
+    uint64_t activeBudget() const {
+        if (!homeTerrain) return geometryLimit;
+        const auto &pinned = homeTerrain->pages->statistics();
+        const auto used = pinned.fixedBytes + pinned.detailBytes + pinned.reservedBytes;
+        return geometryLimit > used ? geometryLimit-used : 0;
+    }
     std::vector<Texture> textures;
     std::unordered_map<std::string, size_t> byName;
     std::vector<std::vector<Instance>> groups;
@@ -943,6 +980,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     auto terrainData = std::move(assets->geometry->terrain);
     auto terrainIndex = std::move(assets->geometry->indices);
     clusterData = std::move(assets->clusters);
+    staticClusters = Uint32(clusterData.size());
     const auto &land = assets->geometry->meshlets;
     sectors = std::move(assets->geometry->sectors);
     for (auto &tile : sectors) tile.clusters.first += Uint32(clusterData.size());
@@ -967,6 +1005,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         return SDL_SetError("Falta textura de suelo del bioma");
     groundTexture = meshes[ground->second].texture;
     waterSeed = frame.seed ? frame.seed : 42;
+    bedTexture = textures.size();
     if (!waterData.empty()) {
         const auto &bed = frame.bed;
         if (bed.size < 2 || bed.size > 4096 || size_t(bed.size) * bed.size * 4 != bed.pixels.size() ||
@@ -1042,7 +1081,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         waterBytes > UINT32_MAX)
         return SDL_SetError("Recursos del mundo demasiado grandes");
     try {
-        stream.open(gpu, meshes, sectors, vertexData.size() + indexData.size() + groundBytes + groundIndexBytes +
+        stream->open(gpu, meshes, sectors, vertexData.size() + indexData.size() + groundBytes + groundIndexBytes +
                     waterBytes + clusterBytes, geometryUploads);
         prepareSun(true);
     } catch (const std::exception &e) {
@@ -1169,6 +1208,7 @@ bool WorldRenderer::Impl::pipelines() {
                   *terrainVS = createShader(gpu, "terrainVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *terrainPS = createShader(gpu, "terrainPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *propVS = createShader(gpu, "propVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *sceneryVS = createShader(gpu, "virtualSceneryVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1),
                   *virtualVS = createShader(gpu, "virtualPropVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1),
                   *propPS = createShader(gpu, "propPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *waterPS = createShader(gpu, "waterPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
@@ -1177,7 +1217,8 @@ bool WorldRenderer::Impl::pipelines() {
                   *shadowVS = createShader(gpu, "shadowVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *shadowPS = createShader(gpu, "shadowPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    if (fullVS && skyPS && terrainVS && terrainPS && propVS && virtualVS && propPS && waterPS && sunPS && shadowVS &&
+    if (fullVS && skyPS && terrainVS && terrainPS && propVS && sceneryVS && virtualVS && propPS &&
+        waterPS && sunPS && shadowVS &&
         shadowPS && screenPS && resetPS) {
         auto backdrop = wild::sky::description(format);
         backdrop.info.vertex_shader = fullVS;
@@ -1212,9 +1253,11 @@ bool WorldRenderer::Impl::pipelines() {
                                              {4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 16}};
         auto objects = wild::props::description(format);
         objects.info.rasterizer_state.enable_depth_clip = false;
-        objects.info.vertex_shader = virtualVS;
+        objects.info.vertex_shader = sceneryVS;
         objects.info.fragment_shader = propPS;
         props = wild::gpu::createPipeline(gpu, &objects.info);
+        objects.info.vertex_shader = virtualVS;
+        cropProps = wild::gpu::createPipeline(gpu, &objects.info);
         p.depth_stencil_state.enable_depth_write = true;
         out.blend_state = {};
         p.vertex_shader = propVS;
@@ -1234,7 +1277,7 @@ bool WorldRenderer::Impl::pipelines() {
         p.fragment_shader = screenPS;
         p.vertex_input_state = {};
         p.depth_stencil_state = {};
-        p.target_info.has_depth_stencil_target = false;
+        wild::gpu::presentationTarget(gpu, p);
         screen = wild::gpu::createPipeline(gpu, &p);
     }
     if (fullVS)
@@ -1247,6 +1290,8 @@ bool WorldRenderer::Impl::pipelines() {
         SDL_ReleaseGPUShader(gpu, terrainPS);
     if (propVS)
         SDL_ReleaseGPUShader(gpu, propVS);
+    if (sceneryVS)
+        SDL_ReleaseGPUShader(gpu, sceneryVS);
     if (virtualVS)
         SDL_ReleaseGPUShader(gpu, virtualVS);
     if (propPS)
@@ -1263,7 +1308,7 @@ bool WorldRenderer::Impl::pipelines() {
         SDL_ReleaseGPUShader(gpu, shadowPS);
     if (screenPS)
         SDL_ReleaseGPUShader(gpu, screenPS);
-    if (!(sky && terrain && props && water && sunPipeline && resetSun && shadows && screen))
+    if (!(sky && terrain && props && cropProps && water && sunPipeline && resetSun && shadows && screen))
         return false;
     SDL_GPUSamplerCreateInfo s{};
     s.min_filter = s.mag_filter = SDL_GPU_FILTER_LINEAR;
@@ -1365,7 +1410,10 @@ void WorldRenderer::Impl::clearScene() {
         if (t.gpu)
             SDL_ReleaseGPUTexture(gpu, t.gpu);
     textures.clear();
-    stream.clear();
+    retiringTerrain.reset();
+    returningTerrain.reset();
+    homeTerrain.reset();
+    stream->clear();
     sectors.clear();
     visibleSectors.clear();
     meshes.clear();
@@ -1434,6 +1482,8 @@ void WorldRenderer::Impl::destroy() {
         SDL_ReleaseGPUGraphicsPipeline(gpu, terrain);
     if (props)
         SDL_ReleaseGPUGraphicsPipeline(gpu, props);
+    if (cropProps)
+        SDL_ReleaseGPUGraphicsPipeline(gpu, cropProps);
     if (water)
         SDL_ReleaseGPUGraphicsPipeline(gpu, water);
     if (shadows)
@@ -1458,7 +1508,8 @@ void WorldRenderer::Impl::destroy() {
 WorldRenderer::WorldRenderer() = default;
 void WorldRenderer::trimGeometry() {
     if (!impl) return;
-    impl->stream.trim();
+    impl->stream->trim();
+    if (impl->homeTerrain) impl->homeTerrain->pages->trim();
     // Update before the next sun pass, which precedes frame page requests.
     impl->sunDirty = true;
     impl->uploadExpires = 0;
@@ -1470,7 +1521,13 @@ void WorldRenderer::geometryBudget(uint64_t bytes) {
 }
 wild::geometry::StreamStats WorldRenderer::geometryStats() const {
     if (!impl) return {};
-    auto result = impl->stream.statistics();
+    auto result = impl->stream->statistics();
+    if (impl->homeTerrain) {
+        const auto &other = impl->homeTerrain->pages->statistics();
+        result.fixedBytes += other.fixedBytes;
+        result.detailBytes += other.detailBytes;
+        result.reservedBytes += other.reservedBytes;
+    }
     result.pending |= impl->sunDirty;
     return result;
 }
@@ -2518,8 +2575,168 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
     SDL_EndGPUCopyPass(copy);
     return true;
 }
+std::shared_ptr<CameraGeometry> WorldRenderer::cameraGeometry(const WorldFrame &frame) {
+    auto result = std::make_shared<CameraGeometry>();
+    if (!result->props.assignChunks(frame.chunks) || !prepareWorldGeometry(frame,result->ground,nullptr))
+        return {};
+    return result;
+}
+
+void WorldRenderer::Impl::swapTerrain(CameraBuffers &b) {
+    using std::swap;
+    swap(terrainVertices,b.land);
+    swap(terrainIndices,b.indices);
+    swap(waterVertices,b.water);
+    swap(waterCount,b.waterCount);
+    swap(clusterBuffer,b.clusters);
+    swap(textures[bedTexture],b.bed);
+    swap(bedLow,b.low);
+    swap(bedSpan,b.span);
+    swap(bounds,b.bounds);
+    swap(sunVP,b.sun);
+    swap(meadow,b.meadow);
+    swap(sectors,b.sectors);
+    swap(stream,b.pages);
+    swap(defenseTerrain,b.defense);
+    swap(fixedCount,b.fixed);
+    // Only the biome groups are fixed. Keep the current actors, buildings,
+    // crop stages, gates and lights from the latest campaign publication.
+    for (size_t i=0;i<b.props.size();++i) {
+        const auto it=byName.find("prop:"+std::to_string(i));
+        if (it==byName.end()) continue;
+        swap(groups[it->second],b.props[i]);
+        meshes[it->second].fixed = groups[it->second].size();
+    }
+    effectMesh.invalidate();
+    pendingSun = wild::render::fullShadow;
+    prepareSun(true);
+    sunDirty = true;
+}
+
+bool WorldRenderer::cameraReady() {
+    if (!impl || !impl->loaded) return false;
+    for (auto *slot : {&impl->retiringTerrain,&impl->returningTerrain}) {
+        if (*slot && !(*slot)->pages->idle()) return false;
+        slot->reset();
+    }
+    return true;
+}
+
+void WorldRenderer::homeCamera() {
+    if (!impl || !impl->homeTerrain) return;
+    impl->swapTerrain(*impl->homeTerrain);
+    impl->returningTerrain = std::move(impl->homeTerrain);
+}
+
+bool WorldRenderer::publishCamera(const WorldFrame &frame, std::shared_ptr<CameraGeometry> draft) {
+    if (!draft || !cameraReady() || frame.chunks.size()!=25 || frame.biome!=impl->biome) return false;
+    auto &p = *impl;
+    auto &g = draft->ground;
+    auto next = std::make_unique<CameraBuffers>(p.gpu);
+    auto &b = *next;
+    b.sectors = std::move(g.sectors);
+    for (auto &s : b.sectors) s.clusters.first += p.staticClusters;
+    b.meadow = std::move(g.meadow);
+    if (!b.meadow.bind(p.byName,p.meshes)) return false;
+    b.defense.set(frame);
+    std::copy_n(g.extent.bounds,4,b.bounds);
+    b.sun = g.extent.sunProjection();
+    for (size_t i=0;i<b.props.size();++i) {
+        b.props[i] = draft->props.slot(i);
+        if (!b.props[i].empty() && !p.byName.count("prop:"+std::to_string(i))) return false;
+        b.fixed += b.props[i].size();
+    }
+    const size_t total = std::max(b.fixed,p.fixedCount) + p.worldItems.size();
+    if (total>200000 || !p.ensureInstanceCapacity(Uint32(total))) return false;
+    const auto &bed = frame.bed;
+    const size_t land = g.terrain.size()*sizeof(GroundVertex), indices = g.indices.size();
+    const size_t water = g.water.size()*sizeof(GroundVertex);
+    const size_t prefix = size_t(p.staticClusters)*sizeof(wild::geometry::Meshlet);
+    const size_t clusters = g.meshlets.size()*sizeof(wild::geometry::Meshlet);
+    const size_t bytes = land+indices+water+prefix+clusters;
+    if (!land || !indices || !clusters || bytes>(24u<<20)) return false;
+    // prepareBed returns an empty bed for a fully dry camera window.
+    if (water && (bed.size<2 || bed.size>1024 || !finite(bed.low) || !finite(bed.span) ||
+                  bed.span<=0 || bed.pixels.size()!=size_t(bed.size)*bed.size*4)) return false;
+    b.pages = std::make_unique<wild::geometry::Stream>();
+    b.pages->open(p.gpu,p.meshes,b.sectors,bytes);
+    b.waterCount = Uint32(g.water.size());
+    b.low = bed.low;
+    b.span = bed.span;
+    auto buffer = [&](SDL_GPUBufferUsageFlags usage, size_t size) {
+        SDL_GPUBufferCreateInfo info{};
+        info.usage = usage;
+        info.size = Uint32(size);
+        return SDL_CreateGPUBuffer(p.gpu,&info);
+    };
+    b.land = buffer(SDL_GPU_BUFFERUSAGE_VERTEX,land);
+    b.indices = buffer(SDL_GPU_BUFFERUSAGE_INDEX,indices);
+    b.clusters = buffer(SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,prefix+clusters);
+    UploadLayout upload;
+    const auto lo = upload.buffer(g.terrain.data(),land), io = upload.buffer(g.indices.data(),indices);
+    const auto co = upload.buffer(g.meshlets.data(),clusters), wo = upload.buffer(g.water.data(),water);
+    Uint32 bo = 0;
+    if (water) {
+        b.water = buffer(SDL_GPU_BUFFERUSAGE_VERTEX,water);
+        b.bed.w = b.bed.h = Uint32(bed.size);
+        SDL_GPUTextureCreateInfo t{};
+        t.type = SDL_GPU_TEXTURETYPE_2D;
+        t.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        t.width = t.height = b.bed.w;
+        t.layer_count_or_depth = 1;
+        t.num_levels = b.bed.levels = wild::texture::Level{b.bed.w,b.bed.h}.levels();
+        t.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        b.bed.gpu = SDL_CreateGPUTexture(p.gpu,&t);
+        if (!b.water || !b.bed.gpu) return false;
+        bo = upload.rgba(bed.pixels.data(),bed.pixels.size(),b.bed.w,b.bed.h);
+    }
+    if (!b.land || !b.indices || !b.clusters) return false;
+    if (p.textures.size()==p.bedTexture) p.textures.emplace_back();
+    auto *transfer = upload.stage(p.gpu);
+    if (!transfer) return false;
+    auto *cmd = SDL_AcquireGPUCommandBuffer(p.gpu);
+    auto *copy = cmd ? SDL_BeginGPUCopyPass(cmd) : nullptr;
+    if (!copy) {
+        if (cmd) SDL_CancelGPUCommandBuffer(cmd);
+        SDL_ReleaseGPUTransferBuffer(p.gpu,transfer);
+        return false;
+    }
+    auto push = [&](SDL_GPUBuffer *buffer, Uint32 offset, size_t bytes, Uint32 dest=0) {
+        SDL_GPUTransferBufferLocation src{transfer,offset};
+        SDL_GPUBufferRegion dst{buffer,dest,Uint32(bytes)};
+        SDL_UploadToGPUBuffer(copy,&src,&dst,false);
+    };
+    push(b.land,lo,land);
+    push(b.indices,io,indices);
+    if (prefix) {
+        SDL_GPUBufferLocation src{p.clusterBuffer,0}, dst{b.clusters,0};
+        SDL_CopyGPUBufferToBuffer(copy,&src,&dst,Uint32(prefix),false);
+    }
+    push(b.clusters,co,clusters,Uint32(prefix));
+    if (water) {
+        push(b.water,wo,water);
+        SDL_GPUTextureTransferInfo src{transfer,bo,UploadLayout::rowPixels(b.bed.w),b.bed.h};
+        SDL_GPUTextureRegion dst{};
+        dst.texture=b.bed.gpu;
+        dst.w=b.bed.w;
+        dst.h=b.bed.h;
+        dst.d=1;
+        SDL_UploadToGPUTexture(copy,&src,&dst,false);
+    }
+    SDL_EndGPUCopyPass(copy);
+    if (water && b.bed.levels>1) SDL_GenerateMipmapsForGPUTexture(cmd,b.bed.gpu);
+    const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(p.gpu,transfer);
+    if (!submitted) return false;
+    p.swapTerrain(b);
+    if (!p.homeTerrain) p.homeTerrain = std::move(next);
+    else p.retiringTerrain = std::move(next);
+    return true;
+}
+
 void WorldRenderer::Impl::prepareSun(bool initial) {
-    wild::render::geometry_plan::prepareSun(initial, sunVP, meshes, groups, stream, pendingSun);
+    wild::render::geometry_plan::prepareSun(initial, sunVP, meshes, groups, *stream, pendingSun);
 }
 void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Batch> &draw) {
     SDL_BindGPUGraphicsPipeline(pass, sunPipeline);
@@ -2527,7 +2744,7 @@ void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Bat
     for (size_t i = 0; i < meshes.size(); ++i)
         source += uint64_t(groups[i].size()) * meshes[i].icount;
     wild::render::geometry_plan::drawCasters(meshes, draw, [&](const Mesh &m, const Batch &batch) {
-        auto *pages = stream.indices(batch.mesh);
+        auto *pages = stream->indices(batch.mesh);
         SDL_GPUBufferBinding vb[] = {{vertices, m.voffset},
                                      {instances, batch.first * Uint32(sizeof(Instance))}};
         SDL_GPUBufferBinding ib{pages ? pages : indices, pages ? 0u : m.ioffset};
@@ -2539,7 +2756,7 @@ void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Bat
         SDL_DrawGPUIndexedPrimitives(pass, r.count, batch.count, r.first, 0, 0);
         actual += uint64_t(batch.count) * r.count;
     });
-    stream.shadowWork(actual/3, source/3);
+    stream->shadowWork(actual/3, source/3);
 }
 
 bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
@@ -2768,9 +2985,9 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     // consumes the GPU-compacted stream and its per-material indirect ranges.
     p.sunDirty |= wild::render::geometry_plan::requestPages(
         view, eye, p.meshes, p.sectors, p.batches, visible, contacts,
-        p.visibleSectors, p.stream, p.geometryLimit);
+        p.visibleSectors, *p.stream, p.activeBudget());
     wild::render::geometry_plan::prepareSelections(p.dispatches, p.visibleSectors, p.sectors, p.meshes,
-                                                   p.batches, contacts, p.stream, pulses);
+                                                   p.batches, contacts, *p.stream, pulses);
     if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, wild::render::selectionBudget)) {
         error = SDL_GetError();
         return false;
@@ -2818,7 +3035,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             size_t dispatch = 0;
             for (auto i : p.visibleSectors) {
                 const auto &tile = p.sectors[i];
-                auto *detail = p.stream.indices(p.meshes.size()+i);
+                auto *detail = p.stream->indices(p.meshes.size()+i);
                 SDL_GPUBufferBinding terrainV{p.terrainVertices, tile.voffset};
                 SDL_GPUBufferBinding terrainI{detail ? detail : p.terrainIndices, detail ? 0u : tile.ioffset};
                 SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
@@ -2836,14 +3053,19 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             return true;
         }
         bool props() {
-            SDL_BindGPUGraphicsPipeline(pass, p.props);
-            SDL_BindGPUVertexStorageBuffers(pass, 0, &p.instances, 1);
+            SDL_GPUGraphicsPipeline *bound = nullptr;
             size_t dispatch = p.visibleSectors.size();
             for (const auto &batch : p.batches) {
                 const auto &m = p.meshes[batch.mesh];
+                auto *pipeline = wild::render::CropPulses::isCrop(m.name) ? p.cropProps : p.props;
+                if (pipeline != bound) {
+                    SDL_BindGPUGraphicsPipeline(pass, pipeline);
+                    SDL_BindGPUVertexStorageBuffers(pass, 0, &p.instances, 1);
+                    bound = pipeline;
+                }
                 SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
                                                    {p.selection.instanceIndices(), 0}};
-                auto *pages = p.stream.indices(batch.mesh);
+                auto *pages = p.stream->indices(batch.mesh);
                 SDL_GPUBufferBinding index{pages ? pages : p.indices, pages ? 0u : m.ioffset};
                 SDL_GPUTextureSamplerBinding tex[] = {
                     {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},

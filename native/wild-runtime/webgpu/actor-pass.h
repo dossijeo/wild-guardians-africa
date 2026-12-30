@@ -217,9 +217,9 @@ class ActorPass {
             (p.timing[2] > 0 && (!fits(p.offsets2[0]) || !fits(p.offsets2[1]))))
             return false;
         const uint64_t bytes = uint64_t(floats) * 4;
-        if (p.mouth > 0 && uint64_t(p.offsets[3]) + uint64_t(m.vertices) * 24 > bytes)
+        if (p.mouth > 0 && uint64_t(p.lookJoints[2]) + uint64_t(m.vertices) * 24 > bytes)
             return false;
-        if (p.timing[3] < 0 && uint64_t(p.offsets[3]) + uint64_t(m.vertices) * 96 > bytes)
+        if (p.timing[3] < 0 && uint64_t(p.lookJoints[2]) + uint64_t(m.vertices) * 96 > bytes)
             return false;
         return true;
     }

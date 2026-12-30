@@ -15,7 +15,8 @@ class UiRenderer {
     static constexpr Uint32 maxVertices = 6 * 8192;
 
     bool init(SDL_GPUDevice *device, SDL_GPUTextureFormat format, const uint8_t *pixels, Uint32 width,
-              Uint32 height, bool pencil = false, bool streamingBgra = false, bool astc = false) {
+              Uint32 height, bool pencil = false, bool streamingBgra = false, bool astc = false,
+              bool alsoMenu = false) {
         gpu_ = device;
         pencil_ = pencil;
         astc_ = astc;
@@ -65,7 +66,7 @@ class UiRenderer {
         }
         if (!sampler_ || (!streamingBgra && !uploadAtlas(pixels, width, height)))
             return false;
-        return createPipeline(format);
+        return createPipeline(format, alsoMenu);
     }
 
     // Cycle staging storage and texture independently of in-flight frames.
@@ -140,7 +141,7 @@ class UiRenderer {
     }
 
     void draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 width, Uint32 height,
-              float pencilProgress = 1.f, float pencilSeed = 0.f) const {
+              float pencilProgress = 1.f, float pencilSeed = 0.f, bool menuPass = false) const {
         if (!count_)
             return;
         const float dimensions[4] = {float(width), float(height), float(atlasWidth_), float(atlasHeight_)};
@@ -151,7 +152,7 @@ class UiRenderer {
                                            float(atlasHeight_)};
             SDL_PushGPUFragmentUniformData(cmd, 1, pencilParams, sizeof(pencilParams));
         }
-        SDL_BindGPUGraphicsPipeline(pass, pipeline_);
+        SDL_BindGPUGraphicsPipeline(pass, menuPass ? menuPipeline_ : pipeline_);
         const SDL_GPUBufferBinding vertex{vertices_, 0};
         const SDL_GPUTextureSamplerBinding texture{atlas_, sampler_};
         SDL_BindGPUVertexBuffers(pass, 0, &vertex, 1);
@@ -163,6 +164,8 @@ class UiRenderer {
     void release() {
         if (!gpu_)
             return;
+        if (menuPipeline_)
+            SDL_ReleaseGPUGraphicsPipeline(gpu_, menuPipeline_);
         if (pipeline_)
             SDL_ReleaseGPUGraphicsPipeline(gpu_, pipeline_);
         if (sampler_)
@@ -184,7 +187,7 @@ class UiRenderer {
     SDL_GPUSampler *sampler_ = nullptr;
     SDL_GPUBuffer *vertices_ = nullptr;
     SDL_GPUTransferBuffer *transfer_ = nullptr, *videoTransfer_ = nullptr;
-    SDL_GPUGraphicsPipeline *pipeline_ = nullptr;
+    SDL_GPUGraphicsPipeline *pipeline_ = nullptr, *menuPipeline_ = nullptr;
     Uint32 count_ = 0, capacity_ = maxVertices;
     Uint32 atlasWidth_ = 0, atlasHeight_ = 0;
     bool pencil_ = false, astc_ = false;
@@ -233,5 +236,5 @@ class UiRenderer {
         return ok;
     }
 
-    bool createPipeline(SDL_GPUTextureFormat format);
+    bool createPipeline(SDL_GPUTextureFormat format, bool alsoMenu);
 };

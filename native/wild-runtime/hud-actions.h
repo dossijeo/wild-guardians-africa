@@ -117,9 +117,10 @@ struct HudActions {
         ui.text(text, r.x + r.w / 2, r.y + r.h / 2, 15, r.w - 38, 0xffedc6ff);
     }
     static void drawPlacementButton(WildUI &ui, Rect r, bool accept, int tool, bool en, bool focused,
-                                    bool primary = false) {
+                                    bool primary = false, bool finish = false) {
         if (r.w <= 0) return;
-        const char *text = !accept ? (en ? "Cancel" : "Cancelar")
+        const char *text = finish ? (en ? "Finish" : "Terminar")
+                           : !accept ? (en ? "Cancel" : "Cancelar")
                            : tool == 2 ? (en ? "Plant here" : "Sembrar aquí")
                                        : (en ? "Recommended site" : "Lugar recomendado");
         ui.sprite(primary ? "primary" : "button", r.x, r.y, r.w, r.h);

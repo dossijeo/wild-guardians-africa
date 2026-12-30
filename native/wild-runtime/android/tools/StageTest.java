@@ -62,7 +62,10 @@ public final class StageTest {
         check(DeliveryPlan.missing(DeliveryPlan.campaign(0, 0, false), List.of()).size() == 15);
         check(DeliveryPlan.request("labs").equals(List.of("foundation", "labs")));
         check(DeliveryPlan.PACKS.get("foundation").containsAll(List.of("licenses/ga.txt",
-                "licenses/banga.txt", "licenses/bangaAuthors.txt")));
+                "licenses/banga.txt", "licenses/bangaAuthors.txt", "loading/audio.wrs")));
+        check(DeliveryPlan.PACKS.get("campaign").containsAll(List.of(
+                "loading/maize-morph.wgm", "loading/soil.rgba", "loading/mesa.rgba")));
+        check(DeliveryPlan.PACKS.get("labs").contains("wild-labs.wgl"));
         check(DeliveryPlan.request().equals(List.of("foundation")));
         check(DeliveryPlan.missing(first, DeliveryPlan.request()).size() == first.size() - 1);
         check(first.containsAll(List.of("campaign", "foundation", "tutorial", "actor_rhino", "actor_guardian")));
@@ -93,6 +96,15 @@ public final class StageTest {
                 check(seen.add(name) && !name.startsWith("opening/"));
                 Path input = Stage.source(root, name);
                 long length = Files.size(input);
+                if (name.equals("loading/soil.rgba")) check(length == 1024 * 1024 * 4);
+                if (name.equals("loading/mesa.rgba")) check(length == 1024 * 400 * 4);
+                if (name.equals("loading/maize-morph.wgm")) {
+                    check(length >= 128 && length <= 32 * 1024 * 1024);
+                    ByteBuffer header = new Region(input.toString(), 0, length).read(0, 16)
+                            .order(ByteOrder.LITTLE_ENDIAN);
+                    check(header.getInt() == 0x314d4757 && header.getInt() == 1 &&
+                            header.getInt() == 4 && header.getInt() == 88);
+                }
                 bytes += length;
                 if (first.contains(pack.getKey())) initial += length;
                 if (!name.endsWith(".wrs")) continue;
@@ -110,7 +122,7 @@ public final class StageTest {
             }
         }
         check(seen.stream().noneMatch(n -> n.startsWith("engine/") || n.endsWith(".js") || n.endsWith(".wasm")));
-        check(archives == 40 && seen.size() == 60 && first.size() < DeliveryPlan.PACKS.size());
+        check(archives == 40 && seen.size() == 63 && first.size() < DeliveryPlan.PACKS.size());
         System.out.printf("OK %d packs, %d files, %d WRS, %d members, %d bytes, campaign %d packs %d bytes%n",
                 DeliveryPlan.PACKS.size(), seen.size(), archives, members, bytes, first.size(), initial);
     }

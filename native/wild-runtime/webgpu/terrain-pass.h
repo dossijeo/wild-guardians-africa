@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <memory>
 
 namespace wild::webgpu {
 // Single render-thread owner. Device, render pass and sky bindings are borrowed.
@@ -27,7 +28,7 @@ class TerrainPass {
     WGPUSampler groundSampler_ = nullptr, shadowSampler_ = nullptr;
     WGPUBuffer vertices_ = nullptr, indices_ = nullptr, camera_ = nullptr, scene_ = nullptr;
     WGPUBindGroup groups_[4]{};
-    GeometrySelection selection_;
+    std::unique_ptr<GeometrySelection> selection_ = std::make_unique<GeometrySelection>();
     WGPURenderBundle bundle_ = nullptr;
     static constexpr std::uint64_t maxBuffer = 0x7ffffffcu;
     static bool error(const char *text) noexcept {
@@ -202,7 +203,7 @@ class TerrainPass {
             release();
             return error("bind group creation failed");
         }
-        if (!selection_.init(device_, queue_, selectCS, groundMesh, render::selectionBudget)) {
+        if (!selection_->init(device_, queue_, selectCS, groundMesh, render::selectionBudget)) {
             release();
             return error("terrain selector creation failed");
         }
@@ -221,7 +222,7 @@ class TerrainPass {
             wgpuRenderBundleEncoderSetBindGroup(encoder, i, groups_[i], 0, nullptr);
         wgpuRenderBundleEncoderSetVertexBuffer(encoder, 0, vertices_, 0, vertexBytes);
         wgpuRenderBundleEncoderSetIndexBuffer(encoder, indices_, WGPUIndexFormat_Uint16, 0, indexBytes);
-        selection_.encode(encoder);
+        selection_->encode(encoder);
         bundle_ = wgpuRenderBundleEncoderFinish(encoder, nullptr);
         wgpuRenderBundleEncoderRelease(encoder);
         if (!bundle_) {
@@ -230,9 +231,55 @@ class TerrainPass {
         }
         return true;
     }
-    WGPUComputePipeline selector() const { return selection_.pipeline(); }
+    // Only the terrain buffers and their indirect commands travel. Keep
+    // the atlas, common bind groups and shadow target bound to this pass.
+    struct Surface {
+        WGPUBuffer vertices = nullptr, indices = nullptr;
+        std::unique_ptr<GeometrySelection> selection = std::make_unique<GeometrySelection>();
+        WGPURenderBundle bundle = nullptr;
+        ~Surface() {
+            if (bundle) wgpuRenderBundleRelease(bundle);
+            if (indices) wgpuBufferRelease(indices);
+            if (vertices) wgpuBufferRelease(vertices);
+        }
+    };
+    void exchange(Surface &s) {
+        std::swap(vertices_,s.vertices);
+        std::swap(indices_,s.indices);
+        std::swap(selection_,s.selection);
+        std::swap(bundle_,s.bundle);
+    }
+    bool build(Surface &s, WGPUTextureFormat format, const std::vector<GroundVertex> &vertices,
+               const render::ResidentGround &mesh, const char *shaderText) {
+        const auto vb = vertices.size()*sizeof(GroundVertex), ib = mesh.indices.size()*sizeof(uint16_t);
+        if (!vb || !ib || ib%4 || vb+ib+mesh.meshlets.size()*sizeof(geometry::Meshlet)>(24u<<20))
+            return false;
+        s.vertices=buffer(vb,WGPUBufferUsage_Vertex);
+        s.indices=buffer(ib,WGPUBufferUsage_Index);
+        if (!s.vertices || !s.indices ||
+            !s.selection->init(device_, queue_, shaderText, mesh, 16ull<<20)) return false;
+        wgpuQueueWriteBuffer(queue_,s.vertices,0,vertices.data(),vb);
+        wgpuQueueWriteBuffer(queue_,s.indices,0,mesh.indices.data(),ib);
+        WGPURenderBundleEncoderDescriptor desc{};
+        desc.colorFormatCount=1;
+        desc.colorFormats=&format;
+        desc.depthStencilFormat=WGPUTextureFormat_Depth32Float;
+        desc.sampleCount=1;
+        auto encoder=wgpuDeviceCreateRenderBundleEncoder(device_,&desc);
+        if (!encoder) return false;
+        wgpuRenderBundleEncoderSetPipeline(encoder,pipeline_);
+        for (unsigned i=0;i<4;++i)
+            wgpuRenderBundleEncoderSetBindGroup(encoder,i,groups_[i],0,nullptr);
+        wgpuRenderBundleEncoderSetVertexBuffer(encoder,0,s.vertices,0,vb);
+        wgpuRenderBundleEncoderSetIndexBuffer(encoder,s.indices,WGPUIndexFormat_Uint16,0,ib);
+        s.selection->encode(encoder);
+        s.bundle=wgpuRenderBundleEncoderFinish(encoder,nullptr);
+        wgpuRenderBundleEncoderRelease(encoder);
+        return s.bundle!=nullptr;
+    }
+    WGPUComputePipeline selector() const { return selection_->pipeline(); }
     bool select(WGPUCommandEncoder encoder, const geometry::View &view) {
-        return selection_.record(encoder, queue_, view);
+        return selection_->record(encoder, queue_, view);
     }
     // Ground contacts use the view already written by terrain, including
     // frames in which no actor package has been installed yet.
@@ -305,7 +352,7 @@ class TerrainPass {
         contact_ = nullptr;
         if (bundle_) wgpuRenderBundleRelease(bundle_);
         bundle_ = nullptr;
-        selection_.release();
+        selection_->release();
         for (auto &g : groups_) {
             if (g)
                 wgpuBindGroupRelease(g);

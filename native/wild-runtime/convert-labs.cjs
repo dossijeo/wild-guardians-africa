@@ -63,7 +63,7 @@ function separateLeaf(source,leaf) {
 // This export has several double-sided floor skins within millimetres of each
 // other. Keep the top fan (9717..9723) and close its missing rear sector with
 // the same UV island. Triangle and vertex numbers belong only to this GLB.
-function mapungubweFloor(mesh,url) {
+function mapungubweSurfaces(mesh,url) {
  if(mesh.name!=='house:mapungubwe' ||
     url!=='/assets/2bf77d78c1ab2eb9d1c4f04a3e8328c422fcb576ccd5d083e13796e4072ccdea.glb')return;
  const {indices,vertices}=mesh;
@@ -71,7 +71,10 @@ function mapungubweFloor(mesh,url) {
  const rear=Buffer.alloc(12);
  [14069,14070,14068].forEach((id,i)=>rear.writeUInt32LE(id,i*4));
  mesh.indices=Buffer.concat([
-  triangles(0,6),triangles(7,275),triangles(276,745),triangles(759,5735),
+  triangles(0,6),triangles(7,275),triangles(276,745),
+  // Under the right arch, 1265..1267 duplicate the wooden panel in reverse.
+  // Keep the original front (1264, 1268) and the separate inner wall.
+  triangles(759,1265),triangles(1268,5735),
   triangles(5750,9712),triangles(9717,9724),rear,indices.subarray(9724*12)
  ]);
  // These perimeter vertices belong only to the floor, but the exporter
@@ -113,7 +116,7 @@ async function main(){
   function view(id){const v=doc.bufferViews[id];if(!v||v.buffer!==0||v.extensions?.EXT_meshopt_compression)throw Error('Unsupported buffer view');const start=binStart+(v.byteOffset||0),end=start+v.byteLength;if(end>bytes.length)throw Error('Buffer outside GLB');return {v,start,end};}
   function accessor(id,expected){
    const a=doc.accessors[id];if(!a||a.type!==expected||a.sparse)throw Error('Unsupported accessor');
-   const {v,start,end}=view(a.bufferView),components=expected==='VEC3'?3:expected==='VEC2'?2:1;
+   const {v,start,end}=view(a.bufferView),components=expected==='VEC4'?4:expected==='VEC3'?3:expected==='VEC2'?2:1;
    const size=({5126:4,5125:4,5123:2,5121:1})[a.componentType];if(!size)throw Error('Unsupported component type');
    const stride=v.byteStride||components*size,base=start+(a.byteOffset||0);
    if(stride<components*size||base+(a.count-1)*stride+components*size>end)throw Error('Accessor out of bounds');
@@ -144,7 +147,7 @@ async function main(){
   const image=g.imageFor(primitive.material),t=await texture(image.key,image.bytes);
   append(name,g.accessor(primitive.attributes.POSITION,'VEC3'),g.accessor(primitive.attributes.NORMAL,'VEC3'),
    g.accessor(primitive.attributes.TEXCOORD_0,'VEC2'),g.accessor(primitive.indices,'SCALAR'),t);
-  mapungubweFloor(meshes[meshes.length-1],url);
+  mapungubweSurfaces(meshes[meshes.length-1],url);
  }
  const cg=glb(crop.url);
  for(const node of cg.doc.nodes||[]){
@@ -182,6 +185,15 @@ async function main(){
    }
  }
  textures.push({data:studio,width:640,height:360});
+ // Keep all pre-existing mesh indices stable for the gallery and garden.
+ const catalogue=readJSON('content/crop-bridges.json');
+ if(catalogue.recipeVersion!==4)throw Error('Expected CULT V4 bridges');
+ const bridges=require('./crop-bridges.cjs');
+ const balance=JSON.parse(fs.readFileSync(path.join(root,'content/balance/balance_confirmado.json'),'utf8'));
+ const dimensions=bridges.dimensions(cg.doc,balance.crops);
+ if(!fs.readFileSync(path.join(__dirname,'shaders/world.hlsl'),'utf8').replaceAll('\r','').includes(dimensions))
+   throw Error('Update cropStages in world.hlsl with crop-bridges.cjs dimensions');
+ bridges.appendBridges(glb(catalogue.bakedAsset),meshes,append);
  // Header 24 bytes; each mesh 96 bytes, each texture 16 bytes, LE offsets absolute.
  const header=Buffer.alloc(24+meshes.length*96+textures.length*16);header.write('WGL1');header.writeUInt32LE(1,4);header.writeUInt32LE(meshes.length,8);header.writeUInt32LE(textures.length,12);
  header.writeUInt32LE(textures.length,20); // one-based studio texture index

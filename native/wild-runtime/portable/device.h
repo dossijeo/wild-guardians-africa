@@ -18,6 +18,7 @@ inline SDL_GPUDevice *tryVulkan(bool clamp, bool indirectBase) {
     if (!device) return nullptr;
     const auto props = SDL_GetGPUDeviceProperties(device);
     if (!SDL_SetBooleanProperty(props, clipDepth, !clamp) ||
+        !SDL_SetBooleanProperty(props, colorOnlyPresentation, true) ||
         !SDL_SetBooleanProperty(props, localInstances, !indirectBase)) {
         SDL_DestroyGPUDevice(device);
         return nullptr;

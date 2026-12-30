@@ -6,6 +6,7 @@
 #include "hud-player.h"
 #include "campaign/workforce.h"
 #include "world-camera-motion.h"
+#include "camera-window.h"
 #include "world-guide.h"
 #include "hud-structure-health.h"
 #include "world-event-framing.h"
@@ -36,6 +37,7 @@ struct LiveHud {
          raid = false, extra = false;
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
+    bool initialPreparation = false;
     bool suggestPlanting = false;
     int raidWave = -1;
     HudClock dayClock;
@@ -124,11 +126,18 @@ class WorldControls {
     std::vector<std::string> hiringLines_;
     std::size_t hiringPage_ = 0;
     const WorldFrame *world = nullptr;
+    const WorldFrame *visualTerrain = nullptr;
+    bool returnEnabled = false, goHome = false;
+    bool hasRemoteWindow() const { return visualTerrain && visualTerrain != world; }
+    float panX() const { return visualTerrain ? visualTerrain->chunks[12].cx * 48.f : homeX; }
+    float panZ() const { return visualTerrain ? visualTerrain->chunks[12].cz * 48.f : homeZ; }
     const Campaign *game = nullptr;
     static constexpr float pi = 3.14159265358979323846f;
     void pan(float dx, float dy) {
-        if (dx != 0 || dy != 0) { cameraFocus.cancel(); eventFrame.interrupt(); }
-        wild::panCamera(camera, homeX, homeZ, dx, dy);
+        if (dx == 0 && dy == 0) return;
+        cameraFocus.cancel();
+        eventFrame.interrupt();
+        wild::panCamera(camera, panX(), panZ(), dx, dy);
     }
     void orbit(float dx, float dy) {
         if (cameraFocus.framing && (dx || dy)) cameraFocus.cancel();
@@ -157,7 +166,7 @@ class WorldControls {
             float ox = touches[i].x - touches[j].x, oy = touches[i].y - touches[j].y;
             float nx = x - touches[j].x, ny = y - touches[j].y;
             if (x != touches[i].x || y != touches[i].y) cameraFocus.cancel();
-            wild::pinchCamera(camera, homeX, homeZ, width, height, touches[j].x, touches[j].y,
+            wild::pinchCamera(camera, panX(), panZ(), width, height, touches[j].x, touches[j].y,
                               ox, oy, nx, ny);
         }
         touches[i].x = x;
@@ -168,6 +177,14 @@ class WorldControls {
     bool allowsActing() const noexcept { return !reducedMotion; }
     void setReducedMotion(bool reduced) noexcept { reducedMotion = reduced; }
     WorldCamera camera;
+    static constexpr int centerButton = 181;
+    void sessionHome(float x, float z) { returnEnabled = true; homeX = x; homeZ = z; }
+    void cameraTerrain(const WorldFrame *surface) {
+        visualTerrain = surface && surface->chunks.size()==25 ? surface : nullptr;
+        returnEnabled = visualTerrain != nullptr;
+    }
+    bool takeHome() { const bool reset = goHome; goHome = false; return reset; }
+    bool nearHome() const { return std::hypot(camera.x-homeX, camera.z-homeZ)<8.f; }
     void presentCamera(const WorldCamera &cam) { presented = cam; }
     const WorldCamera &presentedCamera() const { return presented ? *presented : camera; }
     template<class Payload> void appendAttackView(Payload &payload) const {
@@ -194,6 +211,19 @@ class WorldControls {
     using GuideScreenPoint = wild::render::GuideScreenPoint;
     // The selected tool is local. Only the authority can supply a placement target.
     std::string guideTool() const { return tool == 1 ? "center" : tool == 2 ? "plant" : ""; }
+    // Measure real inactivity after a confirmed planting, independently of
+    // simulation speed. A rejected pick does not restart this interval.
+    Uint64 lastSowing = 0;
+    bool finishSowing(Uint64 now) {
+        if (!lastSowing || !live.initialPreparation || live.busy || modal() || live.paused ||
+            mouse || touchCount() || livePointer || groundGesture || !action.empty())
+            return false;
+        if (tool && (tool != 2 || now - lastSowing < 10000)) return false;
+        if (tool == 2) choose(19);
+        lastSowing = 0;
+        action = "openInitialHiring";
+        return true;
+    }
     // Pass exactly the camera sent to the renderer, including intro zoom/pitch.
     // The host must also suppress this while its own campaign card is open.
     std::optional<GuideScreenPoint> guideProjection(float x, float z, const WorldCamera &cam) const {
@@ -474,6 +504,7 @@ class WorldControls {
     }
 #endif
     void open(const WorldFrame &frame, const Campaign &campaign, const Preferences &prefs) {
+        cameraTerrain(nullptr);
         presented.reset();
         world = &frame;
         game = &campaign;
@@ -517,6 +548,7 @@ class WorldControls {
         }
     }
     void recenter() {
+        goHome = true;
         eventFrame.cancel();
         eventFrame.manual = false;
         cameraFocus.cancel();
@@ -532,12 +564,13 @@ class WorldControls {
             homeX = x;
             homeZ = z;
         }
-        cameraFocus.start(camera, x, z, reducedMotion, guide);
+        goHome = hasRemoteWindow();
+        cameraFocus.start(camera, x, z, reducedMotion || goHome, guide);
         if (guide)
             cameraFocus.clearSight(camera,world->heightAt(x,z),world->cameraObstacles,
                                    world->biome,world->chunks,world->items,width,height,
                                    wild::guideInset(wild::HudActions(width,height,live.extra)));
-        if (reducedMotion) {
+        if (reducedMotion || goHome) {
             cameraFocus.advance(camera, 0);
             correctHeight();
         }
@@ -703,8 +736,9 @@ class WorldControls {
             eventFrame.advance(camera,dt,reducedMotion);
         if (rotateKeys[0] || rotateKeys[1]) eventFrame.interrupt();
         float step = dt * camera.distance * .55f;
-        pan((arrows[0] - arrows[1]) * step / .0017f / camera.distance,
-            (arrows[3] - arrows[2]) * step / .0017f / camera.distance);
+        if (arrows[0] != arrows[1] || arrows[2] != arrows[3])
+            pan((arrows[0] - arrows[1]) * step / .0017f / camera.distance,
+                (arrows[3] - arrows[2]) * step / .0017f / camera.distance);
         camera.yaw += (rotateKeys[1] - rotateKeys[0]) * dt;
         correctHeight();
     }
@@ -1001,6 +1035,15 @@ class WorldControls {
         for (int id : {11,12}) {auto r=wild::playerRect(width,height,id);add(id,r.x,r.y,r.w,r.h);}
         if (live.extra) {auto r=actions.hire();add(15,r.x,r.y,r.w,r.h);}
         {auto r=actions.rect(actions.energyId);add(actions.energyId,r.x,r.y,r.w,r.h);}
+        if (returnEnabled && std::hypot(camera.x-homeX, camera.z-homeZ)>24.f) {
+            const auto bar = header();
+            const auto player = wild::playerRect(width,height,11);
+            const float bh = std::max(44.f, 52.f*bar.scale);
+            const float bw = std::min(actions.rect(17).x-bar.margin()-8, std::max(112.f,154.f*bar.scale));
+            const float y = player.y - bh - 8;
+            if (bw>=88 && y>bar.bottom())
+                add(centerButton,bar.margin(),y,bw,bh);
+        }
         if (tool) {
             const auto buttons = actions.placement(tool == 1 && !live.center);
             auto addButton = [&](int id, wild::HudActions::Rect r) {
@@ -1057,6 +1100,11 @@ class WorldControls {
         return false;
     }
     void choose(int id) {
+        if (id == centerButton) {
+            cancelPointer();
+            recenter();
+            return;
+        }
         if (id != 22) return choosePanel(id);
         if (live.busy || live.outcome) return;
         hoverCard = -1;
@@ -1468,7 +1516,7 @@ class WorldControls {
         if (tool == 1 && !live.canCenter)
             return false;
         action = tool == 1 ? "center" : "plant";
-        tool = 0;
+        if (tool != 2 || !live.initialPreparation) tool = 0;
         pointerAim = false;
         return true;
     }
@@ -2019,7 +2067,8 @@ class WorldControls {
         drawHudHeader(ui, width, height, game->day, game->time, game->money, english, live.dayClock);
         for (const auto &i : items) {
             auto r = i.r;
-            if (actions.member(i.id)) {
+            if (i.id == centerButton) button(i, english ? "Go home" : "Al centro");
+            else if (actions.member(i.id)) {
                 actions.draw(ui,i.id,english,live.energy,live.canBless && !live.blessings.empty(),
                              showFocus && liveFocus==i.id, liveArmed==i.id || (i.id==actions.energyId && tool==8));
             } else if (i.id == 11 || i.id == 12) {
@@ -2035,7 +2084,7 @@ class WorldControls {
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             } else if (i.id == 19 || i.id == 20)
                 actions.drawPlacementButton(ui, {r.x, r.y, r.w, r.h}, i.id == 20, tool, english,
-                                            showFocus && liveFocus == i.id);
+                                            showFocus && liveFocus == i.id, false, tool == 2 && lastSowing);
             else if (i.id == 22) {
                 const float s = r.w/232;
                 r.y += (r.h-68*s)*.5f;
@@ -2106,6 +2155,8 @@ class WorldControls {
     }
     void correctHeight() {
         if (!world) return;
-        wild::liftCamera(camera, [this](float x, float z) { return world->heightAt(x, z); });
+        const auto *surface = visualTerrain && std::isfinite(visualTerrain->heightAt(camera.x,camera.z))
+                                  ? visualTerrain : world;
+        wild::liftCamera(camera, [surface](float x, float z) { return surface->heightAt(x, z); });
     }
 };

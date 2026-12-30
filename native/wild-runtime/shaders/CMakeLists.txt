@@ -98,7 +98,7 @@ endfunction()
 add_custom_target(wild-shaders ALL)
 wild_module(geometry geometry.hlsl CS selectCS)
 wild_module(world world.hlsl
-  VS screenVS terrainVS propVS virtualPropVS actorVS speakingVS defenseVS shadowVS residentShadowVS
+  VS screenVS terrainVS propVS virtualPropVS virtualSceneryVS actorVS speakingVS defenseVS shadowVS residentShadowVS
   PS skyPS terrainPS propPS actorPS defensePS waterPS sunPS resetSunPS shadowPS screenPS)
 wild_module(menu menu.hlsl
   VS meshVS groundVS glowVS screenVS PS meshPS groundPS glowPS platePS)

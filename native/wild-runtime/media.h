@@ -11,7 +11,7 @@ struct WildMedia {
     void settings(bool musicOn, float music, float sfx, bool suspended);
     void reducedMotion(bool reduced);
     void click();
-    bool open(int act, bool english);
+    bool open(int act, bool english, float touchDensity = 0);
     void event(const SDL_Event &ev);
     bool prepare(SDL_GPUCommandBuffer *, WildUI &ui, int w, int h, float dt);
     void draw(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, Uint32 w, Uint32 h);

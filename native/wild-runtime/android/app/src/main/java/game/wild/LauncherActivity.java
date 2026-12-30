@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -94,6 +93,9 @@ public final class LauncherActivity extends SDLActivity implements PackDelivery.
         corner.setMargins(dp(36), dp(16), dp(36), dp(16));
         cover.addView(skip, corner);
         addContentView(cover, new FrameLayout.LayoutParams(-1, -1));
+        // The opening overlay disappears while the player watches the world.
+        // Keep the screen awake for the lifetime of the visible content.
+        findViewById(android.R.id.content).setKeepScreenOn(true);
     }
 
     private Button button() {
@@ -105,8 +107,13 @@ public final class LauncherActivity extends SDLActivity implements PackDelivery.
         return b;
     }
 
+    // Read once per campaign from the SDL thread.
+    private float displayDensity() {
+        return getResources().getDisplayMetrics().density;
+    }
+
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return Math.round(value * displayDensity());
     }
 
     // Called on SDLThread. Resuming a slot must never replay the opening.
@@ -143,7 +150,6 @@ public final class LauncherActivity extends SDLActivity implements PackDelivery.
     private String[] nextEvent() { return events.poll(); }
 
     private void prepare() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         delivery.load(biome < 0 && act == 0 ? DeliveryPlan.request("labs")
                 : act > 0 ? DeliveryPlan.film(act, biome, culture, sound)
                 : DeliveryPlan.campaign(biome, culture, sound));
@@ -192,7 +198,6 @@ public final class LauncherActivity extends SDLActivity implements PackDelivery.
             stopVideo();
             events.clear();
             cover.setVisibility(View.GONE);
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
     }
 

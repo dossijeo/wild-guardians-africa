@@ -324,7 +324,45 @@ static void structureHealth() {
     check(draw(1280,720).bars.empty(),"no health over ruins");
 }
 
+static void cameraTravel() {
+    for (const auto &size : std::array<std::array<int,2>,4>{{{1280,720}, {390,844}, {720,360}, {360,320}}}) {
+        WorldFrame home, remote;
+        home.chunks.resize(25);
+        remote.chunks.resize(25);
+        remote.chunks[12].cx=6;
+        WorldControls c;
+        Campaign game;
+        Preferences prefs;
+        c.resize(size[0],size[1]);
+        c.open(home,game,prefs);
+        c.live.active = true;
+        c.cameraTerrain(&home);
+        c.takeHome();
+        auto button = [&] {
+            for (const auto &r : c.testControls()) if (r[0]==WorldControls::centerButton) return r;
+            return std::array<float,5>{};
+        };
+        check(!button()[0],"No home button at home");
+        c.camera.x=288;
+        c.cameraTerrain(&remote);
+        auto r=button();
+        check(r[0] && r[1]>=0 && r[2]>=0 && r[3]>=44 && r[4]>=44 &&
+              r[1]+r[3]<=size[0] && r[2]+r[4]<=size[1],"Home button in safe area");
+        check(c.sessionHit(r[1]+r[3]/2,r[2]+r[4]/2)==WorldControls::centerButton,"Home button hit");
+        for (auto type : {SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_UP}) {
+            SDL_Event e{};
+            e.type=type;
+            e.tfinger.fingerID=52;
+            e.tfinger.x=(r[1]+r[3]*.5f)/size[0];
+            e.tfinger.y=(r[2]+r[4]*.5f)/size[1];
+            c.event(e);
+        }
+        check(c.takeHome() && c.camera.x==0 && c.camera.z==0 && !c.back && c.action.empty() &&
+              !button()[0],"Touch returns instantly, distinct from menu");
+    }
+}
 int main() {
+    cameraTravel();
     structureHealth();
     {
         WorldControls c;
@@ -417,6 +455,7 @@ int main() {
     c.update(.01f);
     check(c.camera.yaw != old, "right drag rotates");
     c.resize(390, 844);
+    c.camera.pitch = .72f; // Test reversibility away from the lower pitch limit.
     e = {};
     e.type = SDL_EVENT_FINGER_DOWN;
     e.tfinger.fingerID = 5;
@@ -428,7 +467,14 @@ int main() {
     e.tfinger.x += .10f;
     e.tfinger.y -= .06f;
     c.event(e);
-    check(c.camera.yaw > start.yaw && c.camera.pitch > start.pitch, "one finger rotates and tilts");
+    check(c.camera.yaw < start.yaw && c.camera.pitch < start.pitch, "one finger right and up");
+    const auto rotated = c.camera;
+    e.tfinger.x -= .10f;
+    e.tfinger.y += .06f;
+    c.event(e);
+    check(c.camera.yaw > rotated.yaw && c.camera.pitch > rotated.pitch, "one finger left and down");
+    check(std::abs(c.camera.yaw - start.yaw) < .00001f && std::abs(c.camera.pitch - start.pitch) < .00001f,
+          "opposite touch gestures return to the same orbit");
     check(c.camera.x == start.x && c.camera.z == start.z, "one finger does not translate");
     c.cancelPointer();
     e = {};
@@ -762,6 +808,25 @@ int main() {
     c.event(ground);
     check(c.action == "plant", "plant ground pick");
     c.action.clear();
+    c.live.initialPreparation = true;
+    c.lastSowing = 5000;
+    key(c, SDLK_C);
+    press(43);
+    check(!c.finishSowing(14999), "initial planting must keep its full real-time interval");
+    c.live.busy = true;
+    check(!c.finishSowing(15000), "pending plant cannot race hiring");
+    c.live.busy = false;
+    check(c.finishSowing(15001) && c.action == "openInitialHiring" && c.guideTool().empty(),
+          "finish sowing on real-time expiry");
+    c.action.clear();
+    check(!c.finishSowing(16000), "single hiring prompt");
+    key(c, SDLK_C);
+    press(43);
+    c.lastSowing = 16000;
+    press(19);
+    check(c.finishSowing(16100) && c.action == "openInitialHiring", "finish planting without waiting");
+    c.action.clear();
+    c.live.initialPreparation = false;
     key(c, SDLK_H);
     check(c.bloqueaReloj(), "additional hiring blocks clock");
     for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}, {360, 640}, {320, 320}}) {
@@ -1223,6 +1288,12 @@ int main() {
             struct {float scale=1; int width=390,height=844;} hudSpace;
             struct {std::vector<WorldItem> rows;const auto &items()const{return rows;}} current;
             wild::webgpu::CameraSolids solids;
+            int homeCalls = 0;
+            bool moveCamera(int action, float, float, float, float) {
+                if (action) return false;
+                ++homeCalls;
+                return true;
+            }
             float heightAt(float,float) const {return 2.f;}
         } host;
         wild::webgpu::ActionHud hud;
@@ -1251,6 +1322,8 @@ int main() {
         auto &cam=host.orbitCamera;
         ui.begin();
         check(hud.draw(ui,390,844,20,0,500,false,true,false,1,cam),"web raid HUD");
+        check(!hud.input(host,WorldControls::centerButton,0,0) && host.homeCalls == 1,
+              "web home command resets the camera locally");
         auto advance=[&](bool held){
             if (hud.raidView(host.raidFrame,cam,390,844,.04f,false,false,false,held))
                 wild::liftCamera(cam,[](float,float){return 2.f;});

@@ -212,11 +212,11 @@ struct WildUI {
         float dx=(e.w-w*k)*.5f,dy=(e.h-h*k)*.5f;
         quadRegion(e,x,y,w,h,dx,dy,e.w-dx,e.h-dy,tint);
     }
-    void text(const std::string& utf8, float cx, float cy, float size, float maxWidth,
-              uint32_t rgba = 0xfff4d2ff, bool heading = false, bool left = false) {
-        if (size <= 0 || maxWidth <= 0) return;
-        const auto chars = decode(utf8);
-        const char prefix = heading ? 'g' : 'b';
+  private:
+    struct TextBounds {
+        float minX, maxX, minY, maxY;
+    };
+    TextBounds measure(const std::vector<uint32_t>& chars, char prefix) const {
         float advance = 0, minX = 0, maxX = 0, minY = 1e9f, maxY = -1e9f;
         for (uint32_t cp : chars) {
             if (cp == 32) {
@@ -232,7 +232,22 @@ struct WildUI {
             minY = std::min(minY, it->second.bearingY);
             maxY = std::max(maxY, it->second.bearingY + float(it->second.h));
         }
-        if (advance <= 0 || maxX <= minX || maxY < minY) return;
+        if (advance <= 0 || maxX <= minX || maxY < minY) return {};
+        return {minX, maxX, minY, maxY};
+    }
+
+  public:
+    float textWidth(const std::string& utf8, float size, bool heading = false) const {
+        auto bounds = measure(decode(utf8), heading ? 'g' : 'b');
+        return (bounds.maxX - bounds.minX) * size / 64.f;
+    }
+    void text(const std::string& utf8, float cx, float cy, float size, float maxWidth,
+              uint32_t rgba = 0xfff4d2ff, bool heading = false, bool left = false) {
+        if (size <= 0 || maxWidth <= 0) return;
+        const auto chars = decode(utf8);
+        const char prefix = heading ? 'g' : 'b';
+        const auto [minX, maxX, minY, maxY] = measure(chars, prefix);
+        if (maxX <= minX) return;
         float scale = std::min(size / 64.f, maxWidth / (maxX - minX));
         float cursor = left ? cx - minX*scale : cx - (minX + maxX) * scale * .5f;
         const float baseline = cy - (minY + maxY) * scale * .5f;

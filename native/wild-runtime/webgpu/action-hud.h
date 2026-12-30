@@ -59,6 +59,7 @@ class ActionHud {
         return true;
     }
     bool notice() const { return storageNotice || !controls.live.message.empty(); }
+    void home(float x, float z) { controls.sessionHome(x,z); }
     void saveNotice(int status) { storageNotice = status; }
     void reset() {
         storageNotice = 0;
@@ -133,6 +134,10 @@ class ActionHud {
         if (!drawn)
             return nullptr;
         storageNotice = 0;
+        if (id == WorldControls::centerButton) {
+            host.moveCamera(0,0,0,0,0);
+            return nullptr;
+        }
         if (id == 22) {
             if (const auto *b = controls.threat()) {
                 const auto w = host.drawnWidth, h = host.drawnHeight;

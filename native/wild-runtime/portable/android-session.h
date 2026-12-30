@@ -1,6 +1,7 @@
 #pragma once
 #include "launch.h"
 #include "android-campaign.h"
+#include "android-garden.h"
 #include "../campaign/initial-site.h"
 #include "../background-job.h"
 #include "../menu-renderer.h"
@@ -45,6 +46,11 @@ class AndroidDelivery {
         type = env->GetObjectClass(activity);
     }
     ~AndroidDelivery() { env->PopLocalFrame(nullptr); }
+    float displayDensity() {
+        const float density = env->CallFloatMethod(activity, method("displayDensity", "()F"));
+        check();
+        return density;
+    }
     void begin(const WildMenu &menu, bool fresh, int act = 0, bool library = false) {
         env->CallVoidMethod(activity, method("beginOpening", "(IIZZIZ)V"), library ? -1 : menu.biome, menu.culture,
                             menu.musicOn ? JNI_TRUE : JNI_FALSE, fresh ? JNI_TRUE : JNI_FALSE, act,
@@ -113,7 +119,7 @@ class AndroidSession {
             overlay.release();
         }
         static void drawUi(void *ctx, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
-            static_cast<Home *>(ctx)->overlay.draw(cmd, pass, int(w), int(h));
+            static_cast<Home *>(ctx)->overlay.draw(cmd, pass, int(w), int(h), 1.f, 0.f, true);
         }
     };
     SDL_GPUDevice *device = nullptr;
@@ -135,6 +141,7 @@ class AndroidSession {
     std::unique_ptr<PendingCampaign> pending;
     BackgroundJob<void> uploads, geometryUploads;
     std::unique_ptr<AndroidCampaign> world;
+    AndroidGarden garden;
     bool fresh = false;
     bool opening = false, ended = false, dismiss = false;
 
@@ -174,7 +181,7 @@ class AndroidSession {
         if (!assets.load(device)) throw std::runtime_error("Cannot read wild-menu.wgn");
         auto &ui = home->ui;
         if (!home->renderer.init(device, format, assets) || !ui.load(true, device) ||
-            !home->overlay.init(device, format, ui.pixels.data(), ui.width, ui.height, false, false, ui.astc))
+            !home->overlay.init(device, format, ui.pixels.data(), ui.width, ui.height, false, false, ui.astc, true))
             throw std::runtime_error(SDL_GetError());
         std::vector<uint8_t>().swap(ui.pixels);
         audio();
@@ -240,6 +247,7 @@ class AndroidSession {
 
     void leaveScene() {
         cancelGeneration();
+        garden.clear();
         lab.clear();
         labs.release();
         if (opening || dismiss) AndroidDelivery().close();
@@ -282,6 +290,7 @@ class AndroidSession {
                     finishFilm();
                 } else leaveScene();
             } else if (world && e.type == SDL_EVENT_LOW_MEMORY) world->event(e);
+            else if (!film && garden.event(e)) leaveScene();
         } else if (world) {
             world->event(e);
             if (!world->active()) leaveScene();
@@ -400,7 +409,7 @@ class AndroidSession {
             resource::publish(std::move(mount));
             opening = false;
             dismiss = true;
-            if (!media.open(film, menu.english)) {
+            if (!media.open(film, menu.english, AndroidDelivery().displayDensity())) {
                 SDL_Log("Wild film: %s", media.error.c_str());
                 finishFilm();
             }
@@ -416,10 +425,16 @@ class AndroidSession {
             if (mount && !world) {
                 resource::publish(std::move(mount));
                 world = std::make_unique<AndroidCampaign>();
-                world->begin(device, format, pending->preview(), uploads, geometryUploads);
+                garden.begin(device, format, pending->preview(), menu);
+                world->begin(device, format, pending->preview(), uploads, geometryUploads, AndroidDelivery().displayDensity());
             }
         }
-        if (!world || !world->ready() || !ended) return false;
+        if (!world) return false;
+        const bool ready = world->ready();
+        if (!ended || !garden.loaded(ready)) return false;
+        if (garden.visible()) return true;
+        if (!ready) return false;
+        garden.stopSound();
         if (pending->staged()) {
             world->open(pending->take(), menu, fresh, profile);
         } else {
@@ -428,7 +443,7 @@ class AndroidSession {
         }
         SDL_Log("Wild opening finished, presenting %d/%d", menu.biome, menu.culture);
         opening = false;
-        dismiss = true;
+        dismiss = garden.covered();
         return true;
     }
   public:
@@ -456,6 +471,10 @@ class AndroidSession {
         }
     }
     void submitted() {
+        // Never drop Java's cover until the first garden (or fallback world)
+        // frame has actually been submitted and both delivery events consumed.
+        if (opening && garden.submitted(menu.sfx)) dismiss = true;
+        if (!opening && world && world->gardenOpacity() <= 0) garden.endReveal();
         if (dismiss) {
             AndroidDelivery().close();
             dismiss = false;
@@ -464,6 +483,7 @@ class AndroidSession {
     bool exiting() const { return menu.quit; }
     void suspend(bool value) {
         paused = value;
+        garden.suspend(paused);
         audio();
         if (world) world->suspend(paused || film != 0);
     }
@@ -472,6 +492,7 @@ class AndroidSession {
     void prepare(SDL_GPUCommandBuffer *cmd, int w, int h, float dt) {
         width = w;
         height = h;
+        if (opening) return garden.prepare(cmd, *world, menu, w, h, dt);
         if (film || home) {
             auto &ui = home ? home->ui : world->ui;
             ui.begin();
@@ -513,16 +534,23 @@ class AndroidSession {
         return true;
     }
     void draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int w, int h) {
-        if (film) {
+        if (opening) {
+            garden.draw(cmd, pass, w, h);
+            world->overlay.draw(cmd, pass, w, h);
+        } else if (film) {
             media.draw(cmd, pass, w, h);
             (home ? home->overlay : world->overlay).draw(cmd, pass, w, h);
         } else if (labs.active || license.active) {
             if (labs.active) labs.draw(cmd, pass, w, h);
             home->overlay.draw(cmd, pass, w, h);
-        } else world->draw(cmd, pass, w, h);
+        } else {
+            world->draw(cmd, pass, w, h);
+            garden.draw(cmd, pass, w, h, world->gardenOpacity());
+        }
     }
     void release() {
         cancelGeneration();
+        garden.shutdown();
         labs.release();
         media.release();
         home.reset();

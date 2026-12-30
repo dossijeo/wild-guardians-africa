@@ -3,6 +3,7 @@
 #include "audio/prepare.h"
 #include "audio/sdl-clip.h"
 #include "media-pointer.h"
+#include "ui-space.h"
 #include "wild-ui.h"
 #include "ui-renderer.h"
 #include <algorithm>
@@ -163,12 +164,26 @@ bool image(const fs::path &filename, std::vector<Uint8> &pixels, Uint32 &w, Uint
     h = height;
     return true;
 }
-std::vector<std::string> lines(const std::string &text, size_t maxChars) {
+SDL_Rect safeArea(int w, int h) {
+    SDL_Window *window = SDL_GetKeyboardFocus();
+    int ww = 0, wh = 0;
+    SDL_Rect r{};
+    if (!window || !SDL_GetWindowSize(window, &ww, &wh) || ww <= 0 || wh <= 0 ||
+        !SDL_GetWindowSafeArea(window, &r) || r.w <= 0 || r.h <= 0) return {0, 0, w, h};
+    // SDL reports window coordinates. Round inward when the drawable is denser.
+    const int left = int(std::ceil(double(r.x) * w / ww)), top = int(std::ceil(double(r.y) * h / wh));
+    const int right = int(double(r.x + r.w) * w / ww), bottom = int(double(r.y + r.h) * h / wh);
+    if (right <= left || bottom <= top) return {0, 0, w, h};
+    return {left, top, right - left, bottom - top};
+}
+std::vector<std::string> lines(const std::string &text, size_t maxChars, const WildUI &ui,
+                               float font, float width) {
     std::istringstream input(text);
     std::vector<std::string> out;
     std::string word, line;
     while (input >> word) {
-        if (!line.empty() && line.size() + 1 + word.size() > maxChars) {
+        if (!line.empty() && (maxChars ? line.size() + 1 + word.size() > maxChars
+                                      : ui.textWidth(line + " " + word, font) > width)) {
             out.push_back(line);
             line.clear();
         }
@@ -178,6 +193,20 @@ std::vector<std::string> lines(const std::string &text, size_t maxChars) {
     }
     if (!line.empty())
         out.push_back(line);
+    if (maxChars) return out;
+    // Balance short final lines, preferring a break between sentences.
+    for (size_t i = out.size(); i > 1; --i) {
+        auto &a = out[i - 2], &b = out[i - 1];
+        for (;;) {
+            if (a.back() == '.' || a.back() == '!' || a.back() == '?') break;
+            const auto space = a.rfind(' ');
+            if (space == std::string::npos) break;
+            auto tail = a.substr(space + 1) + " " + b;
+            if (ui.textWidth(tail, font) >= ui.textWidth(a, font)) break;
+            a.resize(space);
+            b = std::move(tail);
+        }
+    }
     return out;
 }
 float mix(float a, float b, float t) {
@@ -196,7 +225,9 @@ struct WildMedia::Impl {
     std::future<wild::audio::Clip> menu;
     bool audioInit = false, musicOn = true, suspended = false, english = false, reduced = false;
     float musicGain = 1, sfxGain = 1, elapsed = 0;
-    int scene = -1, width = 0, height = 0, nextScene = -1;
+    int scene = -1, captionScene = -1, nextScene = -1;
+    float touchDensity = 0, font = 0;
+    std::vector<std::string> caption;
     float outgoing = -1, pencilProgress = 0, pencilSeed = 0;
     bool loadPending = false, voiceStarted = false;
     MediaPointer pointer;
@@ -277,6 +308,7 @@ void WildMedia::settings(bool on, float music, float sfx, bool suspended) {
     impl->musicGain = std::clamp(music, 0.f, 1.f);
     impl->sfxGain = std::clamp(sfx, 0.f, 1.f);
     impl->suspended = suspended;
+    if (suspended) impl->pointer.cancel();
     if (impl->music.stream) {
         SDL_SetAudioStreamGain(impl->music.stream, 0.55f * impl->musicGain);
         if (on && !suspended && !active)
@@ -306,7 +338,7 @@ void WildMedia::reducedMotion(bool reduced) {
     if (impl)
         impl->reduced = reduced;
 }
-bool WildMedia::open(int act, bool english) {
+bool WildMedia::open(int act, bool english, float touchDensity) {
     if (!impl || active || act < 1 || act > 10) {
         error = "Cinematic unavailable";
         return false;
@@ -319,11 +351,13 @@ bool WildMedia::open(int act, bool english) {
     }
     impl->scene = int(it - impl->scenes.begin());
     impl->english = english;
+    impl->touchDensity = touchDensity;
+    impl->captionScene = -1;
     impl->request(impl->scene);
     impl->elapsed = 0;
     impl->outgoing = -1;
     impl->nextScene = -1;
-    impl->pointer.cancel();
+    impl->pointer = {};
     impl->loadPending = true;
     active = true;
     error.clear();
@@ -339,7 +373,7 @@ void WildMedia::event(const SDL_Event &ev) {
         skip = ev.key.key == SDLK_ESCAPE;
         next = ev.key.key == SDLK_RETURN || ev.key.key == SDLK_SPACE || ev.key.key == SDLK_RIGHT;
     }
-    const int pointerAction = impl->pointer.event(ev, impl->width, impl->height);
+    const int pointerAction = impl->pointer.event(ev);
     next = next || pointerAction == 1;
     skip = skip || pointerAction == 2;
     if (skip)
@@ -354,8 +388,6 @@ void WildMedia::event(const SDL_Event &ev) {
 bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, float dt) {
     if (!impl || !cmd || w <= 0 || h <= 0)
         return false;
-    impl->width = w;
-    impl->height = h;
     if (!active) {
         if (impl->menu.valid() && impl->menu.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             try {
@@ -519,20 +551,45 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
             return false;
         }
     }
-    auto caption = lines(scene.text[lang], w < 600 ? 42 : 78);
-    const float font = std::clamp(float(w) / 48.f, 14.f, 24.f), lineHeight = font * 1.25f;
-    const float padding = 10.f;
+    // Only the overlay uses touch units. The layer animation and framing above
+    // always use the full drawable, including the area behind a display cutout.
+    const bool mobile = impl->touchDensity > 0;
+    const SDL_Rect safe = mobile ? safeArea(w, h) : SDL_Rect{0, 0, w, h};
+    wild::engine::UiSpace space;
+    if (mobile) space.resize(safe.w, safe.h, true);
+    auto &controls = impl->pointer;
+    const bool resized = controls.resize(w, h, safe, mobile ? std::max(space.scale, impl->touchDensity) : 0);
+    const float unit = controls.scale, textWidth = safe.w * (mobile ? .84f : .8f);
+    const float spacing = mobile ? 1.34f : 1.25f;
+    if (resized || impl->captionScene != impl->scene) {
+        impl->captionScene = impl->scene;
+        impl->font = mobile ? 16.f * unit : std::clamp(float(w) / 48.f, 14.f, 24.f);
+        for (;;) {
+            impl->caption = lines(scene.text[lang], mobile ? 0 : (w < 600 ? 42 : 78), ui, impl->font, textWidth);
+            if (!mobile || impl->caption.size() * impl->font * spacing <= .33f * safe.h ||
+                impl->font <= 13.f * unit) break;
+            impl->font = std::max(13.f * unit, impl->font - unit);
+        }
+    }
+    const auto &caption = impl->caption;
+    const float font = impl->font, lineHeight = font * spacing;
+    const float padding = mobile ? 8.f * unit : 10.f;
     const float panelHeight = lineHeight * caption.size() + 2.f * padding;
-    const float panelTop = float(h) - 68.f - panelHeight;
-    ui.sprite("button", float(w) * .07f, panelTop, float(w) * .86f, panelHeight, 0xffffffd9);
+    const float panelTop = controls.next.y - (mobile ? 8.f * unit : 13.f) - panelHeight;
+    const float center = safe.x + safe.w * .5f, panelWidth = safe.w * (mobile ? .90f : .86f);
+    ui.sprite("button", center - panelWidth * .5f, panelTop, panelWidth, panelHeight, 0xffffffd9);
     for (size_t i = 0; i < caption.size(); ++i) {
         const float centerY = panelTop + padding + (float(i) + .5f) * lineHeight;
-        ui.text(caption[i], float(w) * .5f, centerY, font, float(w) * .8f);
+        ui.text(caption[i], center, centerY, font, textWidth);
     }
-    ui.sprite("button", float(w) - 305, float(h) - 55, 145, 42);
-    ui.text(impl->english ? "Next" : "Avanzar", float(w) - 232.5f, float(h) - 34, 17, 125);
-    ui.sprite("button", float(w) - 150, float(h) - 55, 140, 42);
-    ui.text(impl->english ? "Skip" : "Saltar", float(w) - 80, float(h) - 34, 17, 120);
+    auto button = [&](MediaPointer::Button b, int action, const char *label) {
+        ui.sprite(mobile && action == 1 ? "primary" : "button", b.x, b.y, b.w, b.h,
+                  mobile && controls.pressed == action ? 0xc0ad8fff : 0xffffffff);
+        ui.text(label, b.x + b.w * .5f, b.y + b.h * .5f, mobile ? b.h * .38f : 17.f,
+                mobile ? b.w * .88f : b.w - 20.f);
+    };
+    button(controls.next, 1, impl->english ? "Next" : "Avanzar");
+    button(controls.skip, 2, impl->english ? "Skip" : "Saltar");
     return true;
 }
 void WildMedia::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {

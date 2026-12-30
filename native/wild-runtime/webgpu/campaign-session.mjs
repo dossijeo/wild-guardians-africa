@@ -33,11 +33,13 @@ export function campaignSession({
   if ((!restoring && (typeof snapshot !== 'string' || !snapshot)) || typeof back !== 'function')
     throw TypeError('Expected campaign snapshot and exit handler');
   const channel = campaignChannel();
+  hud.cameraSource?.((cx, cz) => channel.camera(cx, cz));
   let controls, playback, closed = false, latest, command, binary, publishedBinary;
   function close() {
     if (closed) return;
     closed = true;
     chapters?.close();
+    hud.cameraSource?.(null);
     channel.terminate();
     controls?.close();
     playback?.close();

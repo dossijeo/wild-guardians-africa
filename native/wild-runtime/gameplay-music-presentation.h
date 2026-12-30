@@ -1,11 +1,11 @@
 #pragma once
 #include "gameplay-music-intent.h"
+#include "gameplay-mix-window.h"
 #include "gameplay-music-player.h"
 #include "gameplay-music-interventions.h"
 #include "gameplay-music-wrap.h"
 #include <array>
 #include <filesystem>
-#include <fstream>
 #include <limits>
 #include <stdexcept>
 
@@ -26,15 +26,9 @@ class GameplayMusicPresentation {
     void prepare(const std::filesystem::path &directory) {
         if (open_)
             throw std::logic_error("prepare while playing");
-        const auto file = directory / "index.json";
-        if (std::filesystem::file_size(file) > 4u * 1024 * 1024)
-            throw std::runtime_error("music index too large");
-        std::ifstream in(file);
-        if (!in)
-            throw std::runtime_error("music index unavailable");
-        auto j = nlohmann::json::parse(in);
-        if (j.at("version") != 1 || j.at("codec") != "opus-wrs")
-            throw std::runtime_error("invalid music index");
+        // Android mounts the index inside an asset pack. Use the same
+        // bounded resource reader as the mixer on every platform.
+        const auto j = loadGameplayMusicIndex(directory);
         std::array<Bank, 2> ready;
         for (int n = 0; n < 2; ++n) {
             const auto &b = j.at("packs").at(n ? "b" : "a");
@@ -120,6 +114,10 @@ class GameplayMusicPresentation {
         }
         if (change && change->playing) {
             const auto &i = change->intent;
+            // Give the background bed more room beside field effects. Keep
+            // the slider endpoints and the gain of independent cues intact.
+            const float bedGain = i.gain <= .55f ? i.gain * (.70f / .55f)
+                                                 : 1.f - (1.f - i.gain) * (.30f / .45f);
             const std::string scene = sceneName(i.scene);
             if (!open_ || i.pack != pack_) {
                 // A dawn handoff resets the cursor before the night probe exits.
@@ -139,7 +137,7 @@ class GameplayMusicPresentation {
                 }
                 auto &bank = banks_[i.pack == 'a' ? 0 : 1];
                 if (!player_.open(
-                        ++session_, std::string(1, i.pack), scene, bank.ranges, i.gain, bank.fade, 0,
+                        ++session_, std::string(1, i.pack), scene, bank.ranges, bedGain, bank.fade, 0,
                         rampMode_ ? std::optional<gameplay_scene::RampPlan>(gameplay_scene::RampPlan(
                                         bank.policy, bank.levels[sceneIndex(i.scene)], 0))
                                   : std::nullopt)) {
@@ -157,7 +155,7 @@ class GameplayMusicPresentation {
                 }
                 player_.pause(i.paused);
             } else {
-                player_.volume(i.gain);
+                player_.volume(bedGain);
                 player_.pause(i.paused);
                 if (!(rampMode_ ? player_.sceneRamp(scene,
                                                     banks_[i.pack == 'a' ? 0 : 1].levels[sceneIndex(i.scene)])

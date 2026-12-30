@@ -38,7 +38,7 @@ if(ANDROID)
   target_compile_definitions(wild-renderer PUBLIC WILD_ASTC_TEXTURES)
   set(WILD_RUNTIME_DIR "${CMAKE_CURRENT_BINARY_DIR}/notices")
   include(audio/codec.cmake)
-  add_library(main SHARED portable/main.cpp media.cpp labs.cpp tutorial-voice.cpp defense-sound.cpp water-sound.cpp world-ambient.cpp)
+  add_library(main SHARED portable/main.cpp media.cpp labs.cpp loading-sound.cpp tutorial-voice.cpp defense-sound.cpp water-sound.cpp world-ambient.cpp)
   target_link_libraries(main PRIVATE wild-opusfile wild-campaign-rules)
   target_include_directories(main PRIVATE "${WILD_ENGINE_DATA}" animation physics)
   target_compile_definitions(main PRIVATE WILD_CPP_HOST=1 WILD_CAMPAIGN_FRAMES=1 WILD_SESSION_THREAD_CLOCK=1

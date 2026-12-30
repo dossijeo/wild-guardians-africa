@@ -7,6 +7,9 @@
 #include "growth-sample.h"
 #include "shader-library.h"
 #include "gpu-options.h"
+#ifdef WILD_ASTC_TEXTURES
+#include "block-texture-sdl.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -102,6 +105,7 @@ struct LoadingRenderer::Impl {
     };
     struct Texture {
         Uint32 w = 0, h = 0, offset = 0, size = 0;
+        bool astc = false;
         SDL_GPUTexture *gpu = nullptr;
     };
     SDL_GPUDevice *gpu = nullptr;
@@ -181,8 +185,25 @@ bool LoadingRenderer::Impl::load() {
     for (Uint32 i = 0; i < texCount; i++)
         if (used[i]) {
             wild::wgl::ImageSpan image;
-            if (!table.rgba(data.data(), i, image)) return SDL_SetError("Textura de maíz inválida");
             auto &t = textures[i];
+#ifdef WILD_ASTC_TEXTURES
+            if (!table.image(data.data(), i, image, [&](uint32_t off) { return data.data() + off; }) ||
+                image.astc != 4 || image.w > 1024 || image.h > 1024 || image.offset % 16)
+                return SDL_SetError("Invalid ASTC maize texture");
+            t.astc = wild::texture::canSampleAstc(gpu, 4, false);
+            if (!t.astc) {
+                auto rgba = wild::texture::expandAstc(data.data() + image.offset, {image.w, image.h});
+                t.w = image.w;
+                t.h = image.h;
+                t.size = Uint32(rgba.size());
+                t.offset = pack(rgba.data(), t.size);
+                continue;
+            }
+            // Only maize meshes are packed here, so the source WGL alignment is lost.
+            upload.resize((upload.size() + 15) & ~size_t(15));
+#else
+            if (!table.rgba(data.data(), i, image)) return SDL_SetError("Textura de maíz inválida");
+#endif
             t.w = image.w;
             t.h = image.h;
             t.size = image.bytes;
@@ -220,6 +241,12 @@ bool LoadingRenderer::Impl::load() {
             c.height = t.h;
             c.layer_count_or_depth = 1;
             c.num_levels = 1;
+#ifdef WILD_ASTC_TEXTURES
+            if (t.astc) {
+                c.format = SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM;
+                c.num_levels = wild::texture::Level{t.w, t.h}.levels();
+            }
+#endif
             c.sample_count = SDL_GPU_SAMPLECOUNT_1;
             t.gpu = SDL_CreateGPUTexture(gpu, &c);
             if (!t.gpu)
@@ -257,6 +284,12 @@ bool LoadingRenderer::Impl::load() {
     SDL_UploadToGPUBuffer(copy, &src, &dst, false);
     for (auto &t : textures)
         if (t.size) {
+#ifdef WILD_ASTC_TEXTURES
+            if (t.astc) {
+                wild::texture::uploadAstc4(copy, transfer, t.offset, t.gpu, {t.w, t.h});
+                continue;
+            }
+#endif
             SDL_GPUTextureTransferInfo s{};
             s.transfer_buffer = transfer;
             s.offset = t.offset;
@@ -471,7 +504,7 @@ bool LoadingRenderer::Impl::pipelines() {
         p.vertex_shader = screenVS;
         p.fragment_shader = screenPS;
         p.depth_stencil_state = {};
-        p.target_info.has_depth_stencil_target = true;
+        wild::gpu::presentationTarget(gpu, p);
         screen = wild::gpu::createPipeline(gpu, &p);
     }
     if (screenVS)

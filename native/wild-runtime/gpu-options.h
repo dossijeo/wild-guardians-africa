@@ -5,6 +5,15 @@ namespace wild::gpu {
 inline constexpr char clipDepth[] = "wild.gpu.clip_depth";
 inline constexpr char localInstances[] = "wild.gpu.local_instances";
 
+// The desktop menu composites into its 3D pass. Portable hosts present
+// the world in a color-only pass, even when the main menu uses depth.
+inline constexpr char colorOnlyPresentation[] = "wild.gpu.color_only_presentation";
+inline void presentationTarget(SDL_GPUDevice *device, SDL_GPUGraphicsPipelineCreateInfo &p) {
+    const bool depth = !SDL_GetBooleanProperty(SDL_GetGPUDeviceProperties(device), colorOnlyPresentation, false);
+    p.target_info.has_depth_stencil_target = depth;
+    p.target_info.depth_stencil_format = depth ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT : SDL_GPU_TEXTUREFORMAT_INVALID;
+}
+
 inline bool supportsSampler(SDL_GPUDevice *device, SDL_GPUTextureFormat format) {
 #if defined(WILD_VULKAN_RUNTIME) && !defined(__ANDROID__)
     if (SDL_getenv("WILD_TEST_RGBA") &&

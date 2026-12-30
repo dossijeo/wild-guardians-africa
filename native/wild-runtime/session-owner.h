@@ -589,7 +589,7 @@ template <class Transport> class SessionOwner {
             return false;
         const auto a = j.at("action").get<std::string>();
         if (a=="microSchedule" || a=="microDisable" || a=="microSettle") return wild::campaign::micro::validInput(j);
-        if (a == "continuePostgame")
+        if (a == "continuePostgame" || a == "openInitialHiring")
             return j.size() == 1;
         if (a == "cinematicStart" || a == "cinematicFinish")
             return j.size() == 2 && j.contains("act") && j.at("act").is_number_integer() &&
@@ -648,6 +648,8 @@ template <class Transport> class SessionOwner {
             if (a == "tutorialGuide" && k == "toolKind")
                 continue;
             if (a == "plant" && (k == "x" || k == "z" || k == "crop"))
+                continue;
+            if (a == "plant" && k == "keepPlanting" && it->is_boolean())
                 continue;
             if (a == "extra" && k == "targetId" && it->is_string() && !it->get_ref<const std::string &>().empty())
                 continue;

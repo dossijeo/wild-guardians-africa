@@ -26,6 +26,7 @@ class PropPass {
         uint64_t vbSize = 0, ibSize = 0;
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Uint32;
         unsigned texture = 0;
+        std::shared_ptr<const std::vector<geometry::Meshlet>> fixedRecords;
     };
     struct Texture {
         WGPUTexture tex = nullptr;
@@ -252,6 +253,87 @@ class PropPass {
         geometry::ShadowProjection sun;
         WGPUComputePipeline selector;
     };
+    static bool fixedDraws(Batch &batch, const BiomePage &page,
+                           std::vector<geometry::SelectionBatch<void>> &jobs) {
+        return render::geometry_plan::residentDraws(batch.meshes_, jobs, [&](size_t i, Mesh &m) {
+            if (!m.fixedRecords || page.first+i >= 20) return false;
+            render::shadowRanges(*m.fixedRecords,
+                render::shadowTolerance(page.sun,page.props.maxScale(page.first+i)),m.shadow);
+            return !m.shadow.empty();
+        });
+    }
+    // A window owns only transformed instances, contacts and selection.
+    // Share mesh buffers, texture views and material bindings across windows.
+    struct FixedPages {
+        std::vector<std::unique_ptr<Batch>> pages;
+    };
+    void exchange(FixedPages &set) {
+        for (size_t i=0;i<set.pages.size();++i) {
+            selectionBytes_-=pages_[i]->selectionBytes_;
+            pages_[i].swap(set.pages[i]);
+            selectionBytes_+=pages_[i]->selectionBytes_;
+        }
+    }
+    bool build(FixedPages &set,const render::BiomeProps &props,
+               const geometry::ShadowProjection &sun,WGPUComputePipeline selector) {
+        unsigned first=0;
+        uint64_t extra=0;
+        for (const auto &old : pages_) {
+            if (!old->fixed) break;
+            auto next=std::make_unique<Batch>();
+            auto &b=*next;
+            Counts counts{};
+            const unsigned n=unsigned(old->meshes_.size());
+            if (!props.page(first,n,compact_,counts)) return false;
+            b.fixed=true;
+            b.meshes_.resize(n);
+            setRanges(b,counts);
+            geometry::ShadowRegion ignored{};
+            for (unsigned i=0;i<n;++i) {
+                const auto &src=old->meshes_[i];
+                auto &m=b.meshes_[i];
+                m.clusters=src.clusters;
+                m.fixedRecords=src.fixedRecords;
+                m.texture=src.texture;
+                m.vbSize=src.vbSize;
+                m.ibSize=src.ibSize;
+                m.indexFormat=src.indexFormat;
+                m.castsSun=src.castsSun;
+                m.casters.reach=src.casters.reach;
+                m.casters.fixed=m.count;
+                m.casters.project(sun,compact_,m.first,m.count,true,false,ignored);
+                wgpuBufferReference(m.vb=src.vb);
+                wgpuBufferReference(m.ib=src.ib);
+            }
+            b.textures_.resize(old->textures_.size());
+            for (size_t i=0;i<b.textures_.size();++i) {
+                wgpuTextureViewReference(b.textures_[i].view=old->textures_[i].view);
+                wgpuBindGroupReference(b.textures_[i].group=old->textures_[i].group);
+            }
+            wgpuBufferReference(b.clusters_=old->clusters_);
+            b.contacts.fixed(compact_);
+            b.storageBytes_=32*std::max<size_t>(1,compact_.size());
+            b.idBytes_=4*std::max<size_t>(1,compact_.size());
+            b.instances_=resources::buffer(device_,b.storageBytes_,WGPUBufferUsage_Storage);
+            b.ids_=resources::buffer(device_,2*b.idBytes_,WGPUBufferUsage_Vertex);
+            if (!b.instances_ || !b.ids_) return false;
+            if (!compact_.empty()) wgpuQueueWriteBuffer(queue_,b.instances_,0,compact_.data(),b.storageBytes_);
+            WGPUBindGroupEntry e{};
+            e.buffer=b.instances_;
+            e.size=b.storageBytes_;
+            if (!group(b.group0_,0,&e,1) ||
+                !resources::group(device_,contactPipeline_,b.contactGroup0_,0,&e,1) ||
+                (sunPipeline_ && !bindSun(b))) return false;
+            std::vector<geometry::SelectionBatch<void>> jobs;
+            if (!fixedDraws(b,{props,first,sun,selector},jobs) ||
+                (!jobs.empty() && !bindDraws(b,selector,std::move(jobs)))) return false;
+            extra+=b.selectionBytes_;
+            if (extra+selectionBytes_>render::selectionBudget) return false;
+            set.pages.push_back(std::move(next));
+            first+=n;
+        }
+        return first==20;
+    }
     struct MovingPage {
         WGPUTextureView atlas;
         WGPUSampler sampler;
@@ -294,8 +376,6 @@ class PropPass {
             if (page && !page->props.page(page->first, unsigned(meshes.size()), compact_, counts))
                 return false;
             const auto count = page ? unsigned(compact_.size()) : 0u;
-            if (page && !count)
-                return true;
             auto owned = std::make_unique<Batch>();
             Batch &batch = *owned;
             batch.meshes_.resize(meshes.size());
@@ -303,10 +383,15 @@ class PropPass {
             setRanges(batch, counts);
             std::vector<geometry::Meshlet> allRecords;
             std::vector<geometry::SelectionBatch<void>> jobs;
-            if (page && !render::geometry_plan::prepareFixedPage(page->props, page->first, page->sun,
-                    geometryData, batch.meshes_, allRecords, jobs)) return false;
-            if (!page && !render::geometry_plan::packPage(geometryData, batch.meshes_, allRecords, true))
+            // An empty slot in the first view can be occupied in another tile.
+            if (!render::geometry_plan::packPage(geometryData, batch.meshes_, allRecords, true))
                 return false;
+            if (page) {
+                for (size_t i=0;i<meshes.size();++i)
+                    batch.meshes_[i].fixedRecords =
+                        std::make_shared<const std::vector<geometry::Meshlet>>(geometryData[i].records);
+                if (!fixedDraws(batch,*page,jobs)) return false;
+            }
             if (!device_) {
                 device_ = dev;
                 format_ = format;
@@ -394,7 +479,6 @@ class PropPass {
             for (unsigned i = 0; i < meshes.size(); i++) {
                 const auto &s = meshes[i];
                 auto &d = batch.meshes_[i];
-                if (page && !d.count) continue;
                 d.vbSize = uint64_t(s.vertexCount) * 32;
                 const auto &payload = geometryData[i];
                 d.ibSize = payload.indexSize();
@@ -465,7 +549,7 @@ class PropPass {
                     moving_ = std::move(owned);
                     return true;
                 }
-                if (page && !bindDraws(batch, page->selector, std::move(jobs))) return false;
+                if (page && count && !bindDraws(batch, page->selector, std::move(jobs))) return false;
             }
             const auto used = batch.selectionBytes_;
             sunBatches_.reserve(batch.meshes_.size());

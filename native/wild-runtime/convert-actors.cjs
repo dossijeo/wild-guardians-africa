@@ -259,7 +259,8 @@ async function main() {
     const header = Buffer.alloc(start); header.write('WGA1',0,'ascii'); header.writeUInt32LE(1,4); header.writeUInt32LE(metadata.length,8); header.writeUInt32LE(start,12); metadata.copy(header,16);
     let result = Buffer.concat([header,...parts]);
     const includeHoe = workers.includes(p.id);
-    if (includeHoe) result = await repair.validatedRepair(p.id, result, bytes, decoder, actions);
+    if (includeHoe) result = await repair.validatedRepair(p.id, result, bytes, decoder, actions,
+        {allowAstc: !!process.env.WILD_ANDROID_ASTC});
     // Staged games can hard-link the previous file. Replace the entry, never truncate it.
     const dest = path.join(output, p.id + '.wga');
     const tmp = dest + '.' + process.pid + '.tmp';

@@ -14,6 +14,7 @@
 #include "../world-ground-pick.h"
 #include "../ground-grid.h"
 #include "terrain-pass.h"
+#include "../camera-window.h"
 #include "water-pass.h"
 #include "prop-pass.h"
 #include "ground-publication.h"
@@ -204,11 +205,76 @@ struct Screen {
     wild::HudFeedback feedbackHud;
     bool raidHeld = false;
 
+    using Window = wild::terrain::CameraWindow;
+    struct Landscape {
+        wild::webgpu::TerrainPass::Surface surface;
+        wild::webgpu::PropPass::FixedPages props;
+        std::unique_ptr<wild::webgpu::WaterPass> water = std::make_unique<wild::webgpu::WaterPass>();
+        std::vector<WetTile> visual;
+        wild::render::Meadow meadow;
+        wild::sun::Matrix sun{};
+        Window window;
+        float bounds[4]{}, low=0, span=0;
+        bool wet=false;
+        uint64_t bytes=0;
+    };
+    struct CameraBuild {
+        std::unique_ptr<Landscape> next = std::make_unique<Landscape>();
+        GroundPublication ground;
+        std::unique_ptr<uint8_t[]> source;
+        unsigned pairs=0, words=0, records=0, step=0;
+        int serial=0;
+    };
+    std::unique_ptr<CameraBuild> draft;
+    Window window, origin;
+    std::vector<WetTile> visual;
+    std::unique_ptr<Landscape> pinned;
+    int cameraRequest[3]{}, cameraSerial=1;
+    unsigned arrived=0, returned=0;
+    uint64_t activeBytes=0, peakBytes=0;
+    bool refreshShadow=false;
+    void exchange(Landscape &b) {
+        terrain.exchange(b.surface);
+        objects.exchange(b.props);
+        std::swap(visual,b.visual);
+        std::swap(water,b.water);
+        std::swap(waterReady,b.wet);
+        std::swap(low,b.low);
+        std::swap(span,b.span);
+        std::swap(meadow,b.meadow);
+        std::swap(sun,b.sun);
+        std::swap(bounds,b.bounds);
+        std::swap(window,b.window);
+        std::swap(activeBytes,b.bytes);
+        cameraDirty=refreshShadow=true;
+    }
+    void returnHome() {
+        draft.reset();
+        cameraSerial = cameraSerial==INT32_MAX ? 1 : cameraSerial+1;
+        if (!pinned) return;
+        exchange(*pinned);
+        pinned.reset();
+        ++returned;
+    }
+    float cameraHeight(float x,float z) const {
+        return pinned ? wild::TerrainSurface{visual}.heightAt(x,z) : heightAt(x,z);
+    }
+    const int *request() {
+        if (!placementReady || staged || !manualCamera || tiles.size()!=25) return nullptr;
+        const auto target=window.next(manualCamera->x,manualCamera->z);
+        if (target==window || target==origin ||
+            std::hypot(manualCamera->x-homeX,manualCamera->z-homeZ)<8.f) return nullptr;
+        cameraRequest[0]=target.x;
+        cameraRequest[1]=target.z;
+        cameraRequest[2]=cameraSerial;
+        return cameraRequest;
+    }
     bool moveCamera(int action, float dx, float dy, float oldX, float oldY,
                     float otherX = 0, float otherY = 0) {
         if (!action) {
             raidFrame.cancel();
             raidFrame.manual = false;
+            returnHome();
             manualCamera.reset();
             manualSequence = 0;
             cameraDirty = false;
@@ -232,18 +298,23 @@ struct Screen {
         }
         auto cam = manualCamera && manualSequence == seq ? *manualCamera : orbitCamera;
         switch (action) {
-        case 1: wild::panCamera(cam, homeX, homeZ, dx, dy); break;
+        case 1: wild::panCamera(cam, window.centerX(), window.centerZ(), dx, dy); break;
         case 2: wild::orbitCamera(cam, dx, dy); break;
         case 3: wild::zoomCamera(cam, dx); break;
         case 5: cam.x = dx; cam.z = dy; break;
         case 4:
-            wild::pinchCamera(cam, homeX, homeZ, drawnWidth, drawnHeight, otherX, otherY,
+            wild::pinchCamera(cam, window.centerX(), window.centerZ(), drawnWidth, drawnHeight, otherX, otherY,
                               oldX, oldY, dx, dy);
             break;
         case 6: wild::touchOrbit(cam, dx, dy, drawnHeight); break;
         default: return false;
         }
-        if (!std::isfinite(cam.yaw) || !std::isfinite(cam.distance) || !std::isfinite(heightAt(cam.x,cam.z)))
+        if (action==5 || (pinned && (window.next(cam.x,cam.z)==origin ||
+            std::hypot(cam.x-homeX,cam.z-homeZ)<8.f))) {
+            if (!std::isfinite(heightAt(cam.x,cam.z))) return false;
+            returnHome();
+        }
+        if (!std::isfinite(cam.yaw) || !std::isfinite(cam.distance) || !std::isfinite(cameraHeight(cam.x,cam.z)))
             return false;
         raidFrame.interrupt();
         manualCamera = cam;
@@ -280,7 +351,7 @@ struct Screen {
         }
         bool props() { return s.objects.encode(pass, scene, vp); }
         bool actors() { return s.actors.drawWorld(pass); }
-        bool water() { return s.water.encode(pass, scene, vp); }
+        bool water() { return s.water->encode(pass, scene, vp); }
         bool effects() { return s.defense.encode(pass, scene, vp); }
         size_t actorCount() const { return s.actors.visibleCount(); }
         const WorldActor *actor(size_t i) const { return s.actors.visibleActor(i); }
@@ -342,7 +413,7 @@ struct Screen {
     wild::render::BiomeProps propRows;
     unsigned nextProp = 0;
     bool propsReady = false;
-    wild::webgpu::WaterPass water;
+    std::unique_ptr<wild::webgpu::WaterPass> water=std::make_unique<wild::webgpu::WaterPass>();
     bool waterReady = false;
     unsigned waterSeed = 0;
     float low = 0, span = 0;
@@ -351,15 +422,75 @@ struct Screen {
         const auto &vertices = ground.water;
         low = bed.low;
         span = bed.span;
-        waterReady = water.init(device, format, terrainVertex, waterFragment, sky.dayView(), sky.nightView(),
+        waterReady = water->init(device, format, terrainVertex, waterFragment, sky.dayView(), sky.nightView(),
                                 sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), maps,
                                 maps + slopeBytes, maps + slopeBytes + envBytes, bed.pixels.data(), bed.width,
                                 bed.height, vertices.data(), vertices.size());
         return waterReady;
     }
+    bool finishCamera(CameraBuild &job,const uint8_t *maps,const uint8_t *rows) {
+        auto &b=*job.next;
+        auto &g=job.ground;
+        if (b.visual.size()!=25 || b.visual[12].cx!=b.window.x || b.visual[12].cz!=b.window.z)
+            return false;
+        b.meadow=std::move(g.meadow);
+        std::copy_n(meadow.meshes,3,b.meadow.meshes);
+        std::copy_n(meadow.reach,3,b.meadow.reach);
+        std::copy_n(g.extent.bounds,4,b.bounds);
+        b.sun=g.extent.sunProjection();
+        b.bytes=(g.vertices.size()+g.water.size())*sizeof(wild::GroundVertex)+g.mesh.indices.size()*2+
+            g.mesh.meshlets.size()*sizeof(wild::geometry::Meshlet)+g.bed.pixels.size();
+        if (b.bytes>(24u<<20) || !terrain.build(b.surface,format,g.vertices,g.mesh,geometrySelector))
+            return false;
+        b.bytes+=b.surface.selection->scratch();
+        wild::render::BiomeProps props;
+        if (!props.assignRows(rows,job.records) ||
+            !objects.build(b.props,props,{b.sun.x,wild::render::shadowResolution},terrain.selector()))
+            return false;
+        for (const auto &p : b.props.pages)
+            b.bytes+=p->storageBytes_+2*p->idBytes_+p->selectionBytes_;
+        if (b.bytes>(64u<<20)) return false;
+        if (job.words) {
+            b.wet=true;
+            b.low=g.bed.low;
+            b.span=g.bed.span;
+            if (!b.water->init(device,format,terrainVertex,waterFragment,sky.dayView(),sky.nightView(),
+                sky.skySampler(),terrain.shadowView(),terrain.shadowSampler(),maps,maps+slopeBytes,
+                maps+slopeBytes+envBytes,g.bed.pixels.data(),g.bed.width,g.bed.height,
+                g.water.data(),g.water.size())) return false;
+        }
+        // Count only camera-specific allocations. Mesh/texture references
+        // and the live placement batches are independent of the visit count.
+        peakBytes=std::max(peakBytes,activeBytes+b.bytes);
+        exchange(b);
+        if (!pinned) pinned=std::move(job.next);
+        ++arrived;
+        return true;
+    }
+    int advanceCamera() {
+        const auto *r=request();
+        if (!draft || !r || r[2]!=draft->serial || draft->next->window!=Window{r[0],r[1]}) return 0;
+        auto &job=*draft;
+        const auto where=job.next->window;
+        const unsigned size=25*GroundPublication::tileBytes+job.pairs*GroundPublication::pairBytes;
+        const auto *maps=job.source.get()+size;
+        const auto *payload=maps+(job.words ? waterMaps : 0);
+        const double start=emscripten_get_now();
+        do {
+            if (!job.ground.read(biome,waterSeed,where.centerX(),where.centerZ(),job.source.get(),size,
+                job.pairs,job.next->visual,payload,job.words,job.step)) return -1;
+            if (++job.step==25)
+                return finishCamera(job,maps,payload+job.words*sizeof(float)) ? 2 : -1;
+        } while (emscripten_get_now()-start<2.);
+        return 1;
+    }
     void resetLandscape() {
+        returnHome();
+        manualCamera.reset();
+        homeCamera.reset();
+        refreshShadow=false;
         objects.release();
-        water.release();
+        water->release();
         terrain.resetLandscape();
         terrainReady = placementReady = staged = shadowsReady = waterReady = propsReady = false;
         nextProp = 0;
@@ -399,6 +530,8 @@ struct Screen {
             std::fprintf(stderr, "Terrain hierarchy: %s\n", e.what());
             return false;
         }
+        const auto &mid=tiles[tiles.size()/2];
+        origin=window={mid.cx,mid.cz};
         homeX = focus[0] = x;
         focus[1] = ground.focusY;
         homeZ = focus[2] = z;
@@ -515,8 +648,9 @@ struct Screen {
         vortex.release();
         defense.release();
         actors.pass.release();
+        pinned.reset();
         objects.release();
-        water.release();
+        water->release();
         terrain.release();
         sky.release();
         pass.release();
@@ -723,6 +857,43 @@ EMSCRIPTEN_KEEPALIVE int wildRefreshTerrain(unsigned index, float x, float z, un
     auto data = std::move(upload);
     screen->resetLandscape();
     return screen->loadGround(index, x, z, seed, pairs, data.get(), bytes - extra, words);
+}
+EMSCRIPTEN_KEEPALIVE const int *wildCameraRequest() {
+    return screen ? screen->request() : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE int wildCameraStage(int x,int z,int serial,unsigned pairs,unsigned words,unsigned records) {
+    auto data=std::move(upload);
+    if (!screen || !data || !pairs || pairs>4097 || words>4*1024*1024 || records>65536) return -1;
+    const auto *r=screen->request();
+    if (!r || r[0]!=x || r[1]!=z || r[2]!=serial) return 0;
+    if (bytes!=25*GroundPublication::tileBytes+pairs*GroundPublication::pairBytes+
+               (words ? waterMaps : 0)+words*4+records*28) return -1;
+    auto job=std::make_unique<Screen::CameraBuild>();
+    job->source=std::move(data);
+    job->next->window={x,z};
+    job->serial=serial;
+    job->pairs=pairs;
+    job->words=words;
+    job->records=records;
+    screen->draft=std::move(job);
+    return 1;
+}
+EMSCRIPTEN_KEEPALIVE int wildCameraStep() {
+    if (!screen) return 0;
+    int result=-1;
+    try { result=screen->advanceCamera(); }
+    catch (const std::exception &e) { std::fprintf(stderr,"Camera terrain: %s\n",e.what()); }
+    if (result!=1) screen->draft.reset();
+    return result;
+}
+EMSCRIPTEN_KEEPALIVE const double *wildCameraStats() {
+    if (!screen) return nullptr;
+    static double stats[9];
+    const auto &s=*screen;
+    stats[0]=s.window.x; stats[1]=s.window.z; stats[2]=s.arrived; stats[3]=s.returned;
+    stats[4]=s.tiles.size()+s.visual.size(); stats[5]=s.objects.batchCount();
+    stats[6]=double(s.activeBytes); stats[7]=double(s.peakBytes); stats[8]=s.draft ? 1 : 0;
+    return stats;
 }
 EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned seed, unsigned words, unsigned pairs) {
     if (!screen || !upload)
@@ -1118,7 +1289,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         if (screen->manualCamera && focus == screen->focus) {
             // Coalesce terrain sampling to one sweep per changed image.
             if (screen->cameraDirty) {
-                if (!wild::liftCamera(*screen->manualCamera, ground))
+                if (!wild::liftCamera(*screen->manualCamera,
+                        [](float gx,float gz) { return screen->cameraHeight(gx,gz); }))
                     return 0;
                 screen->cameraDirty = false;
             }
@@ -1146,7 +1318,13 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                                : wild::GuideInset{};
         if (cue) {
             if (cue->started) {
-                screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced, true);
+                const bool away=screen->pinned || screen->draft || screen->request();
+                if (away) {
+                    screen->returnHome();
+                    screen->manualCamera.reset();
+                    cam=*screen->homeCamera;
+                }
+                screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced || away, true);
                 screen->guideFocus.clearSight(cam,ground(cue->x,cue->z),screen->solids.catalog,
                                               screen->biome,screen->solids.rocks,screen->current.items(),width,height,inset);
             }
@@ -1167,6 +1345,10 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->solids.present(cam, screen->biome, screen->current.items(), width, height);
         actors.flight = travel.flight(cue, cam, layout.origin, ground,
             screen->manualSequence == travel.sequence ? nullptr : &screen->guideFocus, inset);
+        if (screen->refreshShadow && !screen->staged) {
+            if (!screen->prepareSun()) screen->shadowsReady=false;
+            screen->refreshShadow=false;
+        }
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],
@@ -1183,6 +1365,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     screen->feedbackHud.drawSpells(ui, screen->actors.spellOverlay(), sw, sh,
         !screen->player || (modal && !actions.choosingSpell()) || layout.reading || screen->paused);
     screen->feedbackHud.draw(ui,screen->drawnCamera,sw,sh,english != 0);
+    actions.home(screen->homeX, screen->homeZ);
     if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {
         drawHudHeader(ui, sw, sh, day, time, money, english != 0, actions.dayClock());

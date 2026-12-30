@@ -2,11 +2,14 @@
 export function campaignChannel({initialTerrain = true, worker, timeoutMs = 30000} = {}) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new RangeError('Invalid timeout');
   worker ??= new Worker(new URL('./engine/campaign-worker.mjs', import.meta.url), {type: 'module'});
+  let camera = null, serial = 0;
   let count = 0, pending = null, closed = false;
   const decoder = new TextDecoder('utf-8', {fatal: true});
   function stop(reason) {
     if (closed) return;
     closed = true;
+    if (camera) camera.resolve(null);
+    camera = null;
     if (pending) {
       const p = pending;
       pending = null;
@@ -21,6 +24,13 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
   worker.onerror = e => stop(new Error('Worker error: ' + (e?.message || 'unknown')));
   worker.onmessageerror = () => stop(new Error('Worker message could not be decoded'));
   worker.onmessage = ({data}) => {
+    if (data?.cameraId) {
+      if (camera && camera.cameraId === data.cameraId) {
+        camera.resolve(data.error ? null : data.ground ?? null);
+        camera = null;
+      }
+      return;
+    }
     if (!pending) {
       stop(new Error('Unexpected worker response'));
       return;
@@ -68,6 +78,16 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
   return {
     get count() {
       return count;
+    },
+    camera(cx, cz) {
+      if (closed || camera || !count || !Number.isSafeInteger(cx) || !Number.isSafeInteger(cz) ||
+          Math.max(Math.abs(cx),Math.abs(cz)) > 999998) return Promise.resolve(null);
+      const cameraId = ++serial;
+      return new Promise(resolve => {
+        camera = {cameraId, resolve};
+        try { worker.postMessage({cameraId, cx, cz}); }
+        catch { camera = null; resolve(null); }
+      });
     },
     send(command) {
       if (closed) return Promise.reject(Error('Campaign channel closed'));

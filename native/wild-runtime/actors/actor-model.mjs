@@ -1,5 +1,5 @@
 // WGA1 parser. Payload views retain the caller's storage; no asset copies.
-export function openActorModel(bytes) {
+export function openActorModel(bytes, {allowAstc = false} = {}) {
   const fail = (message) => {
     throw new Error(`WGA1: ${message}`);
   };
@@ -61,10 +61,11 @@ export function openActorModel(bytes) {
     const w = uint(t.width, 4096, 'invalid texture width'),
       h = uint(t.height, 4096, 'invalid texture height');
     let size = w * h * 4;
-    if (t.format === 'bc7') {
+    if (t.format === 'bc7' || (allowAstc === true && t.format === 'astc5')) {
+      const block = t.format === 'astc5' ? 5 : 4;
       size = 0;
       for (let x = w, y = h; ; x = Math.max(1, x >> 1), y = Math.max(1, y >> 1)) {
-        size += Math.ceil(x / 4) * Math.ceil(y / 4) * 16;
+        size += Math.ceil(x / block) * Math.ceil(y / block) * 16;
         if (x <= 1 && y <= 1) break;
       }
     } else if (t.format !== undefined && t.format !== 'rgba8') fail('invalid texture format');

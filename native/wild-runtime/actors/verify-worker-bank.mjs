@@ -26,8 +26,8 @@ const workerClips = [
 ];
 
 // Validate the same tool layout and face streams consumed by the SDL renderer.
-export function verifyWorkerBank(id, bytes) {
-  const model = openActorModel(bytes);
+export function verifyWorkerBank(id, bytes, options) {
+  const model = openActorModel(bytes, options);
   if (model.id !== id || !hasPackedRepair(model))
     throw Error('Wrong repair pack: ' + id);
   // A range can be inside the file and still read someone else's data.

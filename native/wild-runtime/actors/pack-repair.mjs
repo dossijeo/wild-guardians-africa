@@ -2,10 +2,10 @@ import {openActorModel, readHoe, openRepair} from './index.mjs';
 import {multiply} from './actor-rig.mjs';
 
 // Offline transformation; original WGA payload remains the exact prefix.
-export async function packRepair(bytes, preview, decoder) {
+export async function packRepair(bytes, preview, decoder, options) {
   if (!(bytes instanceof Uint8Array) || !(preview instanceof Uint8Array))
     throw TypeError('Expected WGA and preview bytes');
-  const model = openActorModel(bytes),
+  const model = openActorModel(bytes, options),
     header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = header.getUint32(12, true),
     metaLength = header.getUint32(8, true);

@@ -10,6 +10,9 @@ function submit(m, command, terrain) {
   m.HEAPU8.set(bytes, dest);
   const result = m._campaign_submit(terrain ? 1 : 0);
   if (!result) throw Error(m.UTF8ToString(m._campaign_error()));
+  return unpack(m, result, terrain);
+}
+function unpack(m, result, terrain) {
   // submit may grow memory. Acquire the table only after it returns.
   const spans = new Uint32Array(m.HEAPU8.buffer, result, 12);
   function copy(index) {
@@ -24,12 +27,34 @@ function submit(m, command, terrain) {
   ground.masks = new Uint8Array(copy(3));
   ground.waterData = new Float32Array(copy(4));
   ground.props = new Float32Array(copy(5));
-  m._campaign_release_ground();
+  if (frame.byteLength) m._campaign_release_ground();
   return {frame, ground};
 }
 
 self.onmessage = async ({data}) => {
   if (closed) return;
+  if (data?.cameraId) {
+    const {cameraId, cx, cz} = data;
+    try {
+      if (!runtime || busy || !Number.isSafeInteger(cx) || !Number.isSafeInteger(cz))
+        throw Error('Camera unavailable');
+      let result;
+      for (let row = 0; row < 5; ++row) {
+        if (row) await new Promise(resolve => setTimeout(resolve, 0));
+        if (closed) return;
+        result = runtime._campaign_camera(cx, cz, row);
+        if (!result) throw Error(runtime.UTF8ToString(runtime._campaign_error()));
+      }
+      const {ground} = unpack(runtime, result, true);
+      self.postMessage({cameraId, ground},
+          [ground.tiles.buffer, ground.masks.buffer, ground.waterData.buffer, ground.props.buffer]);
+    } catch (e) {
+      self.postMessage({cameraId, error:String(e.message)});
+    } finally {
+      runtime?._campaign_release_camera?.();
+    }
+    return;
+  }
   if (busy) {
     self.postMessage({id:data?.id, error:'Campaign command pending'});
     return;

@@ -330,6 +330,12 @@ struct NativeSession::State {
                 expanded.emplace(terrain::Expansion{map,game.at("villages")});
             }
             extra["expansion"]=std::move(result);
+        } else if (action=="openInitialHiring") {
+            if (game.at("day")!=1 || !game.value("initialPreparation",false) ||
+                game.at("hiringPaidDay")==game.at("day") || !Permissions(game).work() ||
+                std::none_of(game.at("plants").begin(),game.at("plants").end(),
+                             [](const Json &p){ return p.at("alive")==true; }))
+                note="rejected";
         } else if (action=="recommended" || action=="center" || action=="plant") {
             const bool rebuilding=action!="plant" && !game.at("structures").empty();
             const bool resumeHiring=action!="plant" && !activeCenter(game) &&
@@ -424,7 +430,10 @@ struct NativeSession::State {
 
         // Present the hiring prompt before the modal hides the guide. The
         // player's choice (not the end of narration) releases this pause.
-        const bool openHiring=action=="plant" && note.empty() && game.at("initialPreparation")==true &&
+        // A single-shot client finishes with its plant command. An interactive
+        // tool can keep planting until it explicitly closes the session.
+        const bool finished=action=="openInitialHiring" || (action=="plant" && !input.value("keepPlanting",false));
+        const bool openHiring=finished && note.empty() && game.at("initialPreparation")==true &&
             game.at("hiringPaidDay")!=game.at("day") && !workforce::contains(game.at("pauses"),"hiring");
         Json records=Json::array();
         if (openHiring) {

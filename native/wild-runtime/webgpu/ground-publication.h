@@ -23,10 +23,13 @@ struct GroundPublication {
     render::Meadow meadow;
     std::vector<GroundVertex> water;
     BedPixels bed;
-    float focusY = 0;
+    float focusY = 0, nearest = GroundExtent::farthest;
+    struct TriangleRange { unsigned first, count; };
+    std::array<TriangleRange, 25> ranges{};
 
     bool read(unsigned biome, uint32_t seed, float x, float z, const uint8_t *src, size_t size,
-              unsigned pairs, std::vector<WetTile> &chunks, const uint8_t *payload, unsigned length) {
+              unsigned pairs, std::vector<WetTile> &chunks, const uint8_t *payload, unsigned length,
+              unsigned step = 25) {
         if (biome >= 6 || !std::isfinite(x) || !std::isfinite(z) || !pairs || pairs > maxPairs ||
             size <= pairs * pairBytes)
             return false;
@@ -34,46 +37,51 @@ struct GroundPublication {
         if (size % tileBytes || size > 25 * tileBytes) return false;
         const unsigned count = size / tileBytes;
         const auto *masks = src + count * floatsBytes;
-        std::vector<float> centers(pairs * 2);
-        std::memcpy(centers.data(), src + size, pairs * pairBytes);
-        for (float v : centers)
-            if (!std::isfinite(v)) return false;
-        meadow.layout(seed, biome, pairs > 1 ? centers[0] : x, pairs > 1 ? centers[1] : z, [&](auto visit) {
-            for (unsigned i = 1; i < pairs; ++i)
-                visit(centers[2 * i], centers[2 * i + 1]);
-        });
-        const render::TerrainTopology topology;
-        float nearest = GroundExtent::farthest;
-        vertices.reserve(count * grid);
-        chunks.resize(count);
-        constexpr unsigned samples = 97 * 97;
-        struct TriangleRange { unsigned first, count; };
-        std::array<TriangleRange, 25> ranges{};
-        size_t total = 0;
-        for (unsigned at = 0; at < length;) {
-            if (length - at < 2 + samples) return false;
-            float head[2];
-            std::memcpy(head, payload + at * sizeof(float), sizeof(head));
-            at += 2;
-            for (float n : head)
-                if (!std::isfinite(n) || n < 0 || n > length || n != std::trunc(n)) return false;
-            const unsigned id = unsigned(head[0]), n = unsigned(head[1]);
-            if (id >= count || !n || n % 9 || n > length - at - samples || !chunks[id].water.empty() ||
-                n / 3 + total > 1000000)
-                return false;
-            auto &chunk = chunks[id];
-            ranges[id] = {at, n};
-            total += n / 3;
-            chunk.water.resize(samples);
-            std::memcpy(chunk.water.data(), payload + (at + n) * sizeof(float), samples * sizeof(float));
-            at += n + samples;
+        // Normal startup decodes all tiles in one call. Exploration yields
+        // after each tile, keeping the previous complete scene on screen.
+        if (step!=25 && (step>=count || mesh.sectors.size()!=step)) return false;
+        if (!step || step==25) {
+            std::vector<float> centers(pairs * 2);
+            std::memcpy(centers.data(), src + size, pairs * pairBytes);
+            for (float v : centers)
+                if (!std::isfinite(v)) return false;
+            meadow.layout(seed, biome, pairs > 1 ? centers[0] : x, pairs > 1 ? centers[1] : z, [&](auto visit) {
+                for (unsigned i = 1; i < pairs; ++i)
+                    visit(centers[2 * i], centers[2 * i + 1]);
+            });
+            vertices.reserve(count * grid);
+            chunks.resize(count);
+            constexpr unsigned samples = 97 * 97;
+            size_t total = 0;
+            for (unsigned at = 0; at < length;) {
+                if (length - at < 2 + samples) return false;
+                float head[2];
+                std::memcpy(head, payload + at * sizeof(float), sizeof(head));
+                at += 2;
+                for (float n : head)
+                    if (!std::isfinite(n) || n < 0 || n > length || n != std::trunc(n)) return false;
+                const unsigned id = unsigned(head[0]), n = unsigned(head[1]);
+                if (id >= count || !n || n % 9 || n > length - at - samples || !chunks[id].water.empty() ||
+                    n / 3 + total > 1000000)
+                    return false;
+                auto &chunk = chunks[id];
+                ranges[id] = {at, n};
+                total += n / 3;
+                chunk.water.resize(samples);
+                std::memcpy(chunk.water.data(), payload + (at + n) * sizeof(float), samples * sizeof(float));
+                at += n + samples;
+            }
+            water.reserve(total);
         }
-        water.reserve(total);
 
+        static const render::TerrainTopology topology;
+        const unsigned begin=step==25 ? 0 : step, end=step==25 ? count : step+1;
+        src+=begin*floatsBytes;
+        masks+=begin*render::Meadow::maskBytes;
         WorldChunk chunk;
         chunk.colors.resize(3 * grid);
         chunk.mask.resize(render::Meadow::maskBytes);
-        for (unsigned i = 0; i < count; ++i, src += floatsBytes, masks += chunk.mask.size()) {
+        for (unsigned i = begin; i < end; ++i, src += floatsBytes, masks += chunk.mask.size()) {
             float coordinates[2];
             std::memcpy(coordinates, src, sizeof(coordinates));
             for (float v : coordinates)
@@ -111,6 +119,7 @@ struct GroundPublication {
             chunks[i].cz = chunk.cz;
             chunks[i].heights = std::move(chunk.heights);
         }
+        if (end<count) return true;
         mesh.finish();
         if (nearest > 1) return false;
         if (!length) return true;

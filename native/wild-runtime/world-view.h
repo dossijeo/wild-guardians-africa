@@ -27,6 +27,9 @@
 #include "gameplay-music-presentation.h"
 #endif
 #include <stdexcept>
+#include <chrono>
+#include <future>
+#include <optional>
 
 class WorldView {
     struct Draft {
@@ -43,6 +46,90 @@ class WorldView {
     Uint64 uploadStarted = 0, maxPump = 0;
     unsigned uploadPolls = 0;
     WorldControls controls;
+#ifdef WILD_CPP_HOST
+    using CameraWindow = wild::terrain::CameraWindow;
+    using CameraTerrain = wild::terrain::CameraTerrain;
+    std::shared_ptr<wild::terrain::CameraRequests> cameraJobs;
+    std::shared_ptr<CameraTerrain> remote, candidate;
+    std::optional<CameraWindow> requestedWindow;
+    std::future<std::shared_ptr<CameraGeometry>> cameraDraft;
+    bool cameraFailed = false;
+    void cancelWindow() {
+        if (cameraJobs) cameraJobs->replace();
+        candidate.reset();
+        requestedWindow.reset();
+        cameraFailed = false;
+    }
+    void resetCameraTerrain() {
+        cancelWindow();
+        cameraJobs.reset();
+        controls.cameraTerrain(nullptr);
+        remote.reset();
+    }
+    void followCamera() {
+        try { pollCamera(); }
+        catch (const std::exception &e) {
+            cameraFailed = true;
+            candidate.reset();
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Camera terrain unavailable: %s",e.what());
+        }
+    }
+    void pollCamera() {
+        auto *owner = live.cameraWork();
+        if (!owner || frame->chunks.size()!=25 || cameraJobs != owner->requests) {
+            if (remote) renderer.homeCamera();
+            resetCameraTerrain();
+            if (!owner || frame->chunks.size()!=25) return;
+            cameraJobs = owner->requests;
+        }
+        const auto &middle = frame->chunks[12];
+        const CameraWindow home{middle.cx,middle.cz};
+        const auto current = remote ? remote->window : home;
+        const auto &cam = controls.camera;
+        const auto target = current.next(cam.x,cam.z);
+        const bool returning = controls.takeHome() || controls.nearHome() || target==home;
+        if (returning || current==target || (requestedWindow && *requestedWindow!=target)) {
+            if (requestedWindow) cancelWindow();
+        }
+        if (returning && remote) {
+            renderer.homeCamera();
+            controls.cameraTerrain(frame.get());
+            remote.reset();
+        }
+        controls.cameraTerrain(remote ? &remote->frame : frame.get());
+        // A cancelled CPU draft is polled to retirement. Never join it in
+        // response to a gesture or publish it into the next camera epoch.
+        const bool ready = renderer.cameraReady();
+        if (cameraDraft.valid()) {
+            if (!ready || cameraDraft.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+            auto draft = cameraDraft.get();
+            if (!candidate) return;
+            if (draft && candidate->frame.landscapeRevision == frame->landscapeRevision &&
+                renderer.publishCamera(candidate->frame,std::move(draft))) {
+                remote = std::move(candidate);
+                controls.cameraTerrain(&remote->frame);
+                requestedWindow.reset();
+            } else {
+                candidate.reset();
+                cameraFailed = true;
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Camera terrain unavailable, keeping current surface");
+            }
+            return;
+        }
+        if (!ready || returning || target==current || cameraFailed) return;
+        if (!requestedWindow) {
+            requestedWindow = target;
+            cameraJobs->replace(std::make_shared<CameraTerrain>(target,*frame,remote));
+            owner->wake->request();
+        }
+        candidate = cameraJobs->take(cameraFailed);
+        if (!candidate) return;
+        cameraDraft = std::async(std::launch::async,[next=candidate]() -> std::shared_ptr<CameraGeometry> {
+            try { return WorldRenderer::cameraGeometry(next->frame); }
+            catch (...) { return {}; }
+        });
+    }
+#endif
     bool introDrawn = false, sessionTrace = false;
     Uint64 nextTrace = 0;
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
@@ -433,6 +520,9 @@ class WorldView {
         controls = WorldControls{};
         if (pendingFrame && SDL_getenv("WG_FRAME_TRACE"))
             SDL_Log("WG_WORLD_CANCEL polls=%u", uploadPolls);
+#ifdef WILD_CPP_HOST
+        resetCameraTerrain();
+#endif
         renderer.close();
         pendingFrame.reset();
         frame.reset();
@@ -489,6 +579,10 @@ class WorldView {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt, fieldCameraReady);
         if (frame->landscapeRevision != landscapeRevision) {
+#ifdef WILD_CPP_HOST
+            if (remote) controls.recenter();
+            resetCameraTerrain();
+#endif
             if (!renderer.load(*frame)) throw std::runtime_error(renderer.error);
             landscapeRevision = frame->landscapeRevision;
             itemsChanged = false;
@@ -547,7 +641,11 @@ class WorldView {
             const bool paused = controls.live.paused || controls.live.hiring || live.sessionPaused() ||
                                 controls.bloqueaReloj() || card.active;
             ambient->update({card.game.time, paused, live.sessionStopped(),
+#ifdef WILD_CPP_HOST
+                             (remote ? remote->frame : *frame).shore.at(camera.x, camera.z)}, dt, card.graphics.sfx);
+#else
                              frame->shore.at(camera.x, camera.z)}, dt, card.graphics.sfx);
+#endif
             ambient->suspend(suspended);
         }
         const auto &reading = live.reading.view();
@@ -602,6 +700,9 @@ class WorldView {
         }
         if (!reveal.moving() && !card.active)
             controls.update(dt);
+#ifdef WILD_CPP_HOST
+        if (!suspended && !reveal.moving()) followCamera();
+#endif
         elapsed += dt;
         auto camera = worldRevealCamera(controls.camera, reveal.progress());
         const float shift = live.feedbackHud.update(!controls.live.active || modal || layout.reading ||

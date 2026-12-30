@@ -310,6 +310,7 @@ class LiveWorld {
         h.hiringReserve = j.value("hiringReserve", 0);
         h.hiring = j.at("hiring");
         h.center = j.at("center");
+        h.initialPreparation = j.value("initialPreparation",false) && game.day == 1 && !h.hiring;
         h.extra = j.at("extra");
         const bool previousRaid = h.raid;
         h.raid = j.at("raid");
@@ -442,6 +443,9 @@ class LiveWorld {
                 }
         }
         game.buildings = int(placed.at("structures").size());
+        if (!h.initialPreparation || placed.at("plants").empty()) controls.lastSowing = 0;
+        else if (int(placed.at("plants").size()) > game.plants || !controls.lastSowing)
+            controls.lastSowing = SDL_GetTicks();
         game.plants = int(placed.at("plants").size());
         frame.items.resize(placed.contains("villageLayout") ? 0 : units);
         populatePlacedWorld(frame, placed);
@@ -751,6 +755,11 @@ class LiveWorld {
     std::optional<GuideTarget> guideTarget() const {
         return testing ? testing->tutorial.guideTarget() : guide.target();
     }
+#ifdef WILD_CPP_HOST
+    CampaignCamera *cameraWork() {
+        return testing && projectedSession == testing->id && !stopped ? &testing->cameraWork : nullptr;
+    }
+#endif
     bool sessionStopped() const { return stopped; }
 #ifdef WILD_VALIDATE_THREAD_CLOCK
     std::optional<SessionThread<LivePipe>::Status> validationStatus() const {
@@ -1050,6 +1059,8 @@ class LiveWorld {
                     message(h, "Revisa la acción e inténtalo de nuevo", "Check the action and try again");
                     return;
                 }
+                if (action == "plant" && h.initialPreparation && controls.guideTool() == "plant")
+                    prepared.value["keepPlanting"] = true;
                 if (testing) {
                     testing->queue(std::move(prepared.value));
                     h.busy = true;
@@ -1077,6 +1088,9 @@ class LiveWorld {
         auto &h = controls.live;
         bool changed = false;
         sound.fieldPause(info || h.paused || h.hiring || authorityPaused || controls.bloqueaReloj());
+        if (h.active && !info && !applicationSuspended && !pendingMovie && !stopped &&
+            controls.finishSowing(SDL_GetTicks()))
+            command(controls, game);
         if (notice > 0 && (notice -= dt) <= 0) {
             h.message.clear();
             h.saveConfirmation = false;

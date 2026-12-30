@@ -2,9 +2,10 @@
 #include "world-composition.h"
 #include "world-sun.h"
 #include "world-shadow-policy.h"
+#include "crop-pose.h"
 
 namespace wild::render {
-// WorldInstance::pad holds a transient pulse and never changes placement.
+// Compare the stable botanical pose separately from transient spell pulses.
 template<class Row>
 inline bool samePlacementRow(const Row &a, const Row &b) {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.scale == b.scale &&
@@ -17,7 +18,7 @@ enum class PlacementChange { none, crops, structures };
 // mesh produces identical GPU pages. Only static casters affect the sun.
 inline PlacementChange placementChange(const std::vector<WorldItem> &a, const std::vector<WorldItem> &b) {
     auto same = [](const WorldItem &x, const WorldItem &y) {
-        return x.mesh == y.mesh && samePlacementRow(x, y);
+        return x.mesh == y.mesh && x.cropPose == y.cropPose && samePlacementRow(x, y);
     };
     auto [x, y] = std::mismatch(a.begin(), a.end(), b.begin(), b.end(), same);
     if (x == a.end() && y == b.end()) return PlacementChange::none;
@@ -40,7 +41,10 @@ bool prepareItems(const std::vector<WorldItem> &items, float *lamps, Emit emit) 
             !std::isfinite(item.scale) || item.scale <= 0 || !std::isfinite(item.yaw) ||
             !std::isfinite(item.radius) || item.radius < 0 || !std::isfinite(item.scaleX) || item.scaleX <= 0)
             return false;
-        if (!emit(item.mesh, WorldInstance{item.x, item.y, item.z, item.scale, item.yaw, item.radius, item.scaleX, 0}))
+        // Keep contact and placement scales unchanged. The shader deforms
+        // the sprout above the soil instead of scaling its entire base.
+        if (!emit(item.mesh, WorldInstance{item.x, item.y, item.z, item.scale, item.yaw, item.radius, item.scaleX,
+                                           cropTag(item.cropPose)}))
             return false;
         sun::addEntrance(item, lamps, lamp);
     }
@@ -115,7 +119,7 @@ uint32_t visibleGroups(const WorldScene &scene, Groups &groups, const CropPulses
             // The resident meshlet selector reads the entire placement. The
             // contact sphere can leave the view before the last leaf does.
             if (!contact && !(resident && crop)) continue;
-            const float tag = crop ? pulses.tag(row.x, row.z) : row.pad;
+            const float tag = crop ? cropTag(cropKey(row.pad), pulses.tag(row.x, row.z)) : row.pad;
             if constexpr (resident) emit(row, tag, cursor, j, contact);
             else emit(row, tag, cursor, j);
             if (contact) ++cursor;
@@ -194,7 +198,9 @@ class GroupedInstances {
         if (size() != other.size() || slots_.size() != other.slots_.size()) return false;
         for (size_t i = 0; i < slots_.size(); ++i) {
             const auto &a = slots_[i], &b = other.slots_[i];
-            if (a.size() != b.size() || !std::equal(a.begin(), a.end(), b.begin(), samePlacementRow<WorldInstance>))
+            if (a.size() != b.size() || !std::equal(a.begin(), a.end(), b.begin(), [](const auto &x, const auto &y) {
+                    return samePlacementRow(x, y) && cropKey(x.pad) == cropKey(y.pad);
+                }))
                 return false;
         }
         return true;

@@ -194,14 +194,14 @@ class LoadingGarden {
 
   public:
     bool cancelled = false, proceed = false;
-    void reset(bool en, bool reduce) {
+    void reset(bool en, bool reduce, bool touchScreen = false) {
         english = en;
         reduced = reduce;
         readyState = false;
         stopping = false;
         held = false;
         heldKind = 0;
-        touch = false;
+        touch = touchScreen;
         blocked = false;
         cancelled = false;
         proceed = false;

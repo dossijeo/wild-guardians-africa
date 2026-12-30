@@ -27,7 +27,9 @@ bool selected(uint offset, float4 origin, float4 detail) {
     float scale = origin.w * max(1.0, detail.z);
     float4 sphere = place(asfloat(clusters.Load4(offset)), origin, rotation, detail.z, scale);
     float4 center4 = float4(sphere.xyz, 1);
-    float edge = -sphere.w - padding;
+    // CULT V4 can swing an organ beyond either undeformed meshlet. The
+    // placement's optional spell displacement still applies independently.
+    float edge = -sphere.w - padding - (detail.w <= -131072.0 ? 3.0 : 0.0);
     if (dot(planes[0], center4) < edge || dot(planes[1], center4) < edge ||
         dot(planes[2], center4) < edge || dot(planes[3], center4) < edge ||
         dot(planes[4], center4) < edge || dot(planes[5], center4) < edge)

@@ -12,6 +12,7 @@ namespace wild::motion { class PaletteBatch; class SampleRows; }
 
 // CPU-only draft. A BackgroundJob owns it until the window accepts or discards it.
 struct WorldPreparedAssets;
+struct CameraGeometry;
 class SlotPhoto;
 class GuardianGestureBank;
 struct GuardianGestureSample;
@@ -36,6 +37,10 @@ class WorldRenderer {
     // Total world geometry bytes, excluding textures, instances and compute scratch.
     // A lower request is clamped to the non-evictable base.
     void geometryBudget(uint64_t bytes);
+    static std::shared_ptr<CameraGeometry> cameraGeometry(const WorldFrame &);
+    bool cameraReady();
+    bool publishCamera(const WorldFrame &, std::shared_ptr<CameraGeometry>);
+    void homeCamera();
     void trimGeometry();
     wild::geometry::StreamStats geometryStats() const;
     bool load(const WorldFrame &);

@@ -66,7 +66,12 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
     send({{"action","recommended"}});
     auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
-    send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}});
+    auto plantedView=send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]},{"keepPlanting",true}});
+    if (plantedView.at("hiring")!=false || plantedView.at("placed").at("plants").size()!=1)
+        throw std::runtime_error("Interactive planting ended early");
+    if (send({{"action","openInitialHiring"}}).at("hiring")!=true ||
+        send({{"action","openInitialHiring"}}).at("note")!="rejected")
+        throw std::runtime_error("Expected exactly one initial hiring prompt");
     auto tick=[&](){return send({{"action","advance"},{"requestId",++sequence},{"seconds",.25},{"micros",250000}});};
     auto held=tick();
     if (held.at("advanceAck").at("inputMicrosConsumed")!=0 || held.at("advanceAck").at("inputSecondsConsumed")!=0 || held.at("elapsed")!=0)

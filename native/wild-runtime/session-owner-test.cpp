@@ -680,6 +680,8 @@ int main() {
                   "forbidden envelope");
             check(!o.command(1, {{"action", "hire"}}) &&
                       !o.command(1, {{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 8}}) &&
+                      !o.command(1, {{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}, {"keepPlanting", 1}}) &&
+                      !o.command(1, {{"action", "openInitialHiring"}, {"day", 1}}) &&
                       !o.command(1, {{"action", "tutorialDismiss"}}) &&
                       !o.command(1, {{"action", "cinematicStart"}, {"act", 0}}) &&
                       !o.command(1, {{"action", "cinematicStart"}, {"act", 1.5}}) &&
@@ -687,6 +689,8 @@ int main() {
                       !o.command(1, {{"action", "continuePostgame"}, {"act", 1}}),
                   "malformed input");
             J commands = J::array({J{{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}},
+                                   J{{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}, {"keepPlanting", true}},
+                                   J{{"action", "openInitialHiring"}},
                                    J{{"action", "hire"}, {"crew", J::array({1, 0, 0, 1})}},
                                    J{{"action", "recommended"}},
                                    J{{"action", "cinematicStart"}, {"act", 1}},

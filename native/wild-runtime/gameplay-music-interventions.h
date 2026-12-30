@@ -20,7 +20,7 @@ class Interventions {
     void prepare(const std::filesystem::path &directory) {
         library_.reset();
         try {
-            if (!std::filesystem::exists(directory / "cortes.json")) return;
+            if (!wild::resource::available(directory / "cortes.json")) return;
             library_ = std::make_unique<Library>(directory);
             library_->preload('a', false);
         } catch (const std::exception &e) {

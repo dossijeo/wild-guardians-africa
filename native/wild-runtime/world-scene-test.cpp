@@ -591,6 +591,27 @@ void composition() {
           !page.ranges[0].count && page.ids == std::vector<uint32_t>({1,2}) &&
           next.page(3, flat, sizes) && flat[0].z == 2 && !flat[1].pad && !flat[2].pad,
           "expired crop wave on return with stable shadow order");
+    {
+        const unsigned key = cropPose(0, 62.3835, 270).key;
+        auto growing = items;
+        growing[1].cropPose = key;
+        check(key && placementChange(items, growing) == PlacementChange::crops,
+              "growth pose invalidates placement only");
+        WorldInstance a = crop, b = second;
+        a.pad = b.pad = cropTag(key);
+        GroupedInstances moving;
+        moving.reset(3);
+        check(moving.add(2, a) && moving.add(2, b), "bridge instances");
+        const auto stable = moving;
+        VisiblePage selection;
+        auto refresh = [&](const CropPulses &wave) {
+            return moving.select(scene, names, wave, selection, [](size_t, const auto *, size_t) {}) &&
+                   moving.page(3, flat, sizes) && moving.same(stable) && flat.size() == 2;
+        };
+        check(refresh(pulses) && flat[0].pad == cropTag(key, -1) && flat[1].pad == cropTag(key, -3) &&
+              refresh(CropPulses({})) && flat[0].pad == cropTag(key) && flat[1].pad == cropTag(key) &&
+              cropKey(cropTag(74751u, -3)) == 74751u, "growth survives spell expiry");
+    }
     struct Mesh { size_t fixed; };
     std::vector<Mesh> meshes{{1}, {0}, {0}};
     std::vector<std::vector<WorldInstance>> groups{{disk}, {disk}, {}};

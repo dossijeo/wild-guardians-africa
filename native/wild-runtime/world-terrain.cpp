@@ -1,5 +1,6 @@
 #include "water-bed.h"
 #include "world-frame.h"
+#include "camera-terrain.h"
 #include "world-terrain-state.h"
 #include "../../src/world/wild-engine/spatial-site.h"
 #include <json.hpp>
@@ -104,6 +105,7 @@ static void prepareWaterBed(WorldFrame &frame, int cx, int cz, int radius) {
     frame.bed = {int(result.width), result.low, result.span, std::move(result.pixels)};
 }
 
+static void finishTerrain(WorldFrame &frame, int cx, int cz, int radius);
 static WorldFrame readFrame(const wild::terrain::World &map, const Json &village, bool live);
 WorldFrame captureExpansion(const wild::terrain::Expansion &change) {
     return readFrame(change.map, change.villages.front(), true);
@@ -137,6 +139,13 @@ static WorldFrame readFrame(const wild::terrain::World &map, const Json &village
             if (!live) map.select(ax,az);
             frame.chunks.push_back(live ? sampleTerrainChunk(ax, az) : readTerrainChunk(ax, az));
         }
+    finishTerrain(frame, cx, cz, radius);
+    frame.y = frame.heightAt(frame.x, frame.z);
+    require(std::isfinite(frame.y), "Missing focus height");
+    return frame;
+}
+
+static void finishTerrain(WorldFrame &frame, int cx, int cz, int radius) {
     prepareWaterBed(frame, cx, cz, radius);
     if (frame.biome == 1 || frame.biome == 2 || frame.biome == 4) {
         // Only this reader holds the generator lock. Never query the global
@@ -153,7 +162,24 @@ static WorldFrame readFrame(const wild::terrain::World &map, const Json &village
             grid.distances.push_back(std::isfinite(level) && std::isfinite(shore) ? shore : -1.f);
         }
     }
-    frame.y = frame.heightAt(frame.x, frame.z);
-    require(std::isfinite(frame.y), "Missing focus height");
-    return frame;
+}
+
+bool wild::terrain::CameraTerrain::step() {
+    require(window.valid() && cursor <= 25, "Invalid visual window");
+    if (cursor < 25) {
+        const int x = window.x + int(cursor%5)-2, z = window.z + int(cursor/5)-2;
+        const auto &source = previous ? previous->frame.chunks : initial;
+        const auto found = std::find_if(source.begin(),source.end(),
+            [&](const WorldChunk &c) { return x==c.cx && z==c.cz; });
+        if (found != source.end()) frame.chunks.push_back(*found);
+        else frame.chunks.push_back(sampleTerrainChunk(x,z));
+        ++cursor;
+        return false;
+    }
+    previous.reset();
+    initial.clear();
+    finishTerrain(frame,window.x,window.z,2);
+    frame.y = frame.heightAt(window.centerX(),window.centerZ());
+    require(std::isfinite(frame.y), "Missing camera terrain");
+    return true;
 }

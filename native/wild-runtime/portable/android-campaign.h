@@ -19,7 +19,8 @@ class AndroidCampaign {
         overlay.release();
     }
     void begin(SDL_GPUDevice *device, SDL_GPUTextureFormat format, const Campaign &snapshot,
-               BackgroundJob<void> &uploads, BackgroundJob<void> &geometryUploads) {
+               BackgroundJob<void> &uploads, BackgroundJob<void> &geometryUploads, float density) {
+        view.setTutorialDensity(density);
         if (!ui.load(false, device) || !overlay.init(device, format, ui.pixels.data(), ui.width, ui.height, false, false, ui.astc))
             throw std::runtime_error(SDL_GetError());
         std::vector<uint8_t>().swap(ui.pixels);
@@ -48,6 +49,7 @@ class AndroidCampaign {
     void finishMovie() { view.finishCampaignMovie(); }
     auto stats() const { return view.renderer.geometryStats(); }
     bool active() const { return view.active; }
+    float gardenOpacity() const { return view.gardenOpacity(); }
     void suspend(bool paused) { if (active()) view.suspend(paused); }
     void prepare(SDL_GPUCommandBuffer *cmd, const WildMenu &menu, int w, int h, float dt) {
         width = w;

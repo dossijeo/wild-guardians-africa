@@ -288,7 +288,10 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     // Only the modified body mesh carries three five-bit indices per lane.
     pose.lookJoints[3] = s.packedHoe && &mesh == s.hand ? 31u : 1023u;
     pose.offsets[2] = !mesh.rigged ? 1u : (&mesh == s.hand ? s.shift : 0u);
+    // Keep the attachment matrix index independent of facial byte offsets.
+    // Both branches of actorVS may be evaluated on a mobile GPU.
     pose.offsets[3] = attachment;
+    pose.lookJoints[2] = 0;
     const float spanY = asset.eyeY - asset.mouthY;
     if (s.person && mesh.rigged && entity.faceTraits && asset.mouthY > 0 && spanY > .09f && spanY < .3f) {
         pose.faceTraits = entity.faceTraits;
@@ -303,13 +306,13 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
             pose.gaze[1] = entity.gazeY * (1 - entity.blink);
             pose.smile = entity.smile;
             if (mesh.mouthOffset && entity.mouth > 0) {
-                pose.offsets[3] = mesh.mouthOffset;
+                pose.lookJoints[2] = mesh.mouthOffset;
                 pose.mouth = std::min(entity.mouth, .6f);
             }
         }
     }
     if (!live && !portrait && s.person && mesh.rigged && mesh.blinkOffset && entity.blink > 0) {
-        pose.offsets[3] = mesh.blinkOffset;
+        pose.lookJoints[2] = mesh.blinkOffset;
         pose.timing[3] = -std::min(1.f, entity.blink);
     }
     pose.offsets2[0] = s.upperA;

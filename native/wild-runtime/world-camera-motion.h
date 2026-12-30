@@ -46,8 +46,8 @@ inline void zoomCamera(WorldCamera &camera, float delta) {
 inline void touchOrbit(WorldCamera &camera, float dx, float dy, int height) {
     if (height <= 0) return;
     const float gain = 3.f / height;
-    camera.yaw += dx * gain;
-    camera.pitch = std::clamp(camera.pitch - dy * gain, .101f, 1.5058f);
+    camera.yaw -= dx * gain;
+    camera.pitch = std::clamp(camera.pitch + dy * gain, .101f, 1.5058f);
 }
 
 // Anchor the pinch midpoint on the horizontal plane through the camera target.

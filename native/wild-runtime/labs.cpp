@@ -9,6 +9,7 @@
 #endif
 #include "resources/sdl-root.h"
 #include "labs.h"
+#include "gpu-options.h"
 #ifdef WILD_ASTC_TEXTURES
 #include "block-texture-sdl.h"
 #endif
@@ -190,7 +191,7 @@ bool WildLabs::Impl::load() {
     if (!file.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(data.size())))
         return SDL_SetError("WGL truncado");
     wild::wgl::Directory table;
-    if (!table.inspect(data.data(), data.size()) || table.meshes != 68 ||
+    if (!table.inspect(data.data(), data.size()) || (table.meshes != 68 && table.meshes != 100) ||
         !table.textures || table.textures > 64)
         return SDL_SetError("Índice WGL inválido");
     const auto count = table.meshes, texCount = table.textures;
@@ -203,6 +204,9 @@ bool WildLabs::Impl::load() {
         wild::wgl::MeshSpan row;
         if (!table.mesh(data.data(), i, row) || !row.validIndices(data.data()))
             return SDL_SetError("Malla WGL inválida");
+        // Campaign morphs follow the 68 originals and use a different vertex
+        // decoder. The gallery only draws the original stage meshes.
+        if (i >= 68) continue;
         Mesh m;
         m.name = row.name;
         if (!byName.emplace(m.name, meshes.size()).second) return SDL_SetError("Malla WGL duplicada");
@@ -383,7 +387,9 @@ bool WildLabs::Impl::pipeline() {
         p.fragment_shader = sp;
         p.vertex_input_state = {};
         p.depth_stencil_state = {};
-        screenPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        auto composite = p;
+        wild::gpu::presentationTarget(gpu, composite);
+        screenPipeline = wild::gpu::createPipeline(gpu, &composite);
         out.blend_state.enable_blend = true;
         out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
         out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;

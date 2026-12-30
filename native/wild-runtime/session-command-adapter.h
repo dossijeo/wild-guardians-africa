@@ -60,7 +60,8 @@ class SessionCommandAdapter {
     // LiveWorld consumes its action once per input event. No transport identity
     // is required to validate and freeze the payload for its existing pipe.
     template <class Controls> static Payload controlPayload(const std::string &action, const Controls &c) {
-        if (action == "recommended" || action == "save" || action == "continuePostgame")
+        if (action == "recommended" || action == "save" || action == "continuePostgame" ||
+            action == "openInitialHiring")
             return {Error::none, Json{{"action", action}}};
         if (action == "plant") {
             if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ) || c.crop < 0 || c.crop >= 8)

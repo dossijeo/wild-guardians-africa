@@ -14,7 +14,7 @@ SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShader
 }
 } // namespace
 
-bool UiRenderer::createPipeline(SDL_GPUTextureFormat format) {
+bool UiRenderer::createPipeline(SDL_GPUTextureFormat format, bool alsoMenu) {
     SDL_GPUShader *vs = createShader(gpu_, "vs_main", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     if (!vs)
         return false;
@@ -27,8 +27,11 @@ bool UiRenderer::createPipeline(SDL_GPUTextureFormat format) {
     auto desc = wild::ui::description(format);
     desc.info.vertex_shader = vs;
     desc.info.fragment_shader = ps;
+    if (alsoMenu)
+        menuPipeline_ = wild::gpu::createPipeline(gpu_, &desc.info);
+    wild::gpu::presentationTarget(gpu_, desc.info);
     pipeline_ = wild::gpu::createPipeline(gpu_, &desc.info);
     SDL_ReleaseGPUShader(gpu_, vs);
     SDL_ReleaseGPUShader(gpu_, ps);
-    return pipeline_ != nullptr;
+    return pipeline_ && (!alsoMenu || menuPipeline_);
 }

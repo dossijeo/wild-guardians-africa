@@ -1,12 +1,12 @@
 import {openActorModel, samplePalette} from './index.mjs';
 
-export function checkRepairPack(original, extended) {
+export function checkRepairPack(original, extended, options) {
   const require = (v, message) => {
     if (!v) throw Error('Repair pack: ' + message);
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const old = openActorModel(original),
-    next = openActorModel(extended);
+  const old = openActorModel(original, options),
+    next = openActorModel(extended, options);
   require(old.id === next.id && old.kind === next.kind, 'identity changed');
   require(next.view.byteLength >= old.view.byteLength, 'payload truncated');
   for (let i = 0; i < old.view.byteLength; i++)

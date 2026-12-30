@@ -124,6 +124,9 @@ class Stream {
     Stream(const Stream &) = delete;
     Stream &operator=(const Stream &) = delete;
     ~Stream() { clear(); }
+    bool idle() const {
+        return !completion.valid() || completion.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    }
     void clear() {
         if (completion.valid()) finish();
         worker = nullptr;

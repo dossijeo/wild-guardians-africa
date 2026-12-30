@@ -209,6 +209,7 @@ inline Json workdayView(const Json &game, Json actors) {
                                  dawn::canPlace(game,true,dawn::cheapestSeed());
     return {{"suggestPlanting",suggestPlanting},{"day",game.at("day")},{"nights",game.at("completedNights")},{"time",game.at("time")},
         {"elapsed",game.at("elapsed")},{"money",workforce::coins(game.at("ledger"))},{"center",rules.center},
+        {"initialPreparation",game.value("initialPreparation",false)},
         {"hiring",workforce::contains(game.at("pauses"),"hiring")},
         {"extra",rules.center && game.at("hiringPaidDay")==game.at("day") && rules.peaceful &&
                  game.at("time")<std::max(terms.ends[0],terms.ends[1])},

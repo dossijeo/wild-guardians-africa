@@ -40,7 +40,16 @@ int main(int argc, char **argv) {
             if (vo + 32ull*vc > bytes.size() || io + 4ull*ic > bytes.size())
                 throw std::runtime_error("Invalid WGL mesh");
             const auto *v = bytes.data()+vo, *ix = bytes.data()+io;
-            auto h = wild::geometry::build({v, vc, 32, ix, ic, weights, 5, 24});
+            // Coincident vertices in the two topologies can separate during
+            // growth. Never collapse them or simplify across organ boundaries.
+            const auto *name = reinterpret_cast<const char *>(bytes.data()+at);
+            const auto *end = static_cast<const char *>(std::memchr(name, 0, 48));
+            const bool bridge = end && end-name > 8 && !std::memcmp(name,"crop:",5) &&
+                                end[-3]==':' && end[-2]=='b' && end[-1]>='1' && end[-1]<='4';
+            std::vector<uint8_t> locks;
+            if (bridge) locks.assign(vc, 1);
+            auto h = wild::geometry::build({v, vc, 32, ix, ic, bridge ? nullptr : weights, bridge ? 0u : 5u,
+                                            bridge ? 0u : 24u, bridge ? locks.data() : nullptr});
             world_pack::write(out, h, vc, ic, world_pack::sourceId(v,vc,ix,ic));
             if (argc == 4) offsets << out.tellp() << '\n';
             clusters += h.meshlets.size();

@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**402 · Integración de la serie Android 67 y exploración en WebGPU.** Se incorporaron los trece cambios de la serie de Geometría sobre la reparación de descargas de la revisión 400. Incluyen la presentación en móvil, el rostro del guía, la órbita, el cierre manual o por inactividad de la siembra inicial en SDL, la lectura y mezcla de audio, el área de pantalla, las cinemáticas, el arco de Gran Cañón, el crecimiento de cultivos, el jardín, la exploración y la validación explícita de ASTC. El navegador incorpora también el traslado de sectores de la revisión 380. El primer dibujo del campo sigue precediendo al avance de una partida restaurada.
+
+- Windows x64 y Direct3D 12. Dos tandas de CTest con seis y nueve controles superados, trece distintos. Arranque, salto del vídeo, reapertura de Grano y Semillas con los mismos identificadores y control sin oferta que pasa de 695 a 696 monedas.
+- Edge con WebGPU. 79 pruebas de JavaScript, 20 desplazamientos en Gran Cañón y dos vueltas al poblado con respuestas pendientes. El ensayo contrastó 68 bordes y 37.848 vértices del agua fuera del origen. Se probó la restauración con dibujo inmediato y demorado. El recorrido del navegador conserva la orden de siembra individual.
+- Android. El ensayo de distribución verificó 37 paquetes, 63 archivos y 40 WRS. El lector permite ASTC por petición expresa del conversor Android. Se comprobaron diez modelos y 17 casos de reparación por variante con un gestor simulado. Geometría probó el montaje de QA 67 en Zenfone 9 con 197 partidas conservadas. Al adelantar la locución con la flecha se puede omitir el señalamiento del guía. Quedan fuera de esta prueba Pixel y la entrega real de Google Play.
+
+El prototipo de recogida de cajas sigue separado de la campaña.
+
 **400 · Recursos de Android.** Si Google Play indica que un paquete está instalado y se confirma que falta un archivo en su directorio, el juego pide una copia del paquete una sola vez por intento. El paquete base queda protegido y, al abrir una película, solo se puede sustituir el capítulo solicitado. Si falla la reparación, se ofrece «Reintentar».
 
 La comparación en la JVM con un gestor simulado cubrió 17 casos antes y después del cambio, incluidos fallos al retirar y descargar el paquete. La compilación privada ARM64 pasó la comprobación de empaquetado. Queda por comprobar la reparación con una instalación real de Google Play.

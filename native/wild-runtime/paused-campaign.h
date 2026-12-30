@@ -67,6 +67,9 @@ class PausedCampaign {
     }
 
   public:
+#ifdef WILD_CPP_HOST
+    CampaignCamera cameraWork;
+#endif
     const uint64_t id;
     VisualPublication views;
     ResponseEffects events;
@@ -100,7 +103,11 @@ class PausedCampaign {
         clockEnabled_ = clockEnabled;
         if (const char* framePath = SDL_getenv("WG_FRAME_TRACE"); framePath && *framePath)
             events.enableTrace(std::string(framePath) + ".effects." + std::to_string(id) + ".csv", SDL_GetTicksNS);
-        thread_ = openCampaignSession(views, events, id, std::move(start));
+        thread_ = openCampaignSession(views, events, id, std::move(start)
+#ifdef WILD_CPP_HOST
+                                      , cameraWork
+#endif
+                                      );
     }
     ~PausedCampaign() {
         thread_.reset();

@@ -5,11 +5,11 @@ import {packRepair} from './pack-repair.mjs';
 import {checkRepairPack} from './check-repair-pack.mjs';
 import {multiply} from './actor-rig.mjs';
 
-export async function validatedRepair(id, bytes, preview, decoder, actions) {
-  const extended = await packRepair(bytes, preview, decoder);
-  const check = checkRepairPack(bytes, extended);
+export async function validatedRepair(id, bytes, preview, decoder, actions, options) {
+  const extended = await packRepair(bytes, preview, decoder, options);
+  const check = checkRepairPack(bytes, extended, options);
   assert.equal(check.id, id);
-  const model = openActorModel(extended),
+  const model = openActorModel(extended, options),
     clip = model.clips.get('Dig');
   const action = actions[id].actions.Dig;
   assert.equal(clip.playback, action.loop ? 'loop' : 'once');
@@ -52,6 +52,6 @@ export async function validatedRepair(id, bytes, preview, decoder, actions) {
     }
   }
   assert(error <= 1e-6, id + ' palette mismatch ' + error);
-  verifyWorkerBank(id, extended);
+  verifyWorkerBank(id, extended, options);
   return extended;
 }

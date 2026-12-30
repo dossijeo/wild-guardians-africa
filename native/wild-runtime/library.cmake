@@ -58,9 +58,14 @@ add_custom_command(OUTPUT "${WILD_RUNTIME_DIR}/media/timeline.wgm"
     "${CMAKE_CURRENT_SOURCE_DIR}/convert-media.cjs" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/media"
   DEPENDS convert-media.cjs audio/opus.cjs audio/encode.cjs "${PUBLIC_DIR}/content/menu.json" "${PUBLIC_DIR}/content/sfx.json"
     ${CINEMA} "${WILD_FFMPEG}" VERBATIM)
+file(READ "${PUBLIC_DIR}/content/crop-bridges.json" crop_catalogue)
+string(JSON crop_bridges GET "${crop_catalogue}" bakedAsset)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PUBLIC_DIR}/content/crop-bridges.json")
 add_custom_command(OUTPUT "${WILD_RUNTIME_DIR}/wild-labs.wgl"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-labs.cjs" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/wild-labs.wgl"
-  DEPENDS convert-labs.cjs "${WILD_ASSET_ROOT}/content/manifests/gate-leaf-calibration.json" "${PUBLIC_DIR}/content/destruction.json" "${PUBLIC_DIR}/content/models.json"
+  DEPENDS convert-labs.cjs crop-bridges.cjs shaders/world.hlsl "${PUBLIC_DIR}${crop_bridges}"
+    "${PUBLIC_DIR}/content/crop-bridges.json" "${WILD_ASSET_ROOT}/content/balance/balance_confirmado.json"
+    "${WILD_ASSET_ROOT}/content/manifests/gate-leaf-calibration.json" "${PUBLIC_DIR}/content/destruction.json" "${PUBLIC_DIR}/content/models.json"
     "${PUBLIC_DIR}/library/walls/bastion-assets.json" "${PUBLIC_DIR}/menu/art/sanctuary-valley-v1.png" VERBATIM)
 add_custom_target(wild-library
   COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/licenses"

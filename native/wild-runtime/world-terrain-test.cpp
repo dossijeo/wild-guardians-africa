@@ -1,4 +1,5 @@
 #include "world-frame.h"
+#include "camera-terrain.h"
 #include "world-terrain-state.h"
 #include <json.hpp>
 #include <algorithm>
@@ -57,6 +58,42 @@ int main() {
                 const auto state = Json::parse(before);
                 map.open(state);
                 const auto live = captureExpansion({map, state.at("villages")});
+                using namespace wild::terrain;
+                const CameraWindow home{};
+                check(home.next(31,0)==home && home.next(33,0)==CameraWindow{1,0} &&
+                      CameraWindow{1,0}.next(18,0)==CameraWindow{1,0}, "Camera hysteresis");
+                check(CameraWindow::containing(-24.01f,-24)==CameraWindow{-1,0}, "Negative seam");
+                CameraRequests requests;
+                auto fetch = [&](CameraWindow center, std::shared_ptr<const CameraTerrain> previous) {
+                    requests.replace(std::make_shared<CameraTerrain>(center,live,previous));
+                    int steps = 0;
+                    while (requests.run()) check(++steps<=25,"Unbounded camera work");
+                    bool failed = false;
+                    auto result = requests.take(failed);
+                    check(result && !failed && result->frame.chunks.size()==25 && !result->previous &&
+                          result->frame.chunks[12].cx==center.x && result->frame.chunks[12].cz==center.z,
+                          "Camera window publication");
+                    return result;
+                };
+                auto first = fetch({1,0},{});
+                auto away = fetch({7,-4},first);
+                check(!map.covers(336,-192) && std::isfinite(away->frame.heightAt(336,-192)) &&
+                      !std::isfinite(away->frame.heightAt(0,0)), "Camera cannot move campaign residency");
+                auto again = fetch({1,0},away);
+                check(again->frame.bed.pixels==first->frame.bed.pixels, "Visual water round trip");
+                for (size_t i=0;i<25;++i) {
+                    const auto &a=first->frame.chunks[i], &b=again->frame.chunks[i];
+                    check(a.heights==b.heights && a.colors==b.colors && a.mask==b.mask &&
+                          a.water==b.water && a.props.size()==b.props.size(), "Visual sector round trip");
+                }
+                requests.replace(std::make_shared<CameraTerrain>(CameraWindow{8,-4},live,away));
+                check(requests.run(),"Expected pending camera work");
+                requests.replace();
+                bool failed=false;
+                check(!requests.run() && !requests.take(failed) && !failed, "Home cancels distant work");
+                const auto restored = captureExpansion({map,state.at("villages")});
+                check(restored.bed.pixels==live.bed.pixels && map.cx==0 && map.cz==0,
+                      "Home terrain changed during visual travel");
                 check(live.chunks.size() == frame.chunks.size() && live.bed.pixels == frame.bed.pixels &&
                       live.bed.low == frame.bed.low && live.bed.span == frame.bed.span, "Water changed on refresh");
                 for (size_t i = 0; i < frame.chunks.size(); ++i) {

@@ -1,5 +1,6 @@
 #include "audio/sdl-clip.h"
 #include "loading-sound.h"
+#include "resources/sdl-root.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
@@ -16,7 +17,7 @@ struct Clip {
     std::vector<Uint8> data;
 };
 bool loadClip(const char *name, Clip &clip) {
-    const char *base = SDL_GetBasePath();
+    const char *base = wild::resource::basePath();
     if (!base)
         return false;
     const auto file = std::filesystem::u8path(base) / "loading" / name;

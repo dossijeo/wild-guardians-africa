@@ -119,12 +119,21 @@ int main(int argc, char **argv) {
         c.raid = true;
         pump([&] { return p.stats().scene == "attack"; });
         check(p.stats().cursor == cursor, "scene cursor changed");
-        c.gain = .2f;
-        check(p.update(c), "gain");
-        check(p.stats().gain > .19f && p.stats().gain < .21f, "gain value");
+        auto checkGain = [&](float slider, float expected) {
+            c.gain = slider;
+            check(p.update(c), "gain");
+            check(std::abs(p.stats().gain - expected) < .0001f, "background music gain");
+            check(p.stats().cursor == cursor, "gain change moved paused cursor");
+        };
+        checkGain(0.f, 0.f);
+        checkGain(.2f, .25454545f);
+        checkGain(1.f, 1.f);
+        checkGain(.85f, .90f);
+        checkGain(.55f, .70f);
         c.day = 2;
         c.raid = false;
         check(p.update(c), "pack update");
+        check(std::abs(p.stats().gain - .70f) < .0001f, "music balance lost at dawn");
         pump([&] { return p.stats().queuedWindows == 2; });
         check(p.stats().cursor == 0 && p.stats().scene == "day", "pack transition");
         c.enabled = false;

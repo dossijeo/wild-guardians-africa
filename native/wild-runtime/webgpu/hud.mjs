@@ -16,6 +16,109 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
   let replacing = false, placement = placementStream(module, refresh);
+  let cameraSource, centersCamera, mapsCamera, cameraBusy = false, advancing = false, failedWindow;
+  let waterLoad, wetWindow;
+  function waterImages() {
+    if (mapsCamera) return mapsCamera;
+    if (waterLoad) return waterLoad;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    waterLoad = fetchWater(controller.signal).finally(() => {
+      clearTimeout(timer);
+      waterLoad = undefined;
+    });
+    return waterLoad;
+  }
+  async function fetchWater(signal) {
+    const maps = [];
+    for (const [name, bytes] of [
+             ['water-slope', 262144], ['environment-day', 131072], ['environment-night', 131072]]) {
+      const response = await fetch(new URL('./' + name + '.rgba', import.meta.url), {signal});
+      if (!response.ok) throw Error('Water HTTP ' + response.status);
+      const pixels = await response.arrayBuffer();
+      if (pixels.byteLength !== bytes) throw Error('Invalid ' + name);
+      maps.push(new Uint8Array(pixels));
+    }
+    return mapsCamera = maps;
+  }
+  function cameraTarget() {
+    if (!cameraSource || closed || replacing || !centersCamera) return;
+    const p = module._wildCameraRequest?.();
+    if (p) return Array.from(new Int32Array(module.HEAPU8.buffer, p, 3));
+  }
+  async function wakeAfterWater(load) {
+    try {
+      await load;
+    } catch (error) {
+      if (wetWindow?.load !== load) return;
+      if (wetWindow.key === cameraTarget()?.join()) {
+        failedWindow = wetWindow.key;
+        console.warn('Current landscape retained', error);
+      }
+      wetWindow = undefined;
+    }
+    refresh();
+  }
+  async function requestWindow([x,z,serial], key, cached) {
+    cameraBusy = true;
+    try {
+      const result = cached ?? await cameraSource(x, z);
+      if (cameraTarget()?.join() !== key) return;
+      if (!result) throw Error('No camera terrain');
+      const {tiles, masks, props, waterData} = result;
+      if (!(tiles instanceof Float32Array) || tiles.length !== 25*9606 ||
+          !(masks instanceof Uint8Array) || masks.length !== 25*35*35*4 ||
+          !(props instanceof Float32Array) || props.length%7 || props.length > 65536*7 ||
+          !(waterData instanceof Float32Array) || waterData.length > 4*1024*1024)
+        throw Error('Invalid visual terrain');
+      // Only the latest wet visit waits for maps. Release the worker slot
+      // now so dry terrain can still be visited while HTTP is pending.
+      if (waterData.length && !mapsCamera) {
+        const loading = waterLoad;
+        wetWindow = {key, result, load: waterImages()};
+        if (!loading) void wakeAfterWater(wetWindow.load);
+        return;
+      }
+      const maps = waterData.length ? mapsCamera : [];
+      const parts = [tiles, masks, centersCamera, ...maps, waterData, props];
+      let offset = module._wildReserve(parts.reduce((n, p) => n + p.byteLength, 0));
+      if (!offset) throw Error('Camera staging unavailable');
+      for (const part of parts) {
+        module.HEAPU8.set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), offset);
+        offset += part.byteLength;
+      }
+      const resultCode = module._wildCameraStage(x,z,serial,centersCamera.length/2,waterData.length,props.length/7);
+      if (resultCode < 0) throw Error('Camera staging failed');
+      advancing = resultCode === 1;
+    } catch (error) {
+      failedWindow = key;
+      console.warn('Current landscape retained', error);
+    } finally {
+      cameraBusy = false;
+      refresh();
+    }
+  }
+  function followCamera() {
+    if (advancing) {
+      const status = module._wildCameraStep();
+      advancing = status === 1;
+      if (status < 0) {
+        failedWindow = cameraTarget()?.join();
+        console.warn('Camera build failed, current landscape retained');
+      }
+      refresh();
+      return;
+    }
+    if (cameraBusy) return;
+    const target = cameraTarget();
+    const key = target?.join();
+    if (wetWindow && wetWindow.key !== key) wetWindow = undefined;
+    if (!target) { failedWindow = undefined; return; }
+    if (wetWindow && !mapsCamera) return;
+    const cached = wetWindow?.result;
+    wetWindow = undefined;
+    if (key !== failedWindow) requestWindow(target, key, cached);
+  }
   const actors = actorStream(module, refresh);
   const guide = guideAudio(module,refresh);
   function refresh() {
@@ -29,6 +132,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick()))
       throw Error('HUD draw failed');
     ++submitted;
+    followCamera();
     // Match ActionHud::draw. A smaller canvas only renders the header.
     if (fieldDraw && width >= 320 && height >= 240) {
       const notify = fieldDraw;
@@ -39,6 +143,14 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (module._wildGuideVisible() || module._wildRaidMoving() || module._wildFeedbackMoving?.()) refresh();
   }
   return {
+    cameraSource(provider) { cameraSource = provider; },
+    cameraStats() {
+      const p = !closed && module._wildCameraStats?.();
+      if (!p) return;
+      const [x,z,arrived,returned,tiles,batches,activeBytes,peakBytes,draft] =
+          new Float64Array(module.HEAPU8.buffer,p,9);
+      return {x,z,arrived,returned,tiles,batches,activeBytes,peakBytes,draft,waiting:cameraBusy || !!wetWindow};
+    },
     // Freeze the world in this input turn before issuing the save command.
     // The WebGPU pass calls back between the scene and HUD submissions.
     capture(canvas) {
@@ -91,6 +203,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       // Don't draw a mixture of two landscapes. An outstanding placement page
       // must finish before reusing its staging buffer for the new surface.
       replacing = true;
+      wetWindow = undefined;
+      advancing = false;
       await placement.settle();
       if (closed) return false;
       placement.close();
@@ -133,18 +247,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (!(waterData instanceof Float32Array) || waterData.length > 4 * 1024 * 1024 ||
           !Number.isInteger(seed))
         throw Error('Invalid water data');
-      const maps = [];
-      if (waterData.length) {
-        for (const [name, bytes] of [
-                 ['water-slope', 262144], ['environment-day', 131072], ['environment-night', 131072]]) {
-          const response = await fetch(new URL('./' + name + '.rgba', import.meta.url));
-          if (!response.ok) throw Error('Water HTTP ' + response.status);
-          const pixels = await response.arrayBuffer();
-          if (closed) return false;
-          if (pixels.byteLength !== bytes) throw Error('Invalid ' + name);
-          maps.push(new Uint8Array(pixels));
-        }
-      }
+      const maps = waterData.length ? await waterImages() : [];
+      if (closed) return false;
+      centersCamera = centers;
       const base = module._wildReserve(
           data.byteLength + tiles.byteLength + masks.byteLength + centers.byteLength +
           waterData.byteLength + maps.reduce((n, m) => n + m.length, 0));
@@ -390,6 +495,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     close() {
       if (closed) return;
       closed = true;
+      wetWindow = undefined;
       fieldDraw = undefined;
       cancelReveal?.();
       clearTimeout(noticeTimer);

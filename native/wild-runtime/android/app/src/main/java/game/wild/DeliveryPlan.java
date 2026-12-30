@@ -21,6 +21,7 @@ public final class DeliveryPlan {
                 "media/audio.wrs", "media/timeline.wgm",
                 "licenses/ga.txt", "licenses/banga.txt", "licenses/bangaAuthors.txt"));
         packs.put("campaign", files("ambient/audio.wrs", "defense/audio.wrs",
+                "loading/maize-morph.wgm", "loading/soil.rgba", "loading/mesa.rgba",
                 "motion-packs/recovery.json", "motion-packs/recovery.bin",
                 "gameplay-music/index.json", "gameplay-music/cortes.json",
                 "world/environment-day.rgba", "world/environment-night.rgba",

@@ -1,5 +1,6 @@
 #pragma once
 #include "world-placement.h"
+#include "crop-pose.h"
 #include "campaign/crop-growth.h"
 #include "world-gate.h"
 #include "../../src/world/wild-engine/spatial-worker-session.h"
@@ -62,13 +63,6 @@ inline bool fraction(const std::string &species, double seconds, float &out) {
     if (duration <= 0.) return false;
     out = float(std::clamp(seconds / duration, 0., 1.));
     return true;
-}
-inline int stage(float g) {
-    constexpr float m[] = {.065f, .27f, .53f, .78f, 1.f};
-    int i = 0;
-    while (i < 4 && g >= m[i] + .81f * (m[i + 1] - m[i]))
-        ++i;
-    return i + 1;
 }
 } // namespace placement_detail
 // Invalid data leaves out untouched. Unresident ground omits only that item.
@@ -191,10 +185,15 @@ bool placeWorld(std::vector<WorldItem> &out, const nlohmann::json &state, bool i
         std::string species;
         double growth;
         float g;
-        if (!text(p, "species", species) || !number(p, "growth", growth) || !fraction(species, growth, g) ||
-            !place(p, "crop:" + species + ":" + std::to_string(stage(g)), .52f,
-                   std::clamp(g / .065f, .2f, 1.f)))
+        if (!text(p, "species", species) || !number(p, "growth", growth) || !fraction(species, growth, g))
             return false;
+        const auto id = std::find(std::begin(render::cropIds), std::end(render::cropIds), species);
+        if (id == std::end(render::cropIds)) return false;
+        const auto pose = render::cropPose(unsigned(id - render::cropIds), growth, campaign::growthSeconds(species));
+        const auto before = out.size();
+        if (!place(p, "crop:" + species + (pose.bridge ? ":b" : ":") + std::to_string(pose.stage),
+                   .52f, std::clamp(g / .065f, .2f, 1.f))) return false;
+        if (out.size() != before) out.back().cropPose = pose.key;
     }
     rollback.keep = out.size();
     return true;

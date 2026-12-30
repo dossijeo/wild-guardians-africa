@@ -37,5 +37,39 @@ int main() {
     state.erase("plants");
     if (!rejected())
         return 5;
+    // Sample the same publication path as SDL and WebGPU, including direct
+    // restoration into an in-flight transition. No wall clock or previous pose.
+    state["plants"] = Json::array({plant});
+    auto ground = [](float, float) { return 0.f; };
+    for (unsigned c = 0; c < 8; ++c) {
+        const std::string id(wild::render::cropIds[c]);
+        const double seconds = wild::campaign::growthSeconds(id);
+        state["plants"][0]["species"] = id;
+        auto placeAt = [&](double t, std::string suffix) {
+            items.clear();
+            state["plants"][0]["growth"] = t;
+            return wild::placeWorld(items, state, false, 0, 0, ground) && items.size() == 1 &&
+                   items[0].mesh == "crop:" + id + ":" + suffix;
+        };
+        if (!placeAt(0., "1") || items[0].cropPose != (65+c)*1024 ||
+            !placeAt(seconds, "5") || items[0].cropPose) return 6;
+        for (unsigned i = 0; i < 4; ++i) {
+            const auto &m = wild::render::cropMarks;
+            const double center = (m[i] + .81*(m[i+1]-m[i])) * seconds;
+            if (!placeAt(center-1.1, std::to_string(i+1)) || !placeAt(center+1.1, std::to_string(i+2)))
+                return 7;
+            for (int speed : {1, 5}) {
+                unsigned prev = 0;
+                for (int frame = 0; frame < 60/speed; ++frame) {
+                    const double t = (frame+.5)*speed/60.;
+                    if (!placeAt(center-1+2*t, "b" + std::to_string(i+1))) return 8;
+                    const auto key = items[0].cropPose;
+                    if (key <= prev || key / 1024 != 33+4*c+i ||
+                        std::abs((key%1024)/1023. - t) > .00049) return 9;
+                    prev = key;
+                }
+            }
+        }
+    }
     std::puts("PASS placement and rollback without exceptions");
 }
