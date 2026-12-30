@@ -31,6 +31,25 @@ inline void uploadAstc4(SDL_GPUCopyPass *pass, SDL_GPUTransferBuffer *transfer, 
         offset += uint32_t(level.bytes());
     }
 }
+// SDL 3.4 Vulkan shifts both dimensions down to the last level without
+// clamping the shorter edge. Keep distinct subresources and a full 1x1 tail.
+inline void generateMipmaps2D(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd,
+                              SDL_GPUTexture *texture, Level size) {
+    if (size.last()) return;
+    if (size.width == size.height || SDL_strcasecmp(SDL_GetGPUDeviceDriver(device), "vulkan") != 0) {
+        SDL_GenerateMipmapsForGPUTexture(cmd, texture);
+        return;
+    }
+    SDL_GPUBlitInfo blit{};
+    blit.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    blit.filter = SDL_GPU_FILTER_LINEAR;
+    for (Uint32 mip = 1; !size.last(); ++mip) {
+        blit.source = {texture, mip - 1, 0, 0, 0, size.width, size.height};
+        size = size.next();
+        blit.destination = {texture, mip, 0, 0, 0, size.width, size.height};
+        SDL_BlitGPUTexture(cmd, &blit);
+    }
+}
 inline bool physicalBlockExtent(SDL_GPUDevice *device) {
     // SDL 3.4 D3D12 forwards region dimensions to the buffer footprint.
     // The final 2x2 and 1x1 mips still occupy a full BC block. Vulkan and

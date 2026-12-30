@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**403 · Texturas rectangulares en Vulkan.** En el Pixel 10a, el último nivel de la textura de pestañas de 512 × 256 quedaba en 1 × 0 al contratar a la granjera joven. El renderizador de mundo y actores genera los niveles de las texturas RGBA rectangulares con un mínimo de un píxel por eje en Vulkan. Las texturas comprimidas conservan sus niveles preparados. La prueba `wild-mipmap-test` comprueba las dimensiones y la selección de ruta en 16.388 casos.
+
+Con la validación Vulkan activa, Geometría observó el error 12519 en tres arranques de la versión 67 y en ninguno de los tres de la 68. Las pruebas cubren la granjera sola, cuatro perfiles y dieciséis trabajadores. El resultado se refiere a las dimensiones de copia. La pérdida del dispositivo gráfico sigue siendo una incidencia independiente.
+
 **402 · Integración de la serie Android 67 y exploración en WebGPU.** Se incorporaron los trece cambios de la serie de Geometría sobre la reparación de descargas de la revisión 400. Incluyen la presentación en móvil, el rostro del guía, la órbita, el cierre manual o por inactividad de la siembra inicial en SDL, la lectura y mezcla de audio, el área de pantalla, las cinemáticas, el arco de Gran Cañón, el crecimiento de cultivos, el jardín, la exploración y la validación explícita de ASTC. El navegador incorpora también el traslado de sectores de la revisión 380. El primer dibujo del campo sigue precediendo al avance de una partida restaurada.
 
 - Windows x64 y Direct3D 12. Dos tandas de CTest con seis y nueve controles superados, trece distintos. Arranque, salto del vídeo, reapertura de Grano y Semillas con los mismos identificadores y control sin oferta que pasa de 695 a 696 monedas.

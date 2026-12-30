@@ -839,7 +839,7 @@ struct WorldRenderer::Impl {
 bool WorldRenderer::Impl::recordWorldFinal(SDL_GPUCommandBuffer *cmd, const std::vector<Batch> &sunBatches) {
     for (const auto &t : textures)
         if (!t.compressed() && t.levels > 1)
-            SDL_GenerateMipmapsForGPUTexture(cmd, t.gpu);
+            wild::texture::generateMipmaps2D(gpu, cmd, t.gpu, {t.w, t.h});
     SDL_GPUDepthStencilTargetInfo sunTarget{};
     sunTarget.texture = sunDepth;
     sunTarget.clear_depth = 1;
@@ -2195,9 +2195,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     for (size_t i = 0; i < asset->images.size(); ++i)
         if (const auto &img = asset->images[i]; img.levels > 1 && !source.images[i].compressed()) {
             if (img.srgb)
-                SDL_GenerateMipmapsForGPUTexture(cmd, img.srgb);
+                wild::texture::generateMipmaps2D(gpu, cmd, img.srgb, source.images[i].surface());
             if (img.linear)
-                SDL_GenerateMipmapsForGPUTexture(cmd, img.linear);
+                wild::texture::generateMipmaps2D(gpu, cmd, img.linear, source.images[i].surface());
         }
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     if (actorTrace.enabled) actorTrace.submitBegin = SDL_GetTicksNS();
