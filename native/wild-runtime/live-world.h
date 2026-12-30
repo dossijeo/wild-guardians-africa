@@ -485,6 +485,17 @@ class LiveWorld {
                 a.x += (prev->x - a.x) * tail;
                 a.z += (prev->z - a.z) * tail;
             }
+#ifdef WILD_NATIVE_ANIMALS
+            if (a.stance==WorldActor::Stance::leave && prev->clip!="run" && a.clip=="run" &&
+                a.sampleId && a.model=="rhino" && !a.motionId && !prev->motionId)
+                a.halfExit=std::abs(std::abs(std::remainder(prev->yaw-a.yaw,6.2831853f))-3.14159265f)<.00001f;
+            // A paused publication has not started moving yet. Do not spend
+            // the first frame of the reversal on a stationary sample.
+            if (a.halfExit && blend==0) {
+                a=*prev;
+                continue;
+            }
+#endif
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;
 #ifdef WILD_NATIVE_ANIMALS
             if (a.sampleId && a.model == prev->model && a.clip == prev->clip &&

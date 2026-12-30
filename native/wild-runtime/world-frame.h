@@ -39,6 +39,7 @@ struct WorldActor {
     enum class Stance : uint8_t { none, enter, pause, leave };
     Stance stance = Stance::none; // Render cue from a confirmed, non-physical animal row.
     bool castActing = false; // Confirmed summoned Guardian, independent of the speaking guide.
+    bool halfExit = false; // The blended yaw is part of an exact half turn on exit.
     float ritualX = 0, ritualY = 0, ritualZ = 0; // Command-time bend of the leaf path, in metres.
     // Presentation only. Never feed into work clocks, movement or ownership.
     struct LoadCue {

@@ -1055,6 +1055,47 @@ int main() {
         grow["actors"][0]["attackId"]="attack-21";
         sample(37.2);
         check(world.actors().at(0).stance==WorldActor::Stance::none,"Attacking with a reaction");
+        // Keep the published bearing separate from the displayed partial yaw.
+        // The middle sample of a half turn alone cannot identify its destination.
+        {
+            double at=37.25;
+            for (float end : {3.14159265f,-3.14159265f,3.14f,-3.14f}) {
+                grow["actors"]=J::array({J{{"id","animal-9"},{"species","rhino"},{"status","walking"},
+                                             {"x",2.0},{"z",4.0},{"heading",0.0},{"motionPhase",.45}}});
+                sample(at);
+                auto &exitRow=grow["actors"][0];
+                exitRow["status"]="retreating";
+                exitRow["motionPhase"]=.35;
+                exitRow["heading"]=end;
+                exitRow["z"]=3.848;
+                grow["elapsed"]=at+.04;
+                check(pub.publish(2,++seq,grow.dump()) &&
+                      world.projectPublished(game,frame,controls,pub,pub.read(2),2),"Exit publication");
+                if (std::abs(end)>3.141f) {
+                    for (int repeat=0;repeat<2;++repeat) {
+                        world.interpolatePublished(frame,0);
+                        const auto &prior=world.actors().at(0);
+                        check(!prior.halfExit && prior.clip=="walk" && prior.stance==WorldActor::Stance::none &&
+                              prior.yaw==0 && prior.z==4,"Paused publication consumed the reversal");
+                    }
+                }
+                world.interpolatePublished(frame,.02f);
+                const auto middle=world.actors().at(0);
+                check(middle.halfExit==(std::abs(end)>3.141f) &&
+                      std::abs(middle.yaw-.5f*end)<.00001f && std::abs(middle.z-3.924f)<.00001f,
+                      "Half turn changed interpolation or matched a nearby angle");
+                world.interpolatePublished(frame,0);
+                const auto &held=world.actors().at(0);
+                check(held.halfExit==middle.halfExit && held.yaw==middle.yaw && held.z==middle.z,
+                      "Paused reversal drifted");
+                world.interpolatePublished(frame,1);
+                const auto &done=world.actors().at(0);
+                check(!done.halfExit && done.yaw==end && done.z==3.848f,"Stale reversal after blend");
+                at+=.12;
+            }
+        }
+        world.enableNativeAnimals(false);
+        grow.erase("nativeAnimals");
 #endif
         // A 50 ms interval straddles the gait boundary. The root and feet
         // must stay at the same interpolation fraction on both sides.

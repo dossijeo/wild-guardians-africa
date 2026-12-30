@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**390–391 · Retirada del rinoceronte.** Tras el golpe de derecha, si el rinoceronte da media vuelta al iniciar la retirada sobre el apoyo central, la animación deshace el giro de la cadera por el recorrido corto. El rumbo de la partida se conserva. Si la orden llega durante una pausa, la pose anterior se mantiene hasta el primer avance.
+
+En Windows se compararon dos ángulos con intervalos de 17 y 40 ms. Queda algo de deslizamiento en el primer apoyo. La prueba de vista ahora compila el bloque de animales nativos y distingue ambos sentidos de la media vuelta de los giros de ±3,14 radianes. Pendiente el contraste visual en Android físico.
+
 **383–384 · Transporte y cuello de la granjera.** Al abrir una puerta, el granjero termina de levantar la caja durante el tiempo que le quedaba. Si vuelve a detenerse brevemente, termina de apoyar los dos pies antes de cambiar de zancada. Al preparar el modelo se ajusta también el punto de apoyo de la caja suelta en 2,5 mm. La granjera joven reparte el movimiento de la nuca entre torso, cuello y cabeza para suavizar el borde junto al pañuelo.
 
 Las comparaciones de Windows cubren dos vistas, la salida con caja tras una espera de 160 a 181 ms, una segunda parada de 40 ms y seis gestos y movimientos sin carga. Persiste algo de deslizamiento de las botas. Falta el contraste en Android físico. Los archivos de origen y las reglas de campaña se conservan.

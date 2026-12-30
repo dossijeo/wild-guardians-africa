@@ -1224,6 +1224,35 @@ static void beasts(const fs::path& path) {
         }
         actors=saved;
     }
+    // The completed right slash already twists the rhino's hips. Both
+    // representations of a half turn should unwind in the same direction.
+    {
+        const auto saved=actors;
+        for(int sign:{-1,1}){
+            links->clear(); draw.clear();
+            for(auto &a:actors){
+                a.clip="Right_Hand_Sword_Slash"; a.stance=State::none; a.gaitSample=-1; a.yaw=0;
+                a.time=float(animation::actionDuration(a.model,a.clip))-.02f;
+            }
+            show(34.);
+            for(auto &a:actors){a.clip="walk";a.time=.45f;}
+            show(34.04);
+            for(auto &a:actors){
+                a.clip="run";a.stance=State::leave;a.time=.35f;
+                a.yaw=sign*3.14159265f;a.z-=.152f;
+            }
+            show(34.08);
+            for(auto &a:actors){a.time+=.08f;a.z-=.304f;}
+            const auto *seen=show(34.16);
+            check(seen && seen!=draw.batch(),"missing reversal");
+            if(sign<0) std::memcpy(original.data(),seen->data(),original.size()*64);
+            else for(size_t i=0;i<actors.size();++i) if(actors[i].model=="rhino")
+                for(size_t j=seen->offset(i);j<seen->offset(i)+seen->count(i);++j)
+                    for(int k=0;k<16;k++)
+                        check(std::abs(seen->data()[j].v[k]-original[j].v[k])<.00001f,"opposite slash exits");
+            actors=saved;
+        }
+    }
     // A missed interval drops the actor link but retains the motion pack.
     // Switching the gait must select its own seam, including a return to walk.
     draw.clear(); links->clear();

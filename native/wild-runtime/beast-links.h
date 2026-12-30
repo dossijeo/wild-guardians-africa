@@ -31,7 +31,7 @@ class BeastLinks {
         float phase = 0;
         Inclination head{}, chest{};
         float relax = 0, brace = 0, settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
-        bool step = false, wrapped = false, paw = false;
+        bool step = false, wrapped = false, paw = false, half = false;
     };
     struct Slot {
         uint64_t id = 0;
@@ -180,7 +180,7 @@ class BeastLinks {
                (s.from.clip==Clip::walk || attack(s.from.clip));
     }
     static double bearing(const Slot &s, double w) noexcept {
-        if (turningRetreat(s) && s.from.clip==Clip::walk && std::abs(s.turn)>.72f) {
+        if (turningRetreat(s) && !s.last.half && s.from.clip==Clip::walk && std::abs(s.turn)>.72f) {
             // Distribute a wide turn across the stride instead of putting
             // peak angular speed at the same instant as peak leg swing.
             const double t=std::clamp((s.at-s.start)/s.span,0.,1.);
@@ -270,6 +270,10 @@ class BeastLinks {
         const bool travelling = s.stance == State::none && actor.stance == State::none;
         Key key{clip, actor.time, inclination(s, actor, now)};
         key.heading = actor.yaw;
+        if (s.last.half && s.span && clip==Clip::run && s.last.clip==clip && actor.stance==State::leave) {
+            if (actor.halfExit) key.heading=s.last.heading;
+            key.half=true;
+        }
         if (arriving && s.last.clip == Clip::run && clip == Clip::walk)
             s.arrivalUntil = now + .18;
         const bool cyclic = !attack(clip) && !(actor.stance == State::pause && now < s.arrivalUntil);
@@ -495,6 +499,9 @@ class BeastLinks {
             s.pivot = kind == 3 && travelling && prev == Clip::walk && clip == Clip::combo &&
                       actor.time == 0 && !s.span && !residual && distance2 < .01f &&
                       s.last.phase >= .65f && s.last.phase <= .95f;
+            const auto &sourceKey=(prev==Clip::walk && s.span && now-s.start<=.050001) ? s.from : s.last;
+            const bool unwind=kind==5 && clip==Clip::run && actor.stance==State::leave &&
+                sourceKey.clip==Clip::slash && sourceKey.phase+.05>=animation::actionDuration(actor.model,names[unsigned(Clip::slash)]);
             const float previous = float(progress(s));
             const float orientation = float(bearing(s, previous));
             const float look = retreatLook(s, previous);
@@ -531,9 +538,22 @@ class BeastLinks {
                         s.corner = 0;
                         s.turn = std::remainder(s.from.heading - key.heading, 6.2831853f);
                     }
+                    // An exact reversal has two equivalent exits. Unwind the completed
+                    // right slash only on the middle support of the running cycle.
+                    if (unwind && dt>0 && distance2>.000001f && distance2<1.f &&
+                        (actor.halfExit || std::abs(std::abs(s.turn)-3.14159265f)<.00001f)) {
+                        const double cycle=animation::actionDuration(actor.model,"Running");
+                        const float target=s.from.heading-3.14159265f;
+                        if (std::abs(key.phase-cycle*.5)<=cycle/12. &&
+                            dx*std::sin(target)+dz*std::cos(target)>.99999f*std::sqrt(distance2)) {
+                            if (actor.halfExit) key.heading=target;
+                            key.half=true;
+                            s.turn=3.14159265f;
+                        }
+                    }
                     // A partially interpolated yaw already spreads the turn.
                     // Engage only when the first stride agrees with the exit.
-                    if (attack(s.from.clip) && clip==Clip::run && actor.stance==State::leave &&
+                    if ((key.half || attack(s.from.clip)) && clip==Clip::run && actor.stance==State::leave &&
                         std::abs(s.turn)>1.95f && distance2>.000001f) {
                         const float dot = (dx*std::sin(key.heading)+dz*std::cos(key.heading))/std::sqrt(distance2);
                         const float aligned = std::clamp((dot-.996f)/.003f,0.f,1.f);
@@ -931,7 +951,7 @@ class BeastLinks {
         motion::AnimalState state{};
         state.x = actor.x;
         state.z = actor.z;
-        state.heading = actor.yaw + double(s.corner) + (1 - bearing(s,w)) * s.turn;
+        state.heading = s.last.heading + double(s.corner) + (1 - bearing(s,w)) * s.turn;
         motion::Transform root{};
         if (!motion::placeAnimal(state, origin[1], root) ||
             !asset.rig.evaluate({root, {}, local.data(), asset.rest.size()}, world.data(), world.size(),

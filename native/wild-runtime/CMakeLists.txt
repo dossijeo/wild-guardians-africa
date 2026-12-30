@@ -246,6 +246,9 @@ function(enable_native_animals target)
   target_link_libraries(${target} PRIVATE wild-animation wild-physics)
 endfunction()
 enable_native_animals(wild-native)
+if(TARGET wild-visual-view-test)
+  enable_native_animals(wild-visual-view-test)
+endif()
 target_compile_definitions(wild-native PRIVATE WILD_NATIVE_IMPACTS=1)
 # Runtime impact playback needs recovery support, but not the offline contact fixtures.
 add_custom_target(wild-runtime-ordinary-motion
