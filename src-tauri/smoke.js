@@ -22,6 +22,23 @@
   // Compare a single empty submission, an independent attachment and the
   // configured surface on the menu's own device, without rendering a scene.
   let detachedCanvas; // Keep the unmounted surface alive until the diagnostic finishes.
+  // Only after the paired diagnostic has recorded its result. WebGL identifies
+  // the local ANGLE path, not whether WebGPU can present a shared image.
+  function webglBackend() {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return 'unavailable';
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (!info) return 'masked';
+      const name = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+      if (/Basic Render Driver/i.test(name)) return 'basic-render-driver';
+      if (/SwiftShader/i.test(name)) return 'swiftshader';
+      if (/Direct3D11|D3D11/i.test(name)) return 'd3d11';
+      if (/Direct3D12|D3D12/i.test(name)) return 'd3d12';
+      if (/Vulkan/i.test(name)) return 'vulkan';
+      return 'other';
+    } catch { return 'unknown'; }
+  }
   function submitControl(device, step) {
     let target;
     try {
@@ -42,7 +59,12 @@
           }
         } else {
           prefix.attachment = {width, height, format};
-          if (paired) prefix.attachment.usage = usage;
+          if (paired) {
+            prefix.attachment.usage = usage;
+            const info = device.adapterInfo;
+            prefix.menuAdapter = info?.architecture === 'swiftshader' ? 'swiftshader' :
+              info?.isFallbackAdapter === true ? 'fallback' : info?.isFallbackAdapter === false ? 'primary' : 'unknown';
+          }
         }
         let texture;
         if (step === 'texture') {
@@ -353,6 +375,9 @@
       else if (prefix.submission === 'failed') prefix.status = 'failed';
       else if (!menu.queue || menu.queue === 'pending') prefix.status = 'timeout';
       else prefix.status = menu.queue;
+      if (prefix.layer === 'paired' && prefix.acquireAt != null && prefix.status !== 'timeout') {
+        prefix.webglBackend = webglBackend();
+      }
       return finish();
     }
     const fixture = await window.__TAURI_INTERNALS__.invoke('desktop_smoke_fixture');

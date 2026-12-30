@@ -83,7 +83,7 @@ async function runDesktopSmoke({worldFails = false, webgl = true, prefix, layer,
         querySelector: key => key === '#wild-ui' ? canvas : key === '#stage' ? stage : key === '#world' ? world :
           worldFails && key.includes('dismiss-error') ? alert : null,
         querySelectorAll: () => [],
-        createElement: () => ({getContext(type) { calls.push(type); return webgl ? {} : null; }})
+        createElement: () => ({getContext(type) { calls.push(type); return webgl === true ? {} : webgl || null; }})
       },
       URL, Blob,
       Worker: class { set onmessage(callback) { callback({data: 42}); } terminate() {} },
@@ -206,16 +206,26 @@ test('paired probe waits for a texture clear before acquiring on the same menu d
   const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
   assert.ok(rust.includes('arg == "--menu-paired"'));
   assert.ok(workflow.split('foreach ($layer in ')[1].split(')')[0].includes("'paired'"));
-  for (const mode of ['resolved','rejected','timeout','lost','mismatch','resize','second-rejected']) {
+  for (const mode of ['resolved','rejected','timeout','lost','mismatch','resize','second-rejected','lost-on-acquire']) {
     const actions=[];
-    let device;
+    let device,lose;
+    const loss=new Promise(resolve=>{lose=resolve;});
     const canvas={width:1028,height:720,getContext:()=>({
       getConfiguration:()=>({device:mode==='mismatch' && actions.length?{}:device,format:'rgba8unorm',usage:17}),
-      getCurrentTexture(){actions.push('acquire');return {};}
+      getCurrentTexture(){
+        actions.push('acquire');
+        if(mode==='lost-on-acquire')lose({reason:'destroyed'});
+        return {};
+      }
     })};
-    const {calls,report}=await runDesktopSmoke({layer:'paired',canvas,prefix(watch){
+    const webgl = mode === 'second-rejected' ? null : {
+      getExtension(){return {UNMASKED_RENDERER_WEBGL: 1};},
+      getParameter(){ actions.push('renderer'); return 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)'; }
+    };
+    const {calls,report}=await runDesktopSmoke({layer:'paired',canvas,webgl,prefix(watch){
       const {firstFrame}=watch(device={
-        lost:mode==='lost'?Promise.resolve({reason:'destroyed'}):new Promise(()=>{}),
+        adapterInfo:{architecture:'swiftshader',isFallbackAdapter:true},
+        lost:mode==='lost'?Promise.resolve({reason:'destroyed'}):loss,
         createCommandEncoder:()=>({
           beginRenderPass(){actions.push('clear');return {end(){}};},finish:()=>({})
         }),
@@ -241,15 +251,20 @@ test('paired probe waits for a texture clear before acquiring on the same menu d
       assert.deepEqual(actions,['clear','submit']);
       if(mode==='resize') canvas.width++;
     }});
-    const both=mode==='resolved'||mode==='second-rejected';
-    assert.deepEqual(actions,both?['clear','submit','acquire','submit','wait']:['clear','submit']);
+    const both=['resolved','second-rejected','lost-on-acquire'].includes(mode);
+    const expected=both?['clear','submit','acquire','submit','wait']:['clear','submit'];
+    if(both&&webgl)expected.push('renderer');
+    assert.deepEqual(actions,expected);
     const check=report.checks.menuPrefix;
-    assert.equal(check.status,['mismatch','resize'].includes(mode)?'failed':mode==='second-rejected'?'rejected':mode);
+    const status={mismatch:'failed',resize:'failed','second-rejected':'rejected','lost-on-acquire':'lost'};
+    assert.equal(check.status,status[mode]??mode);
     if(both) {
       assert.equal(check.textureQueue,'resolved');
       assert.ok(check.textureQueueAt<=check.acquireAt);
+      assert.equal(check.menuAdapter,'swiftshader');
+      assert.equal(check.webglBackend,webgl?'basic-render-driver':'unavailable');
     }
-    assert.deepEqual(calls,[]);
+    assert.deepEqual(calls,both?['webgl2']:[]);
     assert.equal(report.ok,false);
   }
 });
