@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**394 · Ataque lateral del búfalo.** Si el golpe empieza durante un giro brusco con la pezuña izquierda en el aire, el búfalo completa parte del giro en los primeros 45 ms. El gesto conserva su duración y su objetivo. En la toma de Windows de dos ángulos cambian dos fotogramas con pasos de 17 ms y uno con pasos de 40 ms. A esa última cadencia la diferencia apenas se aprecia. Falta la comprobación visual en Android físico.
+
 **392 · Inicio de ataque de la hiena y el facóquero.** Al pasar de caminar al golpe ascendente con el pie derecho apoyado y el izquierdo en el aire, el cuerpo gira durante la preparación del golpe. El objetivo, el instante de impacto y la trayectoria de la partida se conservan. Se igualó la precisión de las poses de las cinco especies para que la pausa mantenga la postura inicial.
 
 En Windows se compararon 156 pares de imágenes desde dos ángulos, a intervalos de 17 y 40 ms. Las 52 parejas de la entrada recta fueron idénticas. Aún se aprecia algo de deslizamiento en el apoyo. La comparación visual en Android físico queda pendiente.

@@ -180,6 +180,11 @@ class BeastLinks {
                (s.from.clip==Clip::walk || attack(s.from.clip));
     }
     static double bearing(const Slot &s, double w) noexcept {
+        if (s.last.clip==Clip::slash && s.turn && s.span && s.species==4 && s.from.clip==Clip::walk) {
+            // Complete the turn before the swinging hoof lands.
+            const double left=std::max(0.,1.-std::max(s.at-s.start,double(s.last.phase))/.045);
+            return 1.-left*left;
+        }
         if (turningRetreat(s) && !s.last.half && s.from.clip==Clip::walk && std::abs(s.turn)>.72f) {
             // Distribute a wide turn across the stride instead of putting
             // peak angular speed at the same instant as peak leg swing.
@@ -493,6 +498,7 @@ class BeastLinks {
                                 now > s.at && s.last.phase + .125 >=
                                     animation::actionDuration(actor.model, names[unsigned(clip)]);
             s.clothOnly = repeat;
+            const bool settledWalk = prev==Clip::walk && !s.span;
             const bool cancelPivot = s.pivot && s.span && s.turn && !attack(clip) && distance2 < 1.f;
             // A boar can arrive facing away from its crop. Only a fresh
             // combo from settled walking may spend its preparation turning.
@@ -527,6 +533,16 @@ class BeastLinks {
                                  ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
                                               .72f)
                                  : 0;
+                    // A lateral wind-up shifts support early. Carry a fraction
+                    // of a sudden clockwise turn only over the airborne step.
+                    if (kind==4 && travelling && settledWalk && clip==Clip::slash &&
+                        actor.time<.045 && dt>0 && !residual && distance2<.01f) {
+                        const float arc=std::remainder(s.from.heading-key.heading,6.2831853f);
+                        const float phase=s.from.phase/float(animation::actionDuration(actor.model,"Walking"));
+                        const float swing=std::clamp(std::min(phase-.17f,.35f-phase)/.05f,0.f,1.f);
+                        const float recent=std::clamp(float((.030-dt+actor.time)/.012),0.f,1.f);
+                        s.turn=swing*recent*std::clamp(std::min(4*(arc-.72f),1.22f-arc),0.f,.36f);
+                    }
                     // A retreat may reverse a walk or a strike on its first
                     // moving frame. Carry the bearing over the running link
                     // without delaying the root or changing an attack's aim.
@@ -921,6 +937,7 @@ class BeastLinks {
                         anchor[j][k] = float(local[j].v[k]);
                 // Match the precision of a repeated draw at the same clock.
                 if (turningRetreat(s) || s.last.clip==Clip::charge ||
+                    (s.last.clip==Clip::slash && s.species==4 && s.turn) ||
                     (s.last.clip == Clip::walk && s.from.clip == Clip::combo && s.turn))
                     for (size_t j = 0; j < n; ++j)
                         for (int k = 0; k < 10; ++k)

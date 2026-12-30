@@ -1360,6 +1360,49 @@ static void beasts(const fs::path& path) {
             check(out==draw.batch() && calls==allocation_test::calls,"Retarget did not settle or allocated");
             clock+=1;
         }
+    // A lateral strike may share a sudden turn with the last airborne
+    // step. It must regain aim before the left hoof comes down.
+    {
+        const auto saved=actors;
+        actors.erase(std::remove_if(actors.begin(),actors.end(),[](const auto& a){
+            return a.model!="buffalo";
+        }),actors.end());
+        check(!actors.empty(),"Missing buffalo");
+        auto probe=[&](float arc,float phase,float age,double gap) {
+            links->clear();draw.clear();
+            for(auto& q:actors){
+                q.clip="walk";q.stance=State::none;q.gaitSample=-1;q.time=phase;q.yaw=-2.98f;
+            }
+            show(72.);
+            for(auto& q:actors){
+                q.clip="Right_Hand_Sword_Slash";q.time=age;q.yaw=std::remainder(-2.98f+arc,6.2831853f);
+            }
+            auto *p=show(72.+gap);
+            check(p && p->used()<=original.size(),"Lateral palette");
+            const auto used=p->used();
+            std::memcpy(original.data(),p->data(),used*64);
+            const auto first=original.front().v[0];
+            if(arc==-.81f && phase==.27f && age==.013f && gap==.017){
+                p=show(72.+gap);
+                check(p && !std::memcmp(original.data(),p->data(),used*64),"Paused buffalo turn");
+            }
+            for(auto& q:actors)q.time=.045f;
+            p=show(72.+gap+.045-age);
+            check(p,"Lateral aim");
+            const auto end=p->data()[0].v[0];
+            for(auto& q:actors)q.time=.14f;
+            check(canonical(72.+gap+.14-age),"Lateral link extended");
+            return std::array<float,2>{first,end};
+        };
+        auto direct=probe(-.81f,.27f,.013f,.017);
+        auto old=probe(-.81f,.27f,.013f,.05);
+        check(std::abs(direct[0]-old[0])>.05f && std::abs(direct[1]-old[1])<.00001f,"Lateral aim deadline");
+        for(float arc:{.81f,-.5f,-1.3f}){
+            const auto a=probe(arc,.27f,.013f,.017), b=probe(arc,.27f,.013f,.05);
+            check(std::abs(a[0]-b[0])<.00001f,"Unexpected lateral adjustment");
+        }
+        actors=saved;
+    }
     // A confirmed upward strike can carry the walk bearing into its
     // wind-up. Tiny turns and late disclosures keep the published aim.
     {
