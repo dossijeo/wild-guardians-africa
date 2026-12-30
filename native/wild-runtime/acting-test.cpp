@@ -2096,6 +2096,21 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
     CratePoses poses;
     std::vector<float> rows;
     check(poses.build(model, data, source, rows), "Worker load poses missing");
+    // Leave the last launch key at rest and meet the live clock at gait speed.
+    // 2.874 rounds to the loop end. Sample both sides of the wrap.
+    for (float target : {1.f,2.874f}) {
+        const float key = target==1.f ? 1.f : 0.f;
+        float last = 0.f;
+        for (int ms=1;ms<=41;++ms) {
+            const float clock = key+.0015f*ms;
+            auto sample = poses.launchPose(1.f-(.129f+.001f*ms)/.17f,1.f,clock,1.f,target);
+            const float phase = ((sample.a-poses.carryBase)/CratePoses::loaded+sample.mix)/30.f-key;
+            check(phase>=last-.00001f && phase<=.0015f*ms+.00001f, "Crate launch overshot");
+            if (ms==41) check(std::abs(phase-.0615f)<.00001f && std::abs(phase-last-.0015f)<.0001f,
+                              "Crate launch failed to meet gait speed");
+            last=phase;
+        }
+    }
     stepTest(data, poses);
     canTest(data, source, poses, rows, model);
     check(bytes == source.matrices.bytes, "Load palette grew");
@@ -2955,6 +2970,26 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         if (model == "olderMale")
             check(cleared[0] && cleared[1], "Missing rolled cuff controls");
         check(freed[0]>10 && freed[1]>10, "No flared cuff correction");
+    }
+    if (model=="youngMale") {
+        unsigned changed=0;
+        for (size_t j=0;j<raw.length;j+=60) {
+            auto *p=corrected.data()+j;
+            uint16_t ids[4];
+            std::memcpy(ids,p+32,sizeof ids);
+            if (!watering::shirtFront(p,body,ids)) continue;
+            std::memcpy(p+32,ids,sizeof ids);
+            float w[4],sum=0;
+            std::memcpy(w,p+40,sizeof w);
+            for (int k=0;k<4;++k) {
+                sum+=w[k];
+                if (j/60==1868 || j/60==1872 || j/60==332 || (j/60>=8507 && j/60<=8511 && j/60!=8509))
+                    check(!w[k] || (ids[k]>=1 && ids[k]<=5), "Placket pulled by limbs");
+            }
+            check(std::abs(sum-1)<.00001f,"Shirt weight sum");
+            ++changed;
+        }
+        check(changed==256,"Missing young worker shirt region");
     }
     raw.data=corrected.data();
     check(raw.length == fingers.bytes.size(), "Hand mesh grew");

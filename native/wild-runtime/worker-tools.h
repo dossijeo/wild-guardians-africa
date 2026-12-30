@@ -371,6 +371,44 @@ inline void waistcoat(uint8_t *p, const ActorMesh &mesh, uint16_t *ids) noexcept
     }
     std::memcpy(p + 40, w, sizeof w);
 }
+// The young man's placket is pulled by alternating thighs and clavicles.
+// Anchor its centre to the spine and taper into the original shoulder rows.
+inline bool shirtFront(uint8_t *p, const ActorMesh &mesh, uint16_t *ids) noexcept {
+    V a;
+    std::memcpy(&a, p, sizeof a);
+    a = point(mesh.bind.data(), a);
+    if (!(a.y > .85f && a.y < 1.086f && a.z > .018f && std::abs(a.x) < .14f)) return false;
+    const auto unit = [](float x){ return std::clamp(x, 0.f, 1.f); };
+    const float fade = unit((.14f-std::abs(a.x))/.09f)*unit((a.y-.85f)/.08f)*
+                       unit((a.z-.018f)/.042f)*unit((1.086f-a.y)/.024f);
+    // Keep the entire lower button on one bone. Only the upper panel bends.
+    const float upper = unit((a.y-1.024f)/.065f);
+    const float mid = .25f*unit((a.y-.965f)/.06f);
+    float w[4], mix[28]{};
+    std::memcpy(w,p+40,sizeof w);
+    for (unsigned j=0;j<4;++j) {
+        const auto id=ids[j];
+        if (id>=28 || (id>=10 && id<=12) || (id>=15 && id<=17)) return false;
+        const float kept=(1-fade)*w[j];
+        const float shift=(id==9 || id==14 || id==18 || id==23) ? kept*.2f*unit(fade*4) : 0.f;
+        mix[id]+=kept-shift;
+        mix[1]+=shift;
+    }
+    mix[1]+=fade*(1-upper)*(1-mid);
+    mix[2]+=fade*(1-upper)*mid;
+    mix[5]+=fade*upper;
+    float sum=0;
+    for (unsigned j=0;j<4;++j) {
+        auto *best=std::max_element(mix,mix+28);
+        ids[j]=uint16_t(best-mix);
+        w[j]=*best;
+        sum+=w[j];
+        *best=0;
+    }
+    for (auto &value:w) value/=sum;
+    std::memcpy(p+40,w,sizeof w);
+    return true;
+}
 struct Binding {
     std::vector<uint8_t> bytes;
     size_t index = SIZE_MAX;
@@ -386,6 +424,18 @@ struct Binding {
             if (!slice.data || slice.length != 60ull * mesh.vertices)
                 return false;
             bytes.assign(slice.data, slice.data + slice.length);
+            const bool shirt = fit.model == "youngMale" && mesh.name == "Mesh0001_1" &&
+                               mesh.vertices == 12502 && !asset.clips.empty() &&
+                               asset.clips.front().bones.size() == 28 &&
+                               asset.clips.front().bones[1] == "mixamorigSpine" &&
+                               asset.clips.front().bones[2] == "mixamorigSpine1" &&
+                               asset.clips.front().bones[3] == "mixamorigSpine2" &&
+                               asset.clips.front().bones[4] == "mixamorigNeck" &&
+                               asset.clips.front().bones[5] == "mixamorigHead" &&
+                               asset.clips.front().bones[9] == "mixamorigLeftArm" &&
+                               asset.clips.front().bones[14] == "mixamorigRightArm" &&
+                               asset.clips.front().bones[18] == "mixamorigLeftUpLeg" &&
+                               asset.clips.front().bones[23] == "mixamorigRightUpLeg";
             const bool trousers = fit.model == "olderMale" && mesh.name == "Mesh0001" &&
                                   mesh.vertices == 16169;
             const bool coat = trousers && !asset.clips.empty() && asset.clips.front().bones.size() == 28 &&
@@ -406,6 +456,8 @@ struct Binding {
                     freeCuff(p, mesh, fit, cut, ids);
                 if (panel)
                     vest(p, mesh, ids);
+                if (shirt)
+                    shirtFront(p, mesh, ids);
                 if (trousers)
                     trouserWeights(p, mesh, ids);
                 if (coat)

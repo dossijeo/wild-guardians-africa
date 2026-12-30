@@ -278,7 +278,10 @@ struct CratePoses {
         const float phase = index == 87 ? float(carryEnd) : index/30.f;
         const float tail = (t-launch)/(.17f-launch);
         const float offset = std::remainder(clock-phase,2.875f);
-        const float time = phase+offset*tail;
+        // Ease into the moving clock without passing it if the stride stalls.
+        // Leave backwards corrections alone and cap stale targets at one normal stride rate.
+        const float lead = std::clamp(offset,0.f,1.5f*(.17f-launch)*tail);
+        const float time = phase+offset*tail + lead*tail*(1.f-tail);
         return carryPhase(time<0 ? time+2.875f : time);
     }
     Sample interruptedLift(const WorldActor &a, float clock, float planted, float lead, float settle) const noexcept {
