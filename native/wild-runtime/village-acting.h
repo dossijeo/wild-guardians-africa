@@ -554,10 +554,18 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
                     a.load.planted=std::min(1.f,start+std::max(0.f,p.step.age+span-.05f)/.20f);
                 a.step.age+=span;
             } else if (p.step.age>0) {
-                if (p.step.phase<1.f && progress<=.052f)
-                    a.step.target=a.time+1.5f*(.129f-progress-span);
-                a.step.planted=start;
-                a.step.age=0;
+                // A brief closure can leave less than a third of a key
+                // before standing. Finish braking before aiming a new step.
+                if (p.load.rise==1.f && progress<=.010f && span>=.012f && span<=.125f &&
+                    liftBeforeStride(p.step.phase)<.052f) {
+                    a.load.planted=1.f-span/.17f;
+                    a.step={Step::box,1.f,a.time+1.5f*(.129f-span),0,start};
+                } else {
+                    if (p.step.phase<1.f && progress<=liftBeforeStride(p.step.phase))
+                        a.step.target=a.time+1.5f*(.129f-progress-span);
+                    a.step.planted=start;
+                    a.step.age=0;
+                }
             }
         } else if (start==0.f && still && span<=.25f) {
             // At a closed gate the gait clock freezes. Traverse the same
@@ -630,6 +638,21 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
         a.load.lastPhase+=(left-a.load.lastPhase)*tail;
     }
     if(a.load.carry&&(a.load.planted>0||p.load.planted>0||a.load.rise<1)){
+        // Change stride keys only at the shared standing pose. The two
+        // segments use the existing pair of palette rows on either side.
+        if (p.clip=="carry" && p.step.from==Step::box && p.step.age>0 &&
+            p.load.planted<1.f && p.load.rise==1.f && a.step.age==0 &&
+            a.step.from==Step::box && a.step.phase==1.f && a.step.planted==p.load.planted &&
+            liftBeforeStride(p.step.phase)<.052f && .17f*(1.f-p.load.planted)<=.010f &&
+            span>=.012f && span<=.125f) {
+            const float pivot=std::min(.5f,.17f*(1.f-p.load.planted)/span);
+            const float age=1.f-tail;
+            if (age<pivot) {
+                a.load.planted=p.load.planted+(1.f-p.load.planted)*(age/pivot);
+                a.step=p.step;
+            } else a.load.planted+=(1.f-a.load.planted)*tail/(1.f-pivot);
+            return;
+        }
         const bool picking=p.clip=="harvest"&&p.load.pickup;
         a.load.planted+=((p.clip=="harvest"?1.f:p.load.planted)-a.load.planted)*tail;
         a.load.rise+=((picking?0.f:p.load.rise)-a.load.rise)*tail;

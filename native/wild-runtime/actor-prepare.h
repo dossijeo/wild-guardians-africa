@@ -3,6 +3,7 @@
 #include "guardian-arms.h"
 #include "guardian-cast.h"
 #include "worker-boots.h"
+#include "worker-nape.h"
 #include "worker-lashes.h"
 #include "worker-ears.h"
 #include "older-rest.h"
@@ -35,8 +36,8 @@ struct Preparation {
             wild::acting::prepareGuardianBody(data, source, guardianBody);
             wild::acting::casting::prepare(data, source, spellPalette);
         }
-        if (model == "youngFemale")
-            wild::acting::prepareBoots(data, source, bootWeights);
+        if (model == "youngFemale" && wild::acting::prepareBoots(data, source, bootWeights))
+            wild::acting::prepareNape(data, source, bootWeights);
 
         if (model == "olderMale" || model == "olderFemale") {
             const bool woman = model == "olderFemale";
@@ -58,7 +59,7 @@ struct Preparation {
         wild::acting::field::prepare(data, source, model, toolPalette, hoePalette, freeHandPalette, harvestPalette);
         if (wild::acting::grip::prepare(model, data, source, gripPalette) &&
             poses.build(model, data, source, stridePalette))
-            wild::acting::stride::transfer(data, stridePalette, gripPalette);
+            wild::acting::stride::transfer(data, stridePalette, gripPalette, data.crateFoot[2]);
         if (poses.hoeReady && poses.seed.prepare(model, data, source, poses, stridePalette, hoePalette) &&
             poses.prepareReach(model, data, source, hoePalette, hoeReachPalette) &&
             wild::acting::stride::hemClearance(model, data, hoeReachPalette))

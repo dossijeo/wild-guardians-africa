@@ -8,6 +8,7 @@
 #include "village-acting.h"
 #include "worker-lashes.h"
 #include "worker-boots.h"
+#include "worker-nape.h"
 #include "worker-ears.h"
 #include "worker-stride.h"
 #include "worker-focus.h"
@@ -2184,9 +2185,13 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
         std::vector<float> box(slice.length/sizeof(float));
         std::memcpy(box.data(),slice.data,slice.length);
         const auto before=box, walk=strideRows;
+        float anchor = data.crateFoot[2];
         const auto calls=allocation_test::calls;
-        check(!stride::transfer(data,box,strideRows) && strideRows==walk && box==before,"Invalid gait layout");
-        check(stride::transfer(data,strideRows,box) && calls==allocation_test::calls,"Stride transfer allocation");
+        check(!stride::transfer(data,box,strideRows,anchor) && anchor==data.crateFoot[2] &&
+              strideRows==walk && box==before,"Invalid gait layout");
+        check(stride::transfer(data,strideRows,box,anchor) && calls==allocation_test::calls,"Stride transfer allocation");
+        check(std::abs(anchor-data.crateFoot[2]-(box[14]-before[14]))<1e-6f,
+              "Loose crate anchor missed the first transferred row");
         for(unsigned k=0;k<88;++k){
             const auto dz=strideRows[k*448+14]-walk[k*448+14];
             check(std::abs(dz)<.023f && (k!=0 || dz>.004f),"Unexpected skip travel");
@@ -2468,6 +2473,67 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
         check(wild::actors::sample(data,dash,sample,&shared) &&
               sample.lowerB==shared.offset(run,2,path==0 ? 18 : path==1 ? 8 : 0),
               "Lost escape support after carry");
+    }
+    // A gate opening one millisecond before the end of the lift must
+    // not cost another 52 ms of standing still. Use an actual pickup
+    // and let the carry clock cross its loop on the first step.
+    {
+        auto afterWait=[&](float extra) {
+            WorldActor last;
+            last.model=model; last.faceTraits=3; last.clip="harvest";
+            last.time=3.58f; last.load.pickup=true;
+            auto next=[&](float dt,bool move) {
+                WorldActor frame;
+                frame.model=model; frame.faceTraits=3; frame.clip="carry";
+                frame.time=move ? .025f : 2.84f;
+                frame.z=move ? .0432f : 0.f;
+                projectWorkerTransition(frame,{last},dt);
+                last=frame;
+            };
+            for(int i=0;i<4;i++) next(.04f,false);
+            next(extra,false);
+            next(.04f,true);
+            check(last.step.from==Step::box,"Missing crate launch");
+            wild::actors::Sample pose;
+            check(wild::actors::sample(data,last,pose,&shared),"Missing carry rows");
+            return pose;
+        };
+        const auto early=afterWait(.019f), full=afterWait(.021f);
+        check(early.lowerA==full.lowerA && early.lowerB==full.lowerB &&
+              full.fraction>.25f && std::abs(early.fraction-full.fraction)<.015f,
+              "Almost complete lift delayed the first loaded stride");
+    }
+    // The gate closes for one tick, then the porter must target the
+    // fresh clock without swapping support at the interpolation boundary.
+    {
+        WorldActor last;
+        last.model=model; last.faceTraits=3; last.clip="harvest";
+        last.time=3.58f; last.load.pickup=true;
+        auto move=[&](float span,bool walk) {
+            WorldActor a;
+            a.model=model; a.faceTraits=3; a.clip="carry";
+            a.z=last.z+(walk?span*1.08f:0.f);
+            a.time=last.clip=="harvest"?1.275f:last.time+(walk?span*1.5f:0.f);
+            projectWorkerTransition(a,{last},span);
+            last=a;
+        };
+        for(int i=0;i<4;i++) move(.04f,false);
+        move(.019f,false);
+        move(.04f,true);
+        move(.04f,false);
+        const auto stopped=last;
+        move(.04f,true);
+        check(std::abs(last.step.target-(stopped.time+.129f*1.5f))<.00001f,"Stale stride after gate");
+        auto boundary=last;
+        interpolateLoad(stopped,boundary,1.f,.04f);
+        wild::actors::Sample held, resumed;
+        check(wild::actors::sample(data,stopped,held,&shared) &&
+              wild::actors::sample(data,boundary,resumed,&shared) &&
+              held.lowerA==resumed.lowerA && held.lowerB==resumed.lowerB &&
+              std::abs(held.fraction-resumed.fraction)<.00001f,"Restart swapped feet");
+        boundary=last;
+        interpolateLoad(stopped,boundary,.85f,.04f);
+        check(std::abs(boundary.load.planted-1.f)<.00001f,"Missing standing pivot");
     }
     // An alarm or delivery can pre-empt a pickup before the box reaches the chest.
     for (bool moving : {false,true}) {
@@ -4116,6 +4182,18 @@ static void lashes(const fs::path &path) {
     }
     check(fixed[0]>80 && fixed[1]>80,"One-sided boot fix");
     check(trim[0] && trim[1],"Missing calf correction");
+    check(prepareNape(data,source,boots)==125,"Unexpected nape region");
+    for (size_t vertex : {2225u,2226u}) {
+        const auto *v=boots.data()+60*vertex;
+        uint16_t ids[4]; float weights[4], total=0;
+        std::memcpy(ids,v+32,sizeof ids);
+        std::memcpy(weights,v+40,sizeof weights);
+        for (int k=0;k<4;++k) {
+            check(weights[k]>=0 && (!weights[k] || (ids[k]>=3 && ids[k]<=5)), "Arm pulls nape");
+            total+=weights[k];
+        }
+        check(std::abs(total-1)<.00001f,"Unnormalised nape");
+    }
     LashChart chart;
     check(chart.build(data,source),"lash remap unavailable");
     for (int side:{0,256}) {

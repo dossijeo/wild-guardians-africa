@@ -123,7 +123,8 @@ inline bool prepare(std::string_view model, const ActorPackage &asset, ActorUplo
 // Four supports per 2.875 s skip. Let the body catch up as the planted
 // boot rolls back, then ease it back over the next support. Translate the
 // crate and its contents with the hands. Leave the packed rest rows alone.
-inline bool transfer(const ActorPackage &asset, std::vector<float> &walk, std::vector<float> &carry) {
+inline bool transfer(const ActorPackage &asset, std::vector<float> &walk, std::vector<float> &carry,
+                     float &crateFootZ) {
     constexpr unsigned frames = 88, body = 28, loaded = 37;
     if (walk.size() != frames * 5 * body * 16 || carry.size() != frames * loaded * 16) return false;
     const auto find = [&](std::string_view name) {
@@ -146,8 +147,11 @@ inline bool transfer(const ActorPackage &asset, std::vector<float> &walk, std::v
         for (unsigned l = 0; l < 4; ++l)
             for (unsigned j = 0; j < body; ++j)
                 walk[((l * frames + k) * body + j) * 16 + 14] += dz * (1.f - .25f*l);
+        // Loose crates reuse the first loaded row. Their anchor was measured before this pass.
+        const float shift = .5f * dz;
+        if (k == 0) crateFootZ += shift;
         for (unsigned j = 0; j < loaded; ++j)
-            carry[(k * loaded + j) * 16 + 14] += .5f * dz;
+            carry[(k * loaded + j) * 16 + 14] += shift;
     }
     return true;
 }

@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 30 de diciembre de 2026
 
+**383–384 · Transporte y cuello de la granjera.** Al abrir una puerta, el granjero termina de levantar la caja durante el tiempo que le quedaba. Si vuelve a detenerse brevemente, termina de apoyar los dos pies antes de cambiar de zancada. Al preparar el modelo se ajusta también el punto de apoyo de la caja suelta en 2,5 mm. La granjera joven reparte el movimiento de la nuca entre torso, cuello y cabeza para suavizar el borde junto al pañuelo.
+
+Las comparaciones de Windows cubren dos vistas, la salida con caja tras una espera de 160 a 181 ms, una segunda parada de 40 ms y seis gestos y movimientos sin carga. Persiste algo de deslizamiento de las botas. Falta el contraste en Android físico. Los archivos de origen y las reglas de campaña se conservan.
+
+La prueba de idioma del tutorial se limita al ejecutable de campaña C++. El ejecutable de referencia vuelve a compilar. Pasaron las cuatro comprobaciones de compilación de referencia, vista, cara y actuación. Edge abrió y cerró cuatro sesiones y conservó las tres ranuras de prueba.
+
+**Incidencia abierta del día 52.** El guardado del Zenfone reproduce en WebAssembly un bloqueo a 538,827009 s, también al reabrir. El siguiente avance devuelve `Unresolved campaign transition`. Los paquetes 381 y 384 tienen el mismo módulo de simulación. Esta revisión visual no corrige ese fallo.
+
 **382 · Recursos del guardián.** Windows y WebGPU comprueban antes de copiar los archivos que el guardián incluye los seis clips, el gesto de señalar y las posiciones de ambas manos para los efectos de cada hechizo. El lector conserva la compatibilidad con los modelos anteriores.
 
 Los dos conjuntos originales pasaron la comprobación. En cada uno, `node actors/guardian-layout-test.mjs <directorio-de-actores>` detectó 22 variantes alteradas en memoria. Al omitir Despertar, ambos empaquetadores se detuvieron antes de crear el destino.

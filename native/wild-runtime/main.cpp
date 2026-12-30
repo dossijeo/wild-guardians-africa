@@ -609,7 +609,9 @@ int main(int argc, char **argv) {
 #endif
     NightSmoke nightProbe;
     const char *nightPath = nullptr;
+#ifdef WILD_CPP_HOST
     bool smokeEnglish = false;
+#endif
     bool smoke = false;
     bool smokeInput = false, smokeGarden = false, smokeOpening = false, skipOpening = false;
     for (int i = 1; i < argc; ++i) {
@@ -676,8 +678,10 @@ int main(int argc, char **argv) {
         return 1;
     if (smokeInput)
         app.wildMenu.reduced = true;
+#ifdef WILD_CPP_HOST
     if (nightProbe.lesson)
         app.wildMenu.english = smokeEnglish;
+#endif
     if (smokeGarden || smokeOpening || nightPath) {
         try {
             const auto temp = std::filesystem::temp_directory_path() /

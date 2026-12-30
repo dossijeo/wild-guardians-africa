@@ -6,6 +6,12 @@
 #include <string_view>
 
 namespace wild::acting {
+// A gate may open partway through the 180 ms crate lift. Reserve at
+// most the remaining lift time before transferring weight to the stride.
+inline float liftBeforeStride(float start) noexcept {
+    return std::clamp(.18f*(1.f-start),0.f,.052f);
+}
+
 // A finite beat with independently timed attack, hold and return. Zero slope
 // at each join lets animation freeze and resume on any published frame.
 inline float beat(float t, float start, float peak, float release, float end) noexcept {

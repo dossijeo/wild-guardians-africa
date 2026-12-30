@@ -249,7 +249,7 @@ struct CratePoses {
         // Only a pickup needs the lift. With the box already at chest
         // height use the whole approach to transfer weight to the stride.
         constexpr float launch = .129f;
-        const float bend = start>=1.f ? 0.f : .052f;
+        const float bend = liftBeforeStride(start);
         const float t = .17f*(1.f-planted);
         // Lift once. A blocked stride can run back to standing, but it
         // must never reverse the lift or take the crate back to the ground.
@@ -268,7 +268,11 @@ struct CratePoses {
             const float edge=std::min(u,1.f-u);
             const float ramp=edge<.10f ? 5.f*edge*edge : edge-.05f;
             const float mix=u<.5f ? ramp/.9f : 1.f-ramp/.9f;
-            return {rise + riseSteps*loaded,frame,start>=1.f ? mix : ease(u)};
+            // Join the loaded start continuously even when the last
+            // fraction of the lift expires between two publications.
+            const float stride = bend==0 ? mix : bend==.052f ? ease(u) :
+                                 mix + (ease(u)-mix)*(bend/.052f);
+            return {rise + riseSteps*loaded,frame,stride};
         }
         const unsigned index = (frame-carryBase)/loaded;
         const float phase = index == 87 ? float(carryEnd) : index/30.f;
