@@ -45,8 +45,32 @@ export function verifyGuardianBank(bytes) {
   return model;
 }
 
+// The static fallback may take over from the live pose. All six actions
+// must address the same rig, even on species with different sample rates.
+export function verifyAnimalBank(id, bytes) {
+  const model = openActorModel(bytes);
+  assert.equal(model.id, id);
+  assert.equal(model.kind, 'animal');
+  const rig = model.clips.get('Walking')?.bones;
+  assert.ok(rig, id + ' Walking');
+  for (const joint of ['Hips', 'Head', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'])
+    assert.ok(rig.includes(joint), id + ' missing ' + joint);
+  for (const action of ['Walking', 'Running', 'Right_Hand_Sword_Slash', 'Charged_Upward_Slash',
+                        'Weapon_Combo', 'Weapon_Combo_2']) {
+    const clip = model.clips.get(action);
+    const label = id + ' ' + action;
+    assert.ok(clip, label);
+    assert.deepEqual(clip.bones, rig, label + ' joint order');
+    assert.equal(clip.playback, action === 'Walking' || action === 'Running' ? 'loop' : 'once', label);
+    assert.ok(clip.frames > 1 && clip.sampleTimes[0] === 0, label + ' start');
+    assert.ok(clip.duration - clip.sampleTimes.at(-1) < .001, label + ' endpoint');
+  }
+  return model;
+}
+
 export function verifyReleaseBanks(read) {
   for (const id of ['youngMale', 'youngFemale', 'olderMale', 'olderFemale'])
     verifyWorkerBank(id, read(id));
   verifyGuardianBank(read('guardian'));
+  for (const id of ['lion', 'hyena', 'buffalo', 'rhino', 'warthog']) verifyAnimalBank(id, read(id));
 }
