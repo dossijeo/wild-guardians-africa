@@ -384,6 +384,31 @@ void composition() {
         const auto scale = projection.selection.eyeScale[3];
         check(scale > 0 && projection.prepare(view, camera, 2560, 1440, light) &&
               near(projection.selection.eyeScale[3], scale * 2), "physical target controls error budget");
+
+        ActorProjection actors;
+        projection.adapt(actors, view, 1440);
+        const IndexSpan full{0, 300};
+        ActorDetail levels{};
+        levels.cuts[0] = {{1200, 150}, .007f};
+        levels.cuts[1] = {{1800, 60}, .016f};
+        levels.size = 2;
+        auto at = [&](float distance, float size, bool portrait = false) {
+            float placement[] = {0.f, 0.f, 0.f, size};
+            for (int i = 0; i < 3; ++i)
+                placement[i] = view.eyeNight[i] + distance * view.viewForward[i];
+            return actors.select(full, levels, placement, portrait);
+        };
+        check(at(6, 1).count == 300 && at(60, 10).count == 300, "near and enlarged models");
+        check(at(100, 1, true).count == 300 && at(100, 1).offset == 1800, "portrait and distant model");
+        unsigned previous = full.count;
+        bool intermediate = false;
+        for (int i = 1; i <= 100; ++i) {
+            const auto span = at(float(i), 1);
+            check(span.count <= previous, "increasing distance never adds triangles");
+            intermediate |= span.offset == 1200 && span.count == 150;
+            previous = span.count;
+        }
+        check(intermediate && at(6, 1).offset == full.offset, "intermediate cut and return to full detail");
     }
     Recording gpu;
     gpu.guide.model = "guardian";

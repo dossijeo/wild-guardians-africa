@@ -2,12 +2,16 @@
 #include "world-geometry-plan.h"
 #include "world-instances.h"
 #include "world-camera.h"
+#include "actor-detail.h"
 namespace wild::render::visible_plan {
 // Draw and cull against the same camera and physical render target. In
 // particular SDL may rasterize above the logical display resolution.
 struct Projection {
     sun::Matrix vp;
     geometry::View selection;
+    void adapt(ActorProjection &actors, const WorldScene &scene, unsigned height) {
+        actors.update(scene, height);
+    }
 
     bool prepare(WorldScene &scene, const WorldCamera &cam, unsigned width, unsigned height,
                  const Environment &lighting) {

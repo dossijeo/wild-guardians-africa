@@ -12,6 +12,28 @@ for (const id of ['youngMale', 'olderMale', 'youngFemale', 'olderFemale']) {
   verifyWorkerBank(id, bytes);
   const end = 16 + bytes.readUInt32LE(8);
   const original = bytes.toString('utf8', 16, end);
+  // Legacy banks have only the base mesh. In extended banks the additional
+  // index ranges must be disjoint and errors must increase at GPU precision.
+  const mesh = JSON.parse(original).meshes.findIndex(m => m.detail?.length >= 2 && !(m.indexOffset % 16));
+  if (mesh !== -1) {
+    for (const edit of [
+      m => { m.detail[1].indexOffset = m.detail[0].indexOffset; },
+      m => { m.detail[0].indexOffset = m.indexOffset; },
+      m => { m.detail[1].error = m.detail[0].error * (1 + 1e-10); },
+    ]) {
+      const meta = JSON.parse(original);
+      edit(meta.meshes[mesh]);
+      const json = Buffer.from(JSON.stringify(meta));
+      const header = Buffer.alloc(Math.ceil((16 + json.length) / 16) * 16);
+      bytes.copy(header, 0, 0, 8);
+      header.writeUInt32LE(json.length, 8);
+      header.writeUInt32LE(header.length, 12);
+      json.copy(header, 16);
+      const invalid = Buffer.concat([header, bytes.subarray(bytes.readUInt32LE(12))]);
+      assert.throws(() => openActorModel(invalid), /detail/);
+      assert.throws(() => verifyWorkerBank(id, invalid), /detail/);
+    }
+  }
   function altered(edit) {
     const meta = JSON.parse(original);
     for (const clip of meta.clips) edit(clip);

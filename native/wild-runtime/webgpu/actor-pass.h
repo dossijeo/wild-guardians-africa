@@ -34,6 +34,7 @@ class ActorPass {
         std::vector<std::array<WGPUBindGroup, 2>> materialGroups;
         struct Mesh {
             unsigned vo, io, vertices, indices, material, maxJoint;
+            wild::render::ActorDetail detail;
         };
         std::vector<Mesh> meshes;
         ~Model() {
@@ -453,7 +454,7 @@ class ActorPass {
                     return false;
                 const auto maxJoint = unsigned(p.clips.front().bones.size() - 1);
                 m->meshes.push_back({mesh.vertexOffset, mesh.indexOffset, mesh.vertices, mesh.indices,
-                                     mesh.material, maxJoint});
+                                     mesh.material, maxJoint, mesh.detail});
             }
             for (const auto &mat : p.materials) {
                 if (mat.alpha < 0 || mat.alpha > 2)
@@ -636,6 +637,7 @@ class ActorPass {
         return true;
     }
     // Both ranges share the uploaded resources of this command buffer.
+    wild::render::ActorProjection actorProjection;
     bool drawRange(WGPURenderPassEncoder pass, const std::vector<ActorDraw> &draws, size_t first,
                    size_t end, wild::render::MaterialLayers activePasses, const size_t *order = nullptr) {
         if (end > draws.size() || end > slots_.size() || first > end)
@@ -672,9 +674,11 @@ class ActorPass {
                 wgpuRenderPassEncoderSetBindGroup(
                     pass, 3, facial ? slots_[i]->faceScene[blend] : slots_[i]->sceneGroup[blend], 0, nullptr);
                 wgpuRenderPassEncoderSetVertexBuffer(pass, 0, m.vb, mesh.vo, uint64_t(mesh.vertices) * 60);
-                wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, WGPUIndexFormat_Uint32, mesh.io,
-                                                    uint64_t(mesh.indices) * 4);
-                wgpuRenderPassEncoderDrawIndexed(pass, mesh.indices, 1, 0, 0, 0);
+                const auto cut = actorProjection.select({mesh.io, mesh.indices}, mesh.detail, d.pose.placement,
+                                                        facial || d.pose.timing[3] > 0);
+                wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, WGPUIndexFormat_Uint32, cut.offset,
+                                                    uint64_t(cut.count) * 4);
+                wgpuRenderPassEncoderDrawIndexed(pass, cut.count, 1, 0, 0, 0);
             }
         }
         return true;

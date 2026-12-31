@@ -20,7 +20,10 @@ float4 place(float4 sphere, float4 origin, float2 rotation, float stretch, float
 }
 bool tooLarge(float4 sphere, float error, float scale) {
     float nearest = max(length(sphere.xyz - eyeScale.xyz) - sphere.w, .0001);
-    return error * (eyeScale.w * scale) > nearest;
+    // A refinement boundary must use the same sphere on both sides.
+    // The test stays monotone with distance and retains the near threshold.
+    const float ramp = saturate((nearest - 7.5) * (1.0 / 22.5));
+    return error * (eyeScale.w * scale) > nearest * (1.0 + 1.0 * ramp);
 }
 bool selected(uint offset, float4 origin, float4 detail) {
     float2 rotation = float2(cos(detail.x), sin(detail.x));

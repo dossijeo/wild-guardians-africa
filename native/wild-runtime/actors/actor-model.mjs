@@ -35,10 +35,13 @@ export function openActorModel(bytes, {allowAstc = false} = {}) {
     if (!Array.isArray(x) || x.length > max || (!empty && !x.length)) fail(label);
     return x;
   };
-  const region = (offset, length, label) => {
+  const ranges = Array.isArray(doc.meshes) && doc.meshes.some(m => m?.detail != null) ? [] : null;
+  let previousDetailEnd = 0;
+  const region = (offset, length, label, detail = false) => {
     uint(offset, view.byteLength, label);
     uint(length, view.byteLength, label);
     if (length > view.byteLength - offset) fail(label);
+    if (ranges) ranges.push({start:offset, end:offset + length, detail});
   };
   const finite = (x, label) => {
     if (typeof x !== 'number' || !Number.isFinite(x)) fail(label);
@@ -111,6 +114,25 @@ export function openActorModel(bytes, {allowAstc = false} = {}) {
     region(m.indexOffset, ic * 4, 'invalid index range');
     for (let i = 0; i < ic; i++)
       if (view.getUint32(m.indexOffset + i * 4, true) >= vc) fail('index out of range');
+    if (ranges) {
+      if (Object.hasOwn(m, 'blinkOffset')) region(m.blinkOffset, vc * 96, 'invalid blink range');
+      if (Object.hasOwn(m, 'mouthOffset')) region(m.mouthOffset, vc * 24, 'invalid mouth range');
+    }
+    if (Object.hasOwn(m, 'detail')) {
+      let prior = ic, cost = 0;
+      for (const cut of table(m.detail, 3, 'invalid detail')) {
+        const n = uint(cut.indexCount, prior - 1, 'invalid detail indices');
+        const error = Math.fround(finite(cut.error, 'invalid detail error'));
+        if (!n || n % 3 || cut.indexOffset % 16 || cut.indexOffset < previousDetailEnd ||
+            error <= cost || error > 1) fail('invalid detail cut');
+        region(cut.indexOffset, n * 4, 'invalid detail range', true);
+        previousDetailEnd = cut.indexOffset + n * 4;
+        for (let i = 0; i < n; ++i)
+          if (view.getUint32(cut.indexOffset + i * 4, true) >= vc) fail('detail index out of range');
+        prior = n;
+        cost = error;
+      }
+    }
     for (let i = 0; i < vc; i++)
       for (let j = 0; j < 8; j++)
         if (!Number.isFinite(view.getFloat32(m.vertexOffset + i * 60 + j * 4, true)))
@@ -149,6 +171,16 @@ export function openActorModel(bytes, {allowAstc = false} = {}) {
     if (c.matrixCount !== count) fail('invalid matrix count');
     region(c.matricesOffset, count * 64, 'invalid matrix range');
     clips.set(c.name, c);
+  }
+  if (ranges) {
+    // Base data may be shared. Cuts must stay separate from all other data.
+    ranges.sort((a, b) => a.start - b.start);
+    let end = 0, cutEnd = 0;
+    for (const r of ranges) {
+      if (r.start < (r.detail ? end : cutEnd)) fail('overlapping detail range');
+      end = Math.max(end, r.end);
+      if (r.detail) cutEnd = r.end;
+    }
   }
   return {id: doc.id, kind: doc.kind, meshes, materials, textures, clips, view};
 }

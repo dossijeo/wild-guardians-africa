@@ -63,6 +63,7 @@ export function verifyWorkerBank(id, bytes, options) {
   for (const m of model.meshes) {
     reserve(m.vertexOffset, m.vertexCount * 60, m.name);
     reserve(m.indexOffset, m.indexCount * 4, m.name);
+    for (const cut of m.detail ?? []) reserve(cut.indexOffset, cut.indexCount * 4, m.name + '.detail', true);
   }
   for (const [field, stride] of [['mouthOffset', 24], ['blinkOffset', 96]]) {
     const meshes = model.meshes.filter(m => Object.hasOwn(m, field));

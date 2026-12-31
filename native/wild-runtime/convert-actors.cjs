@@ -58,6 +58,7 @@ const actionsFile = add(path.join(publicRoot, 'content/worker-actions.json'));
 for (const name of fs.readdirSync(path.join(__dirname, 'actors')))
   if (name.endsWith('.mjs')) add(path.join(__dirname, 'actors', name));
 add(createRequire(path.join(root, 'package.json')).resolve('meshoptimizer/decoder.cjs'));
+add(createRequire(path.join(root, 'package.json')).resolve('meshoptimizer/simplifier'));
 if (inputsOnly) {
   process.stdout.write(JSON.stringify([...inputs]) + '\n');
 } else {
@@ -75,6 +76,8 @@ async function main() {
   const sharp = requireRoot('sharp');
   sharp.concurrency(1);
   const load = spec => import(pathToFileURL(requireRoot.resolve(spec)).href);
+  const {buildDetail} = await import('./actors/actor-detail.mjs');
+  const {MeshoptSimplifier} = await load('meshoptimizer/simplifier');
   const [{GLTFLoader}, {MeshoptDecoder}] = await Promise.all([
     load('three/addons/loaders/GLTFLoader.js'), load('three/addons/libs/meshopt_decoder.module.js'),
   ]);
@@ -268,6 +271,7 @@ async function main() {
     const includeHoe = workers.includes(p.id);
     if (includeHoe) result = await repair.validatedRepair(p.id, result, bytes, decoder, actions,
         {allowAstc: !!process.env.WILD_ANDROID_ASTC});
+    result = await buildDetail(result, MeshoptSimplifier);
     // Staged games can hard-link the previous file. Replace the entry, never truncate it.
     const dest = path.join(output, p.id + '.wga');
     const tmp = dest + '.' + process.pid + '.tmp';

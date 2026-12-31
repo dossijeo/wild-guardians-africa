@@ -1354,6 +1354,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],
                  float(time), screen->bounds, screen->current.lamps, screen->shadowsReady ? screen->sun.x : nullptr}))
             return 0;
+        projection.adapt(screen->actors.pass.actorProjection, scene, height);
     } else if (!wild::setWorldView(scene, x, y, z, width, height))
         return 0;
     const auto *world = screen->terrainReady ? &projection : nullptr;

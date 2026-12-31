@@ -3,6 +3,7 @@
 #include <json.hpp>
 #include "guardian-rig.h"
 #include "block-texture.h"
+#include "actor-detail.h"
 #include "resources/layout.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-bank.h"
@@ -76,6 +77,7 @@ struct ActorMesh {
     Uint32 blinkOffset = 0; // byte offset after the animation palettes, zero for ordinary meshes
     Uint32 mouthOffset = 0;
     std::array<float, 16> bind{}, inverse{};
+    wild::render::ActorDetail detail;
 };
 struct ActorClip {
     std::string name;
@@ -197,9 +199,15 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
         auto json = nlohmann::json::parse(bytes + 16, bytes + 16 + jsonSize);
         if (json.at("id").get<std::string>() != model)
             throw std::runtime_error("Identidad WGA no coincide");
-        auto region = [&](uint64_t off, uint64_t len) -> const uint8_t * {
+        const auto &meshes = json.at("meshes");
+        const bool hasDetail = std::any_of(meshes.begin(), meshes.end(),
+            [](const auto &m) { return m.contains("detail"); });
+        struct Range { uint64_t begin, end; bool detail; };
+        std::vector<Range> ranges;
+        auto region = [&](uint64_t off, uint64_t len, bool detail = false) -> const uint8_t * {
             if (off > length - payload || len > length - payload - off)
                 throw std::runtime_error("Rango WGA inválido");
+            if (hasDetail) ranges.push_back({off, off + len, detail});
             return bytes + payload + size_t(off);
         };
         auto matrix = [](const nlohmann::json &v) {
@@ -310,6 +318,40 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
         }
         if (p.meshes.empty() || p.meshes.size() > 1024)
             throw std::runtime_error("Mallas WGA ausentes");
+        // LashChart and other readers index the first N slices by mesh number.
+        // Keep those slices stable. Coarse ranges follow all base meshes.
+        uint64_t previousEnd = 0;
+        for (size_t i = 0; i < p.meshes.size(); ++i) {
+            const auto &item = json.at("meshes").at(i);
+            if (!item.contains("detail")) continue;
+            auto &m = p.meshes[i];
+            const auto &levels = item.at("detail");
+            if (!levels.is_array() || levels.empty() || levels.size() > m.detail.cuts.size())
+                throw std::runtime_error("Niveles WGA inválidos");
+            uint64_t prior = m.indices;
+            float cost = 0;
+            for (const auto &level : levels) {
+                if (!level.at("indexCount").is_number_unsigned() || !level.at("indexOffset").is_number_unsigned())
+                    throw std::runtime_error("Formato de nivel WGA inválido");
+                const auto n = level.at("indexCount").get<uint64_t>();
+                const auto pos = level.at("indexOffset").get<uint64_t>();
+                const auto errorMetric = level.at("error").get<float>();
+                if (!n || n >= prior || n % 3 || pos % 16 || pos < previousEnd ||
+                    !(errorMetric > cost && errorMetric <= 1))
+                    throw std::runtime_error("Corte WGA inválido");
+                const auto *data = region(pos, n * 4, true);
+                for (uint64_t k = 0; k < n; ++k) {
+                    uint32_t index;
+                    std::memcpy(&index, data + k * 4, 4);
+                    if (index >= m.vertices) throw std::runtime_error("Índice de nivel WGA inválido");
+                }
+                m.detail.cuts[m.detail.size++] = {{Uint32(source.indices.bytes), Uint32(n)}, errorMetric};
+                source.indices.append(data, size_t(n * 4));
+                prior = n;
+                cost = errorMetric;
+                previousEnd = pos + n * 4;
+            }
+        }
         for (const auto &item : json.at("clips")) {
             ActorClip c;
             c.name = item.at("name").get<std::string>();
@@ -490,6 +532,18 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
         if (mass > 0) {
             for (int axis = 0; axis < 3; ++axis) p.neckPivot[axis] = float(centre[axis] / mass);
             p.neckPivot[3] = 1;
+        }
+        // Old base ranges may share data. A detail cut must own its index bytes.
+        if (hasDetail) {
+            std::sort(ranges.begin(), ranges.end(),
+                      [](const Range &a, const Range &b) { return a.begin < b.begin; });
+            uint64_t end = 0, cutEnd = 0;
+            for (const auto &r : ranges) {
+                if (r.begin < (r.detail ? end : cutEnd))
+                    throw std::runtime_error("Solapamiento de nivel WGA");
+                end = std::max(end, r.end);
+                if (r.detail) cutEnd = r.end;
+            }
         }
         upload = std::move(source);
         out = std::move(p);

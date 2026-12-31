@@ -662,6 +662,7 @@ struct CameraBuffers {
 };
 
 struct WorldRenderer::Impl {
+    wild::render::ActorProjection actorProjection;
     wild::geometry::Selection selection;
     uint64_t geometryLimit = 64ull << 20;
     std::vector<Sector> sectors;
@@ -2860,8 +2861,10 @@ bool WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
 #endif
                 SDL_PushGPUVertexUniformData(cmd, 1, &draw.pose, sizeof(draw.pose));
                 SDL_PushGPUFragmentUniformData(cmd, 1, &draw.material, sizeof(draw.material));
+                const auto cut = actorProjection.select({mesh.indexOffset, mesh.indices}, mesh.detail,
+                                                        draw.pose.placement, portrait || draw.face);
                 SDL_GPUBufferBinding vb{asset.vertices, mesh.vertexOffset},
-                    ib{asset.indices, mesh.indexOffset};
+                    ib{asset.indices, cut.offset};
                 SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
                 SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
                 SDL_GPUTextureSamplerBinding textures[] = {
@@ -2872,7 +2875,7 @@ bool WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                     {asset.images[size_t(mat.normal)].linear, clampSampler},
                     {asset.images[size_t(mat.metallicRoughness)].linear, clampSampler}};
                 SDL_BindGPUFragmentSamplers(pass, 0, textures, 6);
-                SDL_DrawGPUIndexedPrimitives(pass, mesh.indices, 1, 0, 0, 0);
+                SDL_DrawGPUIndexedPrimitives(pass, cut.count, 1, 0, 0, 0);
             });
 #ifdef WILD_GUARDIAN_FACE_BANK
             if (talking)
@@ -2950,6 +2953,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
     auto &visible = p.visibleInstances;
     const wild::render::CropPulses pulses(p.effectMesh.effects());
+    projection.adapt(p.actorProjection, scene, h);
     const auto &view = projection.selection;
     const auto &vp = projection.vp;
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
