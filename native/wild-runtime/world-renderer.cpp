@@ -1212,13 +1212,14 @@ bool WorldRenderer::Impl::pipelines() {
                   *sceneryVS = createShader(gpu, "virtualSceneryVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1),
                   *virtualVS = createShader(gpu, "virtualPropVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1),
                   *propPS = createShader(gpu, "propPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
+                  *cropPS = createShader(gpu, "cropPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *waterPS = createShader(gpu, "waterPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
                   *sunPS = createShader(gpu, "sunPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
                   *resetPS = createShader(gpu, "resetSunPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *shadowVS = createShader(gpu, "shadowVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *shadowPS = createShader(gpu, "shadowPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    if (fullVS && skyPS && terrainVS && terrainPS && propVS && sceneryVS && virtualVS && propPS &&
+    if (fullVS && skyPS && terrainVS && terrainPS && propVS && sceneryVS && virtualVS && propPS && cropPS &&
         waterPS && sunPS && shadowVS &&
         shadowPS && screenPS && resetPS) {
         auto backdrop = wild::sky::description(format);
@@ -1258,6 +1259,7 @@ bool WorldRenderer::Impl::pipelines() {
         objects.info.fragment_shader = propPS;
         props = wild::gpu::createPipeline(gpu, &objects.info);
         objects.info.vertex_shader = virtualVS;
+        objects.info.fragment_shader = cropPS;
         cropProps = wild::gpu::createPipeline(gpu, &objects.info);
         p.depth_stencil_state.enable_depth_write = true;
         out.blend_state = {};
@@ -1295,6 +1297,8 @@ bool WorldRenderer::Impl::pipelines() {
         SDL_ReleaseGPUShader(gpu, sceneryVS);
     if (virtualVS)
         SDL_ReleaseGPUShader(gpu, virtualVS);
+    if (cropPS)
+        SDL_ReleaseGPUShader(gpu, cropPS);
     if (propPS)
         SDL_ReleaseGPUShader(gpu, propPS);
     if (waterPS)
@@ -2955,6 +2959,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     const wild::render::CropPulses pulses(p.effectMesh.effects());
     projection.adapt(p.actorProjection, scene, h);
     const auto &view = projection.selection;
+    wild::render::visible_plan::lightBands(scene);
     const auto &vp = projection.vp;
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
         p.worldActors, pulses, p.meadow, elapsed, p.instanceCapacity, visible, p.batches, p.visibleActors,

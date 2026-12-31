@@ -498,7 +498,16 @@ float3 surfaceLight(float3 color,float3 normal,float3 world){
  // La rama uniforme evita el bucle y las lecturas cuando es de día.
  [branch] if(eyeNight.w>0.001){
   float warmth=0;
-  [loop] for(int j=0;j<12;j++){
+  uint bits=4095u;
+  [branch] if(fogColor.w<0){
+   float2 origin=eyeNight.xz+16*viewForward.xz;
+   uint2 cell=uint2(clamp(floor((world.xz-origin)/12)+2,0,3));
+   uint4 masks=uint4(viewForward.w,viewRight.w,viewUp.w,-1-fogColor.w);
+   bits=masks[cell.x]&(masks[cell.y]>>12);
+  }
+  [loop] while(bits!=0u){
+   uint j=firstbitlow(bits);
+   bits&=bits-1u;
    float4 light=entranceLights[j];
    if(light.w>0){
     float3 delta=light.xyz-world;float d2=dot(delta,delta);
@@ -546,6 +555,14 @@ float4 terrainPS(Out i):SV_Target{float3 textureColor=map.Sample(smp,i.uv).rgb;
  }
  float3 c=lerp(field,trail,wear)*actorShade(i.world.xz);
  return float4(saturate(lighting(c,i.normal,i.world,i.p.xy)),1);}
+float4 propColor(Out i,bool front,float4 c){
+ if(i.context.x<0)c.rgb+=(i.context.x < -1.5 ? float3(.29,.12,.36) : float3(.17,.31,.06))*i.context.y;
+ return float4(saturate(lighting(c.rgb,i.normal*(front?1:-1),i.world,i.p.xy)),c.a);}
+// The crop atlas is verified opaque when the library is built. Keep this
+// entry free of discard so that hidden samples can fail depth before shading.
+float4 cropPS(Out i,bool front:SV_IsFrontFace):SV_Target{
+ return propColor(i,front,map.Sample(smp,i.uv));
+}
 float4 propPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp,i.uv);
  if(i.context.x>0){
     float3 pigment=i.color*actorShade(i.world.xz)*float3(.88,.90,.94);
@@ -553,8 +570,7 @@ float4 propPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp
     return float4(saturate(lighting(pigment,i.normal,i.world,i.p.xy)),1);
  }
  clip(c.a-.15);
- if(i.context.x<0)c.rgb+=(i.context.x < -1.5 ? float3(.29,.12,.36) : float3(.17,.31,.06))*i.context.y;
- return float4(saturate(lighting(c.rgb,i.normal*(front?1:-1),i.world,i.p.xy)),c.a);}
+ return propColor(i,front,c);}
 float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float4 tex=map.Sample(smp,i.uv)*actorFactor*i.color;
  float3 sampled=detailA.Sample(detailSamplerA,i.uv).xyz*2-1;

@@ -649,8 +649,46 @@ void composition() {
     check(!prepareItems(items, lamps, [](const auto &, const auto &) { return true; }),
           "reject invalid stretch before publishing");
 }
+static void lightBandTest() {
+    wild::WorldScene scene{};
+    scene.eyeNight[0] = -73.3f;
+    scene.eyeNight[2] = 90.75f;
+    scene.viewForward[0] = .25f;
+    scene.viewForward[2] = -.75f;
+    const auto cx = scene.eyeNight[0]+16.f*scene.viewForward[0];
+    const auto cz = scene.eyeNight[2]+16.f*scene.viewForward[2];
+    auto mask = [&](float x, float z) {
+        auto slot = [](float d) { return std::clamp(int(std::floor(d/12.f))+2,0,3); };
+        unsigned m[] = {unsigned(scene.viewForward[3]),unsigned(scene.viewRight[3]),
+                        unsigned(scene.viewUp[3]),unsigned(-1.f-scene.fog[3])};
+        return m[slot(x-cx)] & (m[slot(z-cz)] >> 12);
+    };
+    wild::render::visible_plan::lightBands(scene);
+    check(mask(cx,cz)==0 && scene.fog[3]==-1.f, "empty local lights");
+    for (int j=0; j<12; ++j) {
+        auto *p = scene.lamps + 4*j;
+        p[0]=cx+30; p[2]=cz+30; p[3]=1;
+    }
+    wild::render::visible_plan::lightBands(scene);
+    check(mask(cx+30,cz+30)==4095 && mask(cx,cz)==0 && scene.fog[3]==-16777216.f,
+          "packed 24-bit lamp masks");
+    for (int k=-40;k<=40;++k) {
+        for (int j=0;j<12;++j) {
+            auto *p=scene.lamps+4*j;
+            p[0]=cx+k+j*.33f; p[2]=cz-k+j*.27f; p[3]=j==7?0.f:.25f;
+        }
+        wild::render::visible_plan::lightBands(scene);
+        for (int j=0;j<12;++j) {
+            const auto *p=scene.lamps+4*j;
+            for (float dx : {-8.f,-4.f,.001f,4.f,8.f})
+                for (float dz : {-8.f,-4.f,0.f,4.f,8.f})
+                    check(bool(mask(p[0]+dx,p[2]+dz)&(1u<<j)) == (j!=7), "light on a band edge");
+        }
+    }
+}
 int main() {
     try {
+        lightBandTest();
         propPages();
         groundEdges();
         contactPages();

@@ -156,6 +156,11 @@ async function main(){
   await glbMesh(cg,primitives[0],`crop:${node.extras.crop}:${node.extras.stage}`,crop.url);
  }
  if(meshes.length!==40)throw Error('Expected 40 original crop stages, got '+meshes.length);
+ // cropPS omits the alpha test. Reject incompatible source art before packing it.
+ for(const id of new Set(meshes.map(m=>m.textureId))){
+  const {data}=textures[id];
+  for(let i=3;i<data.length;i+=4)if(data[i]!==255)throw Error('Opaque crop albedo required for cropPS');
+ }
  for(const b of buildings){const g=glb(b.url);if(g.doc.meshes?.length!==1||g.doc.meshes[0].primitives.length!==1)throw Error('Unsupported building '+b.culture);await glbMesh(g,g.doc.meshes[0].primitives[0],`house:${b.culture}`,b.url);}
  const wallTexture=await texture(walls.texture,fs.readFileSync(asset(walls.texture)));
  function binary(ref){if(ref?.encoding!=='external-binary'||!ref.url)throw Error('Unsupported wall binary');return fs.readFileSync(asset(ref.url));}

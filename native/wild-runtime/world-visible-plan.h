@@ -23,6 +23,33 @@ struct Projection {
     }
 };
 
+// Four bands per horizontal axis, with unbounded outer bands. Each float
+// contains two exact 12-bit masks. Intersection at the receiver preserves
+// the original lamp order, even while individual lights fade at dusk.
+inline void lightBands(WorldScene &scene) {
+    unsigned masks[4]{};
+    for (unsigned j = 0; j < 12; ++j) {
+        const auto *lamp = scene.lamps + 4*j;
+        if (!(lamp[3] > 0)) continue;
+        for (unsigned axis : {0u, 2u}) {
+            const float origin = scene.eyeNight[axis] + 16.f*scene.viewForward[axis];
+            const float delta = lamp[axis] - origin;
+            // Smooth falloff is zero at 8 m. Pad the bounds for roundoff.
+            const float low = delta - 8.125f, high = delta + 8.125f;
+            const auto bit = 1u << (j + (axis ? 12 : 0));
+            if (low <= -12.f) masks[0] |= bit;
+            if (low <= 0.f && high >= -12.f) masks[1] |= bit;
+            if (low <= 12.f && high >= 0.f) masks[2] |= bit;
+            if (high >= 12.f) masks[3] |= bit;
+        }
+    }
+    scene.viewForward[3] = float(masks[0]);
+    scene.viewRight[3] = float(masks[1]);
+    scene.viewUp[3] = float(masks[2]);
+    // Negative marks a prepared list. A default zero retains the full loop.
+    scene.fog[3] = -1.f - float(masks[3]);
+}
+
 struct Boundaries {
     size_t contactStart;
     uint32_t contacts;
