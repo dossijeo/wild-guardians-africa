@@ -855,3 +855,31 @@ ShadowOut residentShadowVS(uint id:TEXCOORD0, uint v:SV_VertexID) {
 }
 float4 shadowPS(ShadowOut i):SV_Target{float r=dot(i.uv,i.uv);return float4(.10,.075,.045,.28*exp(-r*2.7)*(1-smoothstep(.7,1,r)));}
 float4 screenPS(FullOut i):SV_Target{return map.Sample(smp,i.uv);}
+
+// Separable Catmull-Rom. Merge the two inner taps on each axis in the
+// sampler. Omit the four small corner products and normalize for unit DC gain.
+// The dimensions are those of the scene texture, before drawing the UI.
+float4 spatialPS(FullOut i) : SV_Target {
+    const float2 extent = eyeNight.xy;
+    const float2 pixel = i.uv * extent - .5;
+    const float2 base = floor(pixel);
+    const float2 f = pixel - base;
+    const float2 low = -.5 * f * (1 - f) * (1 - f);
+    const float2 high = -.5 * f * f * (1 - f);
+    const float2 center = 1 - low - high;
+    const float2 inner = f * (.5 + f * (2 - 1.5 * f));
+    const float2 middle = (base + .5 + inner / center) / extent;
+    const float2 before = (base - .5) / extent;
+    const float2 after = (base + 2.5) / extent;
+    const float4 c = map.SampleLevel(smp, middle, 0);
+    const float4 l = map.SampleLevel(smp, float2(before.x, middle.y), 0);
+    const float4 r = map.SampleLevel(smp, float2(after.x, middle.y), 0);
+    const float4 t = map.SampleLevel(smp, float2(middle.x, before.y), 0);
+    const float4 b = map.SampleLevel(smp, float2(middle.x, after.y), 0);
+    const float weight = center.x * center.y;
+    const float total = weight + center.y * (low.x + high.x) + center.x * (low.y + high.y);
+    const float4 filtered = (weight*c + center.y * (low.x*l + high.x*r)
+                              + center.x * (low.y*t + high.y*b)) / total;
+    // Keep every channel within the range of the five source samples.
+    return clamp(filtered, min(c,min(min(l,r),min(t,b))), max(c,max(max(l,r),max(t,b))));
+}

@@ -262,11 +262,13 @@ class AndroidSession {
     void open(SDL_GPUDevice *gpu, SDL_GPUTextureFormat target, int, int) {
         device = gpu;
         format = target;
+        menu.supportsReducedResolution = true;
+        menu.reducedResolution = true;
         const char *path = SDL_GetAndroidInternalStoragePath();
         if (!path) throw std::runtime_error(SDL_GetError());
         profile.root = std::filesystem::u8path(path) / "campaign";
         try {
-            profile.read().apply(menu);
+            profile.read(menu.reducedResolution).apply(menu);
         } catch (const std::exception &error) {
             SDL_Log("Wild settings ignored: %s", error.what());
         }

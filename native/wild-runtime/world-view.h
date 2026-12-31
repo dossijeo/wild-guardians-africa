@@ -775,7 +775,8 @@ class WorldView {
         if (!renderer.update(actors, frame->night, itemsChanged ? &frame->items : nullptr, rows))
             return false;
         itemsChanged = false;
-        if (!renderer.prepare(cmd, camera, pixelWidth, pixelHeight, card.graphics.reduced ? 0.f : elapsed, display ? display : palettes))
+        if (!renderer.prepare(cmd, camera, pixelWidth, pixelHeight, card.graphics.reduced ? 0.f : elapsed,
+                              display ? display : palettes, menu.supportsReducedResolution && card.graphics.reducedResolution))
             return false;
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.accepted(palettes);

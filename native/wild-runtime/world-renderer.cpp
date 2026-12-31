@@ -744,6 +744,8 @@ struct WorldRenderer::Impl {
     size_t bedTexture = 0;
     float bedLow = 0, bedSpan = 0;
     SDL_GPUGraphicsPipeline *resetSun = nullptr;
+    SDL_GPUGraphicsPipeline *spatial = nullptr;
+    bool useSpatial = false;
     SDL_GPUGraphicsPipeline *sky = nullptr, *terrain = nullptr, *props = nullptr, *cropProps = nullptr, *water = nullptr,
                             *sunPipeline = nullptr, *shadows = nullptr, *screen = nullptr;
     std::vector<Mesh> meshes;
@@ -1282,6 +1284,15 @@ bool WorldRenderer::Impl::pipelines() {
         p.depth_stencil_state = {};
         wild::gpu::presentationTarget(gpu, p);
         screen = wild::gpu::createPipeline(gpu, &p);
+#ifdef __ANDROID__
+        if (auto *filter = createShader(gpu, "spatialPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1)) {
+            p.fragment_shader = filter;
+            spatial = wild::gpu::createPipeline(gpu, &p);
+            SDL_ReleaseGPUShader(gpu, filter);
+        }
+        if (!spatial)
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "World upsampling unavailable, keeping native resolution");
+#endif
     }
     if (fullVS)
         SDL_ReleaseGPUShader(gpu, fullVS);
@@ -1493,6 +1504,8 @@ void WorldRenderer::Impl::destroy() {
         SDL_ReleaseGPUGraphicsPipeline(gpu, water);
     if (shadows)
         SDL_ReleaseGPUGraphicsPipeline(gpu, shadows);
+    if (spatial)
+        SDL_ReleaseGPUGraphicsPipeline(gpu, spatial);
     if (screen)
         SDL_ReleaseGPUGraphicsPipeline(gpu, screen);
     if (sunPipeline)
@@ -2920,7 +2933,7 @@ void WorldRenderer::release() {
 }
 
 bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, int w, int h, float elapsed,
-                            const wild::motion::PaletteBatch *poses) {
+                            const wild::motion::PaletteBatch *poses, bool reducedResolution) {
     if (!impl || !impl->loaded || !cmd || w <= 0 || h <= 0 || !finite(elapsed) || !finite(cam.x) ||
         !finite(cam.y) || !finite(cam.z) || !finite(cam.yaw) || !finite(cam.pitch) || !finite(cam.distance) ||
         cam.distance <= 0) {
@@ -2929,9 +2942,14 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     auto &p = *impl;
     const int displayWidth = w, displayHeight = h;
-    // Supersample the fine geometry of the blades, roof trim and characters.
-    // Resolve through the existing linear composite before drawing the HUD.
-    if (w <= 1440 && h <= 1440 && uint64_t(w) * h <= 1050000) {
+    // Scale only the world targets. Keep the output viewport and HUD in display pixels.
+    const bool scaleWorld = reducedResolution && p.spatial && w >= 5 && h >= 5;
+    p.useSpatial = scaleWorld;
+    if (scaleWorld) {
+        w = int(uint64_t(w) * 4 / 5);
+        h = int(uint64_t(h) * 4 / 5);
+    } else if (w <= 1440 && h <= 1440 && uint64_t(w) * h <= 1050000) {
+        // Supersample the fine geometry of the blades, roof trim and characters.
         w *= 2;
         h *= 2;
     }
@@ -2949,15 +2967,21 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     wild::render::visible_plan::Projection projection;
     wild::WorldScene scene{};
-    if (!projection.prepare(scene, cam, w, h, {unsigned(p.biome), p.waterSeed, p.bedLow, p.bedSpan,
+    if (!projection.prepare(scene, cam, scaleWorld ? displayWidth : w, scaleWorld ? displayHeight : h,
+                            {unsigned(p.biome), p.waterSeed, p.bedLow, p.bedSpan,
                                                p.night, elapsed, p.bounds, p.lamps, p.sunVP.x})) {
         error = "Invalid world view";
         return false;
     }
+    // Keep projection and visibility at output size, but index the actual render target.
+    if (scaleWorld) {
+        scene.visual[2] = float(w);
+        scene.visual[3] = float(h);
+    }
     V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
     auto &visible = p.visibleInstances;
     const wild::render::CropPulses pulses(p.effectMesh.effects());
-    projection.adapt(p.actorProjection, scene, h);
+    projection.adapt(p.actorProjection, scene, scaleWorld ? displayHeight : h);
     const auto &view = projection.selection;
     wild::render::visible_plan::lightBands(scene);
     const auto &vp = projection.vp;
@@ -3152,7 +3176,11 @@ bool WorldRenderer::photograph(SlotPhoto &photo) const {
 void WorldRenderer::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int, int) {
     if (!impl || !impl->prepared || !cmd || !pass)
         return;
-    SDL_BindGPUGraphicsPipeline(pass, impl->screen);
+    SDL_BindGPUGraphicsPipeline(pass, impl->useSpatial ? impl->spatial : impl->screen);
+    if (impl->useSpatial) {
+        const float extent[4] = {float(impl->width), float(impl->height), 0.f, 0.f};
+        SDL_PushGPUFragmentUniformData(cmd, 0, extent, sizeof(extent));
+    }
     SDL_GPUTextureSamplerBinding image{impl->color, impl->clampSampler};
     SDL_BindGPUFragmentSamplers(pass, 0, &image, 1);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);

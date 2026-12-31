@@ -19,6 +19,7 @@ struct WildMenu {
     friend struct MenuInspection;
     int fieldRate = 2;
     bool fieldHold = false;
+    bool supportsReducedResolution = false, reducedResolution = false;
     bool quit = false, fireflies = true, reduced = false;
     float sun = 1.f, glow = 1.f;
     bool english = false, musicOn = true, compactHome = false;
@@ -502,6 +503,13 @@ struct WildMenu {
                  : pressed == c.id ? 0xc0ad8fff
                                    : 0xffffffff);
         highlight(u, c);
+        if (c.id == "resolution" && supportsReducedResolution) {
+            const auto split = c.label.find('\n');
+            const float size = std::min(19.f, c.h * .34f), x = c.x + c.w * .5f;
+            u.text(c.label.substr(0, split), x, c.y + c.h * .32f, size, c.w * .88f, 0xfff4d2ff, false);
+            line(u, c.label.substr(split + 1), x, c.y + c.h * .71f, size * .9f, c.w * .88f);
+            return;
+        }
         if (c.id.rfind("load-", 0) == 0) {
             const auto split = c.label.find('\n');
             const std::string key = "save-" + c.id.substr(5);
@@ -666,6 +674,10 @@ struct WildMenu {
                     const char *en[] = {"Very low", "Low", "Medium", "High"};
                     label = std::string(tr("Calidad del juego", "Game quality")) + "  ·  " +
                             (english ? en[std::clamp(quality, 0, 3)] : es[std::clamp(quality, 0, 3)]);
+                } else if (id == "resolution" && supportsReducedResolution) {
+                    label = std::string("Wild Super Resolution\n") +
+                            tr("(+20% performance boost)", "(+20% performance boost)") +
+                            "  ·  " + (reducedResolution ? tr("Sí", "On") : tr("No", "Off"));
                 } else if (id == "resolution") {
                     const char *es[] = {"Según calidad", "Ahorro", "Ahorro alto", "Ahorro máximo"};
                     const char *en[] = {"Match quality", "Economy", "High saving", "Maximum saving"};
@@ -1003,6 +1015,8 @@ struct WildMenu {
                 adjust(id.substr(0, cut), id.substr(cut) == "-minus" ? -.1f : .1f);
             } else if (id == "quality")
                 quality = (quality + 1) % 4;
+            else if (id == "resolution" && supportsReducedResolution)
+                reducedResolution = !reducedResolution;
             else if (id == "resolution")
                 resolution = (resolution + 1) % 4;
             else if (id == "sound")
