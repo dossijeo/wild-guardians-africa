@@ -1215,7 +1215,7 @@ class BeastLinks {
                 else
                     active[i]->span = 0;
             }
-            if (!staging.appendPalette(input->id(i), input->origin(i), data, input->count(i)))
+            if (!staging.appendPalette(input->id(i), input->origin(i), data, input->count(i), input->contact(i)))
                 return input;
         }
         return &staging;

@@ -25,6 +25,8 @@ class RecoveryInstance {
         const auto pose = player_.view();
         if (!evaluate(pose))
             return fail();
+        const auto &hip = matrices_[ground_.hipNode()].v;
+        standingHip_ = {hip[12], hip[14]};
         fitted_ = &fitted;
         state_ = State::falling;
         view_ = pose;
@@ -58,7 +60,8 @@ class RecoveryInstance {
         return beginGround(surface, context);
     }
     bool riseStep(animation::Surface surface, void *context,
-                  const RiseContacts *contacts = nullptr, unsigned steps = 1) noexcept {
+                  const RiseContacts *contacts = nullptr, unsigned steps = 1,
+                  animation::RecoveryEntry path = animation::RecoveryEntry::authored) noexcept {
         view_ = {};
         // Retry a failed initial sample with beginRise(), never consume a tick for age zero.
         if (state_ != State::rising || !surface || !steps || steps > knockdown::riseTicks - unsigned(tick_) ||
@@ -66,7 +69,8 @@ class RecoveryInstance {
             return false;
         const int next = tick_ + int(steps);
         const double age = double(next) / physics::FixedStep::hz;
-        if (!player_.sampleRise(age) || !ground_.sample(player_.view(), age, surface, context, contacts))
+        if (!player_.sampleRise(age, path) ||
+            !ground_.sample(player_.view(), age, surface, context, contacts))
             return false;
         tick_ = next;
         view_ = ground_.view();
@@ -74,6 +78,13 @@ class RecoveryInstance {
     }
     const physics::ContactResult *contacts() const noexcept {
         return view_.bones && state_ == State::rising ? ground_.contacts() : nullptr;
+    }
+    // World-space XZ relative to the standing pose, using the exact
+    // matrices already evaluated for skinning, including terrain correction.
+    std::array<float, 2> contactShift() const noexcept {
+        if (!view_.bones) return {};
+        const auto &hip = (state_ == State::rising ? ground_.hipMatrix() : matrices_[ground_.hipNode()]).v;
+        return {float(hip[12] - standingHip_[0]), float(hip[14] - standingHip_[1])};
     }
     const physics::FallRest &rest() const noexcept { return rest_; }
     PoseView view() const noexcept { return view_; }
@@ -126,6 +137,7 @@ class RecoveryInstance {
     physics::FallRest rest_{};
     const physics::FittedLaunch *fitted_ = nullptr;
     PoseView view_{};
+    std::array<double, 2> standingHip_{};
     int tick_ = 0;
     State state_ = State::empty;
 };

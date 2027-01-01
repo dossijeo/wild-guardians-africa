@@ -11,6 +11,8 @@ struct RecoveryClip {
 };
 RecoveryClip readRecovery(const std::string &manifestJson, const std::uint8_t *bytes, std::size_t size,
                           const std::string &species, const std::vector<std::string> &boneNames);
+enum class RecoveryEntry { authored, brace };
 bool sampleRecovery(const RecoveryClip &, double age, const motion::Transform *standing,
-                    const motion::Transform *fallen, motion::Transform *out, std::size_t count) noexcept;
+                    const motion::Transform *fallen, motion::Transform *out, std::size_t count,
+                    RecoveryEntry path = RecoveryEntry::authored) noexcept;
 } // namespace wild::animation

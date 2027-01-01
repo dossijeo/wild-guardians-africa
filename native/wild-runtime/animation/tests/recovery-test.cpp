@@ -88,6 +88,19 @@ int main() {
     check(sampleRecovery(clip, 2.2, standing, fallen, out, 1) && near(out->v[0], 9) &&
               near(std::abs(out->v[4]), std::sqrt(.5)),
           "shared timeline interpolation");
+    auto brace = [&](double age) {
+        return sampleRecovery(clip, age, standing, fallen, out, 1, RecoveryEntry::brace);
+    };
+    check(brace(0) && near(out->v[0], -2), "brace starts at the physical pose");
+    check(brace(.95) && near(out->v[0], 9.2), "brace bypasses the supine key");
+    double prior = -2;
+    for (int tick = 0; tick <= 243; ++tick) {
+        check(brace(tick / 60.) && out->v[0] >= prior - 1e-6 && out->v[0] - prior < .31,
+              "continuous forward recovery");
+        prior = out->v[0];
+    }
+    check(near(prior, 10) && near(std::abs(out->v[6]), 1), "brace returns to standing");
+    check(brace(.475) && near(out->v[0], 3.6), "direct seek preserves half entry");
     if (failures)
         std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures ? 1 : 0;

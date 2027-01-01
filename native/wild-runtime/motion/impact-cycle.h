@@ -71,7 +71,8 @@ class ImpactCycle {
                 }
             } else {
                 ++riseSteps;
-                if (ticks_ + 1 == finalTick && !recovery_.riseStep(surface, context, nullptr, riseSteps)) {
+                if (ticks_ + 1 == finalTick &&
+                    !recovery_.riseStep(surface, context, nullptr, riseSteps, animation::RecoveryEntry::brace)) {
                     ok = false;
                     return false;
                 }
@@ -87,6 +88,7 @@ class ImpactCycle {
         }
         return true;
     }
+    auto contactShift() const noexcept { return recovery_.contactShift(); }
     const physics::FallRest &rest() const noexcept { return recovery_.rest(); }
     std::uint64_t ticks() const noexcept { return ticks_; }
     std::uint64_t pending() const noexcept { return clock_.pending(); }

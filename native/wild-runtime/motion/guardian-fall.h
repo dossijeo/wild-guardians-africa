@@ -66,6 +66,7 @@ class GuardianFall {
           key(hit.key) {
         valid_ = start(hit, sampler, heading, surface, context, frame);
     }
+    auto contactShift() const noexcept { return cycle_.contactShift(); }
     ActorPalette sample(double seconds, animation::Surface surface, void *context) {
         if (!valid_) return {};
         // The input is simulation time, never frame count or wall time. A

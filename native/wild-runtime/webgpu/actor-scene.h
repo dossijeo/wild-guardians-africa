@@ -156,7 +156,7 @@ class ActorScene {
                 (actor.motionId ? sampled_ : physical_) += unsigned(draws_.size() - start);
 #endif
             ActorContact disk{};
-            wild::render::actorContact(actor, surface, disk);
+            wild::render::actorContact(actor, surface, disk, palettes.batch);
             if (draws_.size() > start)
                 ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk, prepared.passes});
             return true;

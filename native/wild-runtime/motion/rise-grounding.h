@@ -97,6 +97,8 @@ class RiseGrounding {
         bound_ = false;
         peerOffset_ = {};
     }
+    std::size_t hipNode() const noexcept { return node_; }
+    const Matrix &hipMatrix() const noexcept { return world_[node_]; }
     const ClothBinding &cloth() const noexcept { return cloth_; }
     const physics::ContactResult *contacts() const noexcept { return view_.bones ? &contact_ : nullptr; }
     PoseView view() const noexcept { return view_; }

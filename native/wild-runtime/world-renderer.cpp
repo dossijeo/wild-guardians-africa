@@ -2988,7 +2988,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
         p.worldActors, pulses, p.meadow, elapsed, p.instanceCapacity, visible, p.batches, p.visibleActors,
         [&](const WorldActor &actor, Instance &disk) {
-            return wild::render::actorContact(actor, p.defenseTerrain, disk);
+            return wild::render::actorContact(actor, p.defenseTerrain, disk, poses);
         });
     const auto contacts = limits.contacts;
     p.visibleCount = Uint32(visible.size());

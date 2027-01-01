@@ -52,7 +52,8 @@ bool slerp(const double *a, const double *b, double t, double *out) noexcept {
 }
 } // namespace
 bool sampleRecovery(const RecoveryClip &recovery, double age, const motion::Transform *standing,
-                    const motion::Transform *fallen, motion::Transform *out, std::size_t count) noexcept {
+                    const motion::Transform *fallen, motion::Transform *out, std::size_t count,
+                    RecoveryEntry path) noexcept {
     if (!standing || !fallen || !out || count != recovery.bones || recovery.hip >= count ||
         !std::isfinite(age) || age < 0 || !std::isfinite(recovery.duration) || recovery.duration <= 0 ||
         count > std::numeric_limits<std::size_t>::max() / sizeof(motion::Transform))
@@ -77,8 +78,22 @@ bool sampleRecovery(const RecoveryClip &recovery, double age, const motion::Tran
         for (int k = 0; k < 10; k++)
             if (!std::isfinite(standing[i].v[k]) || !std::isfinite(fallen[i].v[k]))
                 return false;
-    const double entry = smooth(age / .65), exit = smooth((age - .65 - 3.1) / .3);
-    const double time = std::max(0.0, std::min(1.0, (age - .65) / 3.1)) * recovery.duration;
+    const double exit = path == RecoveryEntry::brace ? smooth((age - 3.2) / .85)
+                                                      : smooth((age - .65 - 3.1) / .3);
+    double entry = smooth(age / .65);
+    double phase = (age - .65) / 3.1;
+    if (path == RecoveryEntry::brace && age < 3.75) {
+        // Guardian hits leave arbitrary orientations. Blend to a fixed folded
+        // pose instead of rolling to the supine start. A fixed target keeps
+        // each joint on one quaternion arc even across opposite headings.
+        constexpr double gather = .95;
+        entry = smooth(age / gather);
+        // Load the folded legs before driving upwards. Run through the
+        // standing keys at normal speed while transferring into Walking.
+        const double u = std::max(0., age - gather) / (3.75 - gather);
+        phase = .60 + .40 * u * u;
+    }
+    const double time = std::clamp(phase, 0., 1.) * recovery.duration;
     if (!recovery.clip.sample(time, standing, out, count))
         return false;
     for (int k = 0; k < 3; k++)

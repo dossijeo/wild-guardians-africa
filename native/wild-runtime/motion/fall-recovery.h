@@ -56,12 +56,12 @@ class FallRecovery {
         }
         return true;
     }
-    bool sampleRise(double age) noexcept {
+    bool sampleRise(double age, animation::RecoveryEntry path = animation::RecoveryEntry::authored) noexcept {
         view_ = {};
         if (state_ != State::rising)
             return false;
         if (!animation::sampleRecovery(clip_, age, binding_.boundBones(), binding_.view().bones,
-                                       output_.data(), output_.size()))
+                                       output_.data(), output_.size(), path))
             return false;
         view_ = {root_, model_, output_.data(), output_.size()};
         return true;

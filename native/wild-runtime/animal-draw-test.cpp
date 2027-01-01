@@ -1,6 +1,7 @@
 // Exercise the same native campaign presenter as Android and SDL.
 #define WILD_CPP_HOST 1
 #include "animal-presentation.h"
+#include "actor-composition.h"
 #include <cstring>
 #include <chrono>
 #include <cmath>
@@ -88,8 +89,24 @@ int main(int argc, char **argv) {
             };
             check(same(still,render(20.239999)),"premature fall");
             const auto fallen=render(22.24);
+            const auto shift=draw.batch()->contact(0);
+            auto copy=actors.front();
+            check(draw.rows()->apply(0,copy),"missing live row");
+            struct Sloped {
+                float height(float x,float z,float) const {return .1f*x-.06f*z;}
+            } surface;
+            wild::render::WorldInstance before{},after{};
+            check(wild::render::actorContact(copy,surface,before) &&
+                  wild::render::actorContact(copy,surface,after,draw.batch()),"shadow missing");
+            check(before.x==copy.x && before.z==copy.z &&
+                  after.x==copy.x+shift[0] && after.z==copy.z+shift[1] &&
+                  std::abs(after.y-surface.height(after.x,after.z,0)-.025f)<1e-5f,"contact offset");
+
+            check(std::hypot(shift[0],shift[1])>.1f,"contact stayed at the reservation");
             actors.front().x-=.125f;
             const auto interpolated=render(22.24);
+            check(std::abs(draw.batch()->contact(0)[0]-shift[0]-.125f)<1e-5f,
+                  "interpolation displaced the contact");
             check(fallen.size()==interpolated.size(),"interpolated row missing");
             for (std::size_t i=0;i<fallen.size();++i)
                 check(std::abs(interpolated[i].v[12]-fallen[i].v[12]-.125f)<1e-5f,
@@ -101,6 +118,7 @@ int main(int argc, char **argv) {
             check(same(rise,render(24.74)),"reopening changed rise");
             hit.knockdown=false;
             check(same(still,render(26.79)),"standing pose not restored");
+            check(draw.batch()->contact(0)==std::array<float,2>{},"contact outlived fall");
             hit.knockdown=true;
             draw.clear();
             // The session keeps magicImpact after removing the stun.

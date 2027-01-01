@@ -38,7 +38,7 @@ class PaletteBatch {
     }
     // Input must not overlap any part of this batch's matrix storage.
     bool appendPalette(std::uint64_t id, const std::array<double, 3> &origin, const JointMatrix *data,
-                       std::size_t count) noexcept {
+                       std::size_t count, std::array<float, 2> contact = {}) noexcept {
         if (!id || !data || !count || size_ >= entries_.size() || count > matrices_.size() - used_)
             return false;
         for (std::size_t i = 0; i < size_; ++i)
@@ -62,7 +62,7 @@ class PaletteBatch {
                 if (!std::isfinite(v))
                     return false;
         std::copy_n(data, count, matrices_.data() + used_);
-        entries_[size_] = {id, used_, count, origin};
+        entries_[size_] = {id, used_, count, origin, contact};
         ++size_;
         used_ += count;
         return true;
@@ -91,6 +91,7 @@ class PaletteBatch {
     std::uint64_t id(std::size_t i) const { return entry(i).id; }
     std::size_t offset(std::size_t i) const { return entry(i).offset; }
     std::size_t count(std::size_t i) const { return entry(i).count; }
+    std::array<float, 2> contact(std::size_t i) const { return entry(i).contact; }
     std::array<double, 3> origin(std::size_t i) const { return entry(i).origin; }
 
   private:
@@ -98,6 +99,7 @@ class PaletteBatch {
         std::uint64_t id = 0;
         std::size_t offset = 0, count = 0;
         std::array<double, 3> origin{};
+        std::array<float, 2> contact{};
     };
     const Entry &entry(std::size_t i) const {
         if (i >= size_)

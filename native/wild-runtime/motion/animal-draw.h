@@ -62,7 +62,8 @@ class AnimalDraw {
     // The logical footprint can still be interpolating. Anchor the batch
     // to the presented row while preserving each physical world joint.
     bool appendAnchored(std::size_t index, const WorldActor &actor, ActorPalette pose,
-                        std::array<JointMatrix,maxJoints> &copy) noexcept {
+                        std::array<JointMatrix,maxJoints> &copy,
+                        std::array<float, 2> contact = {}) noexcept {
         if (pose.id != actor.sampleId || !pose.data || !pose.count || pose.count > maxJoints)
             return false;
         if (pose.origin[0] != actor.x || pose.origin[2] != actor.z) {
@@ -75,7 +76,8 @@ class AnimalDraw {
             pose.origin[2] = actor.z;
             pose.data = copy.data();
         }
-        return batch_.appendPalette(pose.id, pose.origin, pose.data, pose.count) && rows_.add(index, batch_);
+        return batch_.appendPalette(pose.id, pose.origin, pose.data, pose.count, contact) &&
+               rows_.add(index, batch_);
     }
 
   public:
@@ -247,7 +249,10 @@ class AnimalDraw {
                 if (slot->fall) {
                     const auto pose = slot->fall->sample(elapsed - hit->hit.at, surface, &context);
                     if (pose.data) {
-                        if (!appendAnchored(i, actor, pose, copy)) return fail();
+                        auto shift = slot->fall->contactShift();
+                        shift[0] += float(pose.origin[0] - actor.x);
+                        shift[1] += float(pose.origin[2] - actor.z);
+                        if (!appendAnchored(i, actor, pose, copy, shift)) return fail();
                         continue;
                     }
                 }
