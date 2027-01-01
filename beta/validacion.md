@@ -4,7 +4,34 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
-## Candidata v0.2.0-beta.2
+## Candidata v0.2.0-beta.3
+
+[GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215) generó los cuatro paquetes de juego desde [`671e8d545`](https://github.com/dossijeo/wild-guardians-africa/commit/671e8d5456719087fb4fa63c6cd213a1b688173b). Se descargaron y se verificó la huella SHA-256 de cada archivo.
+
+**Regla de contratación.** El reloj espera la contratación del día, se haya omitido el tutorial o no. La pausa manual no permite avanzar sin pagar la jornada. Los avisos del guardián no detienen el reloj. El control de sesión comprueba que la misma plantilla vacía espera de día y permite el ataque por la noche. La prueba de la siembra inicial cubre dos reaperturas, un guardado antiguo y el primer avance tras contratar.
+
+**WebGPU.** Se comprobaron 759 archivos y 498.946.738 bytes descomprimidos. En Edge se abrieron y cerraron dos sesiones del ZIP, incluida una reapertura. El control comprueba que el tiempo ya avanza con cuatro granjeros mientras continúa el mensaje sobre el trabajo. Las 127 pruebas locales incluyen la entrega de gestos, el reloj y la presentación del tutorial.
+
+**Entrada táctil.** En Edge con emulación de 844 × 390 y densidad 2, el lienzo nativo medía 1688 × 780. Cinco pulsaciones en el centro del jardín llevaron el total de maíces de cuatro a nueve. La ventana se abrió al terminar la explicación de contratación. Tras contratar a una persona se observó su llegada durante el mensaje siguiente. El diálogo y el guardián ahora usan el tamaño visible de la página. Los subtítulos de cinemáticas ya se calculaban con ese tamaño.
+
+**Siembra.** La página de mallas de cultivo se prepara durante la carga. En el montaje local, las dos órdenes desde la pantalla táctil emulada recibieron confirmación a los 37,4 y 16,1 ms desde que se levantó el dedo. Esos dos tiempos miden la respuesta de la simulación. El dibujo del primer fotograma y el rendimiento en teléfonos físicos requieren una medición aparte.
+
+**Muros de trazo libre.** El juego simplifica las curvas en segmentos y admite hasta 64 puntos intermedios. Con cuatro o más puntos en total, al soltar a menos de 75 cm del inicio se cierra el trazo. La previsualización verde sigue al dedo. La simulación evalúa la orden al soltar. Puede omitir tramos que pisan cultivos o suelo no edificable, así que hay que comprobar que el recinto quede cerrado. Si hace falta una puerta y ninguna permite el paso, rechaza la orden sin cobrar. En la web el aviso «rejected» puede ser fugaz y no indica la causa.
+
+En una prueba local de Edge con entrada táctil simulada, el arrastre dio una mediana de 16,7 ms entre envíos a la GPU, un percentil 95 de 17,6 ms y un máximo de 20,2 ms en 139 intervalos. Estas cifras miden la cadencia de envío en el PC. Falta medir la presentación en un móvil físico. Un gesto cerrado construyó nueve tramos, incluida una puerta, por 90 monedas. Al repetir en el motor un trazo cercano rechazado, las ocho posiciones de puerta fallaron la comprobación de acceso.
+
+**Recinto irregular en el ZIP de GitHub.** En Edge, un solo gesto con siete puntos intermedios mantuvo el entrante del contorno y construyó los 17 tramos previstos, uno con puerta automática. La confirmación llegó 18,9 ms después del envío. En un segundo ejemplo se cobraron 21 tramos y quedó un hueco sin advertencia previa. La línea tampoco anticipa el precio.
+
+| Trazo antes de soltar | Resultado tras la validación |
+|---|---|
+| ![Trazo con un ángulo entrante](recorrido/trazo.png) | ![Recinto con puerta, saldo de 624 a 454](recorrido/recinto.png) |
+| ![Contorno irregular junto a una roca](recorrido/trazo-parcial.png) | ![Tramo ausente en la parte superior, saldo de 624 a 414](recorrido/recinto-parcial.png) |
+
+**Windows.** Las pruebas de controles cubren el trazo con un dedo y la estabilidad de la cámara. El ZIP descargado pasó los seis recorridos en Direct3D 12 con perfil temporal. El instalador sigue sin firma Authenticode.
+
+**Android.** Se verificó la firma de subida y se validó el AAB de código 5 con bundletool. Falta probar esta entrega en un teléfono físico y desde el canal de Google Play. También queda pendiente probar el juego en el marco de itch.io.
+
+## Historial de v0.2.0-beta.2
 
 [GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443) generó Windows, WebGPU y Android desde [`f2d25223e`](https://github.com/dossijeo/wild-guardians-africa/commit/f2d25223e8736af52b0915c8e526bfa92aea7d36). Se descargaron las cuatro entregas y se compararon sus huellas SHA-256 con los valores que publicó Actions.
 
