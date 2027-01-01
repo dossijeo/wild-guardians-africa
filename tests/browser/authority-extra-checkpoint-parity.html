@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import {createSimulation} from './mobility-worker-simulation-core.js';
+import {serialize} from '../../src/persistence/snapshots.js';
+import {createSimulationAuthorityClient} from '../../src/simulation/simulation-authority-client.js';
+window.audit=async()=>{
+ const chunks=[];for(let z=-1;z<=2;z++)for(let x=0;x<=5;x++)chunks.push(`${x},${z}`);
+ const fixture=await createSimulation({mangrove:true,chunkKeys:chunks}),game=fixture.diagnosticWorld().game,animal=game.raid.animals.find(a=>a.species==='hyena'&&!['gone','retreating'].includes(a.status));if(!animal)throw Error('No active hyena');const source=serialize(game),target={id:animal.id,x:animal.x,z:animal.z};fixture.dispose();
+ const a=createSimulationAuthorityClient({snapshot:source,chunkKeys:chunks,dynamicPhysics:true,session:'extra-checkpoint'}),b=createSimulationAuthorityClient({snapshot:source,chunkKeys:chunks,dynamicPhysics:true,session:'no-checkpoint'}),send=async(client,command)=>{const result=client.submit(command);if(!result.accepted)throw Error(result.reason);return result.result;};
+ function equal(x,y,where){if(x.snapshot!==y.snapshot||JSON.stringify(x.events)!==JSON.stringify(y.events)||JSON.stringify(x.physicsPose)!==JSON.stringify(y.physicsPose)||JSON.stringify(x.physicsPoses)!==JSON.stringify(y.physicsPoses))throw Error('Snapshot/physics/events diverged: '+where);}
+ try{await Promise.all([a.ready,b.ready]);const hit={kind:'castAttack',id:'checkpoint-parity-hit',targetId:target.id,x:target.x,z:target.z};let [left,right]=await Promise.all([send(a,hit),send(b,hit)]);if(!left.value||!right.value)throw Error('Attack rejected');equal(left,right,'attack');
+ for(let i=0;i<150;i++){[left,right]=await Promise.all([send(a,{kind:'advance',seconds:.05,nightFastForward:true}),send(b,{kind:'advance',seconds:.05,nightFastForward:true})]);equal(left,right,'before '+i);if(left.physicsPose?.active)break;}if(!left.physicsPose?.active)throw Error('No active Rapier pose');
+ const extra=await send(a,{kind:'snapshot',visualTerrain:true});if(extra.elapsed!==left.elapsed||extra.snapshot!==left.snapshot)throw Error('Extra checkpoint changed state immediately');
+ let activeSteps=0;for(let i=0;i<120;i++){[left,right]=await Promise.all([send(a,{kind:'advance',seconds:.05,nightFastForward:true}),send(b,{kind:'advance',seconds:.05,nightFastForward:true})]);equal(left,right,'after '+i);if(left.physicsPose?.active)activeSteps++;}
+ return {target:target.id,extraSequence:extra.sequence,compared:120,activeSteps,scope:'Two real simulation Workers with identical Rapier impact; one receives an extra visual checkpoint while pose active. Compares full confirmed state, events and physics pose, not arbitrary scenarios.'};
+ }finally{a.dispose();b.dispose();}
+};window.ready=true;
+</script>

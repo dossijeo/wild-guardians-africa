@@ -4,7 +4,7 @@ import {createConfirmedSceneReceiver} from './confirmed-scene-receiver.js';
 import {createWorkerGameRuntime} from '../simulation/worker-game-runtime.js';
 import {prepareWorkerMaterials} from './worker-materials.js';
 import {attachCharacterLod} from './character-lod.js';
-import {prepareCharacterPreload} from './character-preload.js';
+import {prepareCharacterPreload,supplementCharacterAnimalRigs} from './character-preload.js';
 import {cinematicGroundBounce} from './cinematic-lighting.js';
 import {supportAnimalOnTerrain} from './animal-terrain-support.js';
 import {prepareWorkerClips} from './worker-clips.js';
@@ -586,12 +586,14 @@ export class WorldScene {
     // bone textures even if the saved raid lies outside the opening camera.
     const active=(this.state.raid?.animals??[]).filter(a=>a.status!=='gone').map(a=>this.mixers.get(a.id)).filter(Boolean);
     for(const rig of [...rigs,...active])rig.model.traverse(mesh=>{if(mesh.isMesh){originals.push([mesh,mesh.frustumCulled]);mesh.frustumCulled=false;}});
-    this.scene.add(staging);let vfxPrimer=null,fluidPrimer=null,characterPrimer=null,prepared=false;
+    this.scene.add(staging);let vfxPrimer=null,fluidPrimer=null,characterPrimer=null,animalSupplement=null,prepared=false;
     this.guardianSummons?.beginPrewarm();
     try{
       if(experimentalCharacters){
         characterStage.position.copy(this.controls.target);
-        characterPrimer=await phase('warm-character-models',()=>prepareCharacterPreload({assets:this.assets,staging:characterStage,animalRigs:rigs,workerLibraries:this.workerLibraries,cancelled:()=>this.disposed||this.loading.signal.aborted}));
+        animalSupplement=await phase('warm-character-missing-animals',()=>supplementCharacterAnimalRigs({animalRigs:rigs,activeRigs:active,species:Object.keys(animalSources),pool:this.animalPreload,cancelled:()=>this.disposed||this.loading.signal.aborted}));
+        for(const rig of animalSupplement.rigs){characterStage.add(rig.model);rig.model.traverse(mesh=>{if(mesh.isMesh)mesh.frustumCulled=false;});}
+        characterPrimer=await phase('warm-character-models',()=>prepareCharacterPreload({assets:this.assets,staging:characterStage,animalRigs:[...rigs,...animalSupplement.rigs],workerLibraries:this.workerLibraries,uniqueAnimals:new URLSearchParams(this.requestedVisualSearch).get('qa-character-preload-duplicates')!=='1',cancelled:()=>this.disposed||this.loading.signal.aborted}));
       }
       vfxPrimer=new VfxGpuPreload(this.vfxLibrary,this.destructionPass,this.camera,this.scene,this.controls.target);staging.add(vfxPrimer);
       fluidPrimer=new FluidGpuPreload(this.fluidMaterial,{instanced:this.waterPrototypes.some(Boolean)});staging.add(fluidPrimer);
@@ -659,6 +661,7 @@ export class WorldScene {
       this.guardianSummons?.endPrewarm();
       fluidPrimer?.dispose();
       characterPrimer?.release(prepared&&!this.disposed);
+      animalSupplement?.release();
       if(characterPrimer?.materials.length)(this.characterWarmMaterials??=[]).push(...characterPrimer.materials);
       vfxPrimer?.dispose({retainPrograms:prepared&&!this.disposed});
       for(const [mesh,culled] of originals)mesh.frustumCulled=culled;

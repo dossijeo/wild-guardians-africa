@@ -109,14 +109,14 @@ try {
     }
     if (state.elapsed - lastCut >= 30) {
       lastCut = state.elapsed;
-      const cut = await run({ kind: "snapshot", visualTerrain: true, nativeAuthorityCheckpoint: true });
-      const saved = prepareWorkerCheckpoint(cut, { slotId: state.slotId, policy: { nativeAuthority: true }, savedAt: 1 });
+      const cut = await run({ kind: "snapshot", visualTerrain: true, nativeAuthorityCheckpoint: true, physicsCheckpoint: "encoded" });
+      const saved = prepareWorkerCheckpoint(cut, { slotId: state.slotId, policy: { nativeAuthority: true, physics: true }, savedAt: 1 });
       if (saved.saved) {
         writeFileSync(resolve(output, "checkpoint.json"), JSON.stringify({
           version: 1, state: saved.state, metrics: tracker.snapshot(),
           policy: { seq, staff, cursor, lastDefense, previousBounds, plantedSequence }
         }));
-        console.log("CHECKPOINT", JSON.stringify({ elapsed: state.elapsed, saved: true }));
+        console.log("CHECKPOINT", JSON.stringify({ elapsed: state.elapsed, saved: true, physics: !!saved.state.workerPhysicsCheckpoint }));
       } else console.log("CHECKPOINT", JSON.stringify({ elapsed: state.elapsed, saved: false, reason: saved.reason }));
     }
     if (!state.raid && state.time < 280 && permission(state, "plant")) {
