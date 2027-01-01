@@ -10,12 +10,13 @@
 | itch.io | [Subida y configuración](itch-io/README.md) · [Textos ES/EN](itch-io/textos.md) · [Portada](itch-io/portada.png) |
 | Google Play | [Preparación de la prueba cerrada](google-play/README.md) · [Ficha ES/EN y notas](google-play/textos.md) · [Icono](google-play/icono-512.png) · [Destacado](google-play/destacado.png) |
 | Participantes | [Invitación, acceso, recorridos y plantilla para incidencias](testers/README.md) |
-| Desarrollo | [Compilación, firma y controles](compilacion.md) |
+| Desarrollo | [Compilación y firma](compilacion.md) · [Pruebas, rendimiento y limitaciones](validacion.md) |
 
 ## Paquetes de control
 
 Inicia sesión en GitHub para descargar los artefactos de Actions. Comprueba el commit del ensayo antes de comparar resultados. Los artefactos tienen caducidad. Las instrucciones y las imágenes de esta carpeta quedan en el repositorio.
 
+- [ZIP WebGPU con la incorporación de las bestias](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18376844083) · [ZIP Windows](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18377430469) · revisión `1044aca4c`.
 - [Primera compilación de Windows y WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645) · revisión `793710666`. [ZIP Windows](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645/artifacts/18374513710) y [ZIP WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645/artifacts/18374977974). Anterior al instalador.
 - [Control de la cadena Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074463760) · revisión `88166c6f2`. El trabajo de firma se excluye de las ramas de prueba.
 - [Instalador con el icono del guardián](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18376797115) · revisión `1044aca4c`. [Pruebas del instalador y paquetes de la misma revisión](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882).

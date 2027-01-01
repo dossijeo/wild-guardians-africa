@@ -1,0 +1,44 @@
+# Beta 0.2.0 · Registro de validación
+
+[Índice de entrega](README.md) · [Cómo repetir las compilaciones](compilacion.md)
+
+Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
+
+## Base común
+
+La [integración inicial](https://github.com/dossijeo/wild-guardians-africa/commit/6dd5cc001a43a38ed04c01a0584a53dbdfa7974c) reúne la rama nativa y la del guardián. Los tres destinos comparten las reglas de campaña en C++. Windows y Android usan SDL. La edición de navegador usa WebAssembly y WebGPU. Los flujos de la beta generan los recursos desde las fuentes, sin importar la distribución de pruebas del móvil.
+
+Conservamos en [una rama de referencia](https://github.com/dossijeo/wild-guardians-africa/commit/fb4c053d479ba3b81baf3aab3fbfbd2e8cb20836) las pruebas del motor web anterior, las comprobaciones de paridad y las herramientas de diagnóstico de precarga. Esas variantes no entran en la beta.
+
+## Windows y navegador
+
+- **793710666.** Descarga de [Windows y WebGPU desde Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645). Seis recorridos D3D12 con perfil aislado. En Edge 159 se probaron el inicio, el tutorial, el centro, la siembra, el riego, la contratación de cuatro granjeros y la reanudación. El ZIP contenía 557 archivos, con 492.104.855 bytes extraídos.
+- **Navegador integrado.** En servidores locales con orígenes diferentes se pudo abrir y guardar la configuración. Se comprobaron las 105 capas y 50 máscaras de los 50 cuadros de cinemática. Se eliminó el enfoque automático del selector de frecuencia que provocaba un aviso al cargar dentro de un marco. El servidor de itch.io sigue pendiente de prueba por el editor.
+- **1044aca4c.** [El instalador de GitHub](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882) se comprobó con la carga completa del ZIP en una carpeta y una clave de registro temporales. La prueba cubre los iconos, accesos directos, reinstalación, reparación y desinstalación. Comprueba que se conserven archivos ajenos y una partida simulada. El ejecutable de escritorio se abre sin ventana de consola. No se ha firmado con Authenticode.
+- **Incorporación de las bestias.** Comparación de tres variantes en cinco especies y dos vistas de D3D12. La variante elegida enlaza la caída con la postura recogida. Sigue habiendo algo de arrastre al volver a la posición reservada. Una corrección posterior desplaza también la sombra de contacto con la cadera y toma la altura del terreno bajo ella.
+
+## Pixel 10a
+
+### Resolución y rendimiento
+
+Prueba 119, con los recursos de la serie de medición de Wild Super Resolution. Interfaz de 2424 × 1080 y escena de 1939 × 864 al activar la reconstrucción. Cada fila compara una pareja de recorridos con el mismo escenario. El percentil 95 mide el intervalo de presentación en pantalla.
+
+| Recorrido | FPS nativo | FPS con WSR | Cambio | p95 nativo / WSR | Nivel térmico |
+|---|---:|---:|---:|---:|---:|
+| Sabana con 192 cultivos y 16 trabajadores a ×5 | 50,95 | 55,20 | +8,34 % | 25,03 / 25,01 ms | 0 |
+| Incursión con magia a ×1 | 64,48 | 72,88 | +13,02 % | 24,97 / 16,75 ms | 1 |
+
+La cifra del 20 % que acompaña a la opción procede del Zenfone 9. El resultado depende del dispositivo, la temperatura y la escena. El aumento de FPS medios en la granja apenas cambia el p95. El giro combinado con inclinación aún puede producir un intervalo visible cercano a 50 ms.
+
+### Incursiones, guardado y reloj
+
+| Reproducción en Pixel | Tiempo hasta la primera respuesta | Qué se comprobó |
+|---|---:|---|
+| Noche 97, prueba 120 | 383,05 ms | Punto de partida anterior a las correcciones |
+| Noche 97, prueba 122 | 166,41 y 123,15 ms | Preparación anticipada y reutilización de comprobaciones del terreno |
+| Noche 97, prueba 123 | 164,92 ms | La espera nueva suma 163,44 ms al reloj y conserva los 7,20 ms previos |
+| Noche 52, prueba 123 | 70,48 ms | Una respuesta sin avance conserva los 32,82 ms solicitados |
+
+Las temperaturas iniciales y la cadencia variaron entre pasadas. Adelantar parte de la preparación puede prolongar la apertura de una partida guardada a menos de 150 ms de la alarma. La respuesta del motor y el intervalo entre imágenes son medidas distintas.
+
+En la prueba 123 se verificaron los 63 recursos distribuidos, con un total de 682.768.112 bytes. Pasaron el tutorial de cultivo, recogida, guardado, reanudación y escudo en la noche 97. La prueba 122 había confirmado un único abono de la recompensa de Grano y la persistencia del ajuste de resolución al reiniciar.
