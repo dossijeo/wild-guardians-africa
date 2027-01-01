@@ -14,6 +14,7 @@ Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions cad
 | [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18400053567) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
 | [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18401601997) | 491,4 MB | `Wild-Guardians-Africa-WebGPU.zip` |
 | [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18400714604) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-5.aab` |
+| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53141231563/artifacts/18401974484) | 77,1 MB | `Wild-Guardians-Africa-Fichas.zip` |
 
 Los cuatro paquetes del juego proceden del mismo commit de `main`, [`671e8d545`](https://github.com/dossijeo/wild-guardians-africa/commit/671e8d5456719087fb4fa63c6cd213a1b688173b). Para Google Play usa el **AAB firmado** con código de versión 5. Para itch.io sube el ZIP de WebGPU intacto.
 
