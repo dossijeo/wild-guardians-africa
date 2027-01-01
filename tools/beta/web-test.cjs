@@ -61,3 +61,88 @@ test('only transform allowed release inputs and rewrite module imports including
   assert.equal(read('engine/campaign-worker.js').toString(), 'import "./hud.js";\n');
   await assert.rejects(emit(files, dest), /EEXIST/);
 });
+
+function menuNetwork(t, connection = {}) {
+  const values = {navigator: {connection, onLine:true}, document: {hidden:false}};
+  for (const [key, value] of Object.entries(values)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {configurable:true, value});
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]);
+  }
+  t.mock.timers.enable({apis:['setTimeout']});
+  return () => {
+    t.mock.timers.tick(600);
+    return new Promise(resolve => setImmediate(resolve));
+  };
+}
+
+test('menu shares compressed selector and raw garden transfers with the foreground', async t => {
+  const {resourceReader} = await import('./web-fetch.mjs');
+  const advance = menuNetwork(t);
+  const bytes = Buffer.from('selector');
+  const calls = [];
+  let finish;
+  const read = resourceReader({'selector.wgu':['pack.bin', bytes.length]}, base, (url, init) => {
+    calls.push([String(url), init.priority]);
+    if (calls.length === 1) return new Response(zlib.deflateSync(bytes));
+    return new Promise(resolve => { finish = resolve; });
+  });
+  read.preload.start();
+  read.preload.start();
+  assert.equal(calls.length, 0);
+  await advance();
+  assert.deepEqual(calls, [[base+'pack.bin','low'], [base+'garden.bin','low']]);
+  assert.equal(await (await read(new URL('selector.wgu',base))).text(), 'selector');
+  const garden = read(new URL('garden.bin',base));
+  read.preload.pause();
+  finish(new Response('maize'));
+  assert.equal(await (await garden).text(), 'maize');
+  await advance();
+  assert.equal(calls.length, 2);
+});
+
+test('skip speculative downloads on constrained connections and hidden pages', async t => {
+  const {resourceReader} = await import('./web-fetch.mjs');
+  const advance = menuNetwork(t);
+  for (const connection of [{saveData:true}, {effectiveType:'3g'}, {type:'cellular'}, {}]) {
+    navigator.connection = connection;
+    document.hidden = !Object.keys(connection).length;
+    let calls = 0;
+    const read = resourceReader({}, base, () => { calls++; return new Response('normal'); });
+    read.preload.start();
+    await advance();
+    assert.equal(calls, 0);
+    assert.equal(await (await read(new URL('selector.wgu',base))).text(), 'normal');
+    assert.equal(calls, 1);
+  }
+});
+
+test('a failed preload falls back to one normal fetch and a discarded request is aborted', async t => {
+  const {resourceReader} = await import('./web-fetch.mjs');
+  const advance = menuNetwork(t);
+  for (const action of ['foreground','clear','failure']) {
+    let calls = 0, pending;
+    const read = resourceReader({}, base, (url, options) => {
+      calls++;
+      if (!options?.priority) return new Response('normal');
+      pending = options.signal;
+      if (action === 'failure') return new Response(null, {status:503});
+      return new Promise((resolve,reject) => pending.addEventListener('abort', () => reject(pending.reason)));
+    });
+    read.preload.start();
+    await advance();
+    const url = new URL('selector.wgu',base);
+    if (action === 'foreground') {
+      const controller = new AbortController();
+      const work = read(url, {signal:controller.signal});
+      controller.abort();
+      await assert.rejects(work, {name:'AbortError'});
+      assert.equal(calls, 1);
+    } else {
+      if (action === 'clear') read.preload.clear();
+      assert.equal(await (await read(url)).text(), 'normal');
+      assert.equal(calls, 2);
+    }
+    if (action !== 'failure') assert(pending.aborted);
+  }
+});

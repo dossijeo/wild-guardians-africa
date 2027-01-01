@@ -21,6 +21,12 @@ El archivo para itch.io es **Wild-Guardians-Africa-WebGPU.zip**. Lleva index.htm
 
 El proceso de empaquetado ejecuta los controles de sesión y de presentación de WebGPU con los datos que acaba de generar. Se comprueban también la carga del tutorial, los puntos de inicio, los intervalos de audio y la carga de los recursos del juego. Un fallo detiene la creación del ZIP.
 
+## Carga desde el menú
+
+A los 600 ms de mostrar el tótem, el lector del paquete web empieza por el selector y el jardín. Después solicita los cielos, los cultivos, el guardián y los cuatro granjeros. Mantiene una sola descarga anticipada de baja prioridad y conserva los archivos comprimidos hasta que el juego los pide. Al confirmar la partida deja de iniciar descargas anticipadas. El lector normal aprovecha las que ya están en curso.
+
+Si el navegador informa de ahorro de datos, conexión móvil o velocidad efectiva 3G o inferior, la carga espera a que el juego necesite los recursos. Con 2 GB de memoria declarada o menos se anticipan únicamente el selector y el jardín. Ocultar la pestaña detiene el inicio de nuevas descargas. Al entrar en la partida o cancelar la carga se liberan los archivos pendientes.
+
 ## Comprobación local
 
 Con Edge, WebGPU y la ruta al módulo playwright-core disponible en la variable PLAYWRIGHT_CORE, ejecuta desde la raíz del checkout la prueba de partida y reanudación. Usa un servidor temporal en loopback con soporte de rangos HTTP para el vídeo y la música. También se puede extraer el ZIP en una carpeta vacía y pasar esa ruta como primer argumento.

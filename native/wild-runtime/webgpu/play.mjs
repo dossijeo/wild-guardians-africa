@@ -113,6 +113,12 @@ async function play() {
   let active = null, hud = null, stopped = false, frame = 0, resume = false;
   const controller = new AbortController(), signal = controller.signal;
   fieldSettings(signal);
+  // Only the packed web build supplies the scoped compressed-asset reader.
+  const preload = document.documentElement.hasAttribute('data-sanctuary') ? fetch.preload : null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) preload?.pause();
+    else if (canvas.dataset.view === 'home') preload?.start();
+  }, {signal});
   const resize = () => {
     if (!active || frame) return;
     frame = requestAnimationFrame(() => {
@@ -142,6 +148,7 @@ async function play() {
     }
   }
   function onStart() {
+    preload?.pause();
     announce('movie');
     movie = opening({english, sound, signal, waiting: loading});
   }
@@ -163,6 +170,7 @@ async function play() {
   function stop(error) {
     if (stopped) return;
     stopped = true;
+    preload?.clear();
     controller.abort();
     cancelMovie();
     closeView();
@@ -203,7 +211,7 @@ async function play() {
             fieldHold = options.fieldHold;
             preferences(en, options.sound);
           },
-          ready: () => announce('home', message)
+          ready: () => { announce('home', message); preload?.start(); }
         });
       } catch (error) {
         if (signal.aborted) return;
@@ -251,6 +259,7 @@ async function play() {
           resume ? 'continue' : 'new', slotError);
       if (stopped) return;
       if (cancelled) return {};
+      if (result) preload?.pause();
       if (result) return resume ? {slotId: result} : result;
       // Retire the last selector frame before the sanctuary mounts again.
       announce('loading', tr('Preparando…', 'Getting ready…'));
@@ -316,6 +325,7 @@ async function play() {
       const ready = active.ready.then(() => {
         if (!stopped && !cancelled) {
           module._wildPlayOptions(stored.worldMode, +sound, +playMusic);
+          preload?.clear();
           announce('game');
         }
       });
@@ -345,6 +355,7 @@ async function play() {
           message = tr('No se pudo continuar la partida.', 'Could not open the campaign.');
         }
       } finally {
+        preload?.clear();
         cancelMovie();
         closeView();
       }

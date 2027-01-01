@@ -175,7 +175,11 @@ async function run() {
       // request against the reveal boundary in the page, before sending it.
       let lessonPresented = false;
       const fetchResource = window.fetch;
+      window.menuDownloads = [];
       window.fetch = function(input, ...args) {
+        const path = new URL(input?.url ?? input, location.href).pathname;
+        if (/selector\.wgu|sky-(day|night)|actors\/|placed\d+\.wgl|garden\.bin/.test(path))
+          window.menuDownloads.push([path, document.querySelector('#wild')?.dataset.view, args[0]?.priority]);
         if (window.firstVoice === undefined &&
             /\/tutorial\/[^/]+\.opus$/.test(new URL(input?.url ?? input, location.href).pathname)) {
           window.firstVoice = {lessonPresented, openingVisible: !!document.querySelector('video')};
@@ -254,7 +258,11 @@ async function run() {
     }
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
     await view('home');
-    assert(!paths.some(p => /engine\/|hud.wgu|selector.wgu|sky-day|actors\//.test(p)));
+    assert(!paths.some(p => /engine\/|hud\.wgu|actors\/(hyena|buffalo|rhino|lion|warthog)/.test(p)));
+    for (const [file, screen, priority] of await page.evaluate(() => menuDownloads)) {
+      assert.equal(screen, 'home', 'Preload before the menu was ready: ' + file);
+      assert.equal(priority, 'low', file);
+    }
     assert(!paths.includes('/intro.mp4'), 'Opening requested on home');
     assert(!paths.some(p => p.startsWith('/music/')), 'Gameplay music requested on home');
     assert(!paths.some(p => p.startsWith('/effects/')));

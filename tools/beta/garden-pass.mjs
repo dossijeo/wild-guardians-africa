@@ -1,14 +1,15 @@
+import {readAsset} from './web-assets.js';
 // WebGPU backend for garden-draw.h. Nothing in this pass advances the game.
 // The WGSL is compiled from shaders/loading.hlsl by the normal DXC/Tint build.
 export async function gardenPass(device, canvas, module, signal, heights) {
   const format=navigator.gpu.getPreferredCanvasFormat(), context=canvas.getContext('webgpu');
   const bitmap=async name=>{
-    const response=await fetch('./'+name+'.webp',{signal});
+    const response=await readAsset(new URL('./'+name+'.webp',import.meta.url),{signal});
     if(!response.ok)throw Error('Missing garden texture '+name);
     return createImageBitmap(await response.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
   };
   const assets=async()=>{
-    const r=await fetch('./garden.bin',{signal});
+    const r=await readAsset(new URL('./garden.bin',import.meta.url),{signal});
     if(!r.ok)throw Error('Missing garden models');
     return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   };
