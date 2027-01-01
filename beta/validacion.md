@@ -4,6 +4,19 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
+## Candidata v0.2.0-beta.8
+
+[Paquetes de Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722) desde [`a7fcb8081`](https://github.com/dossijeo/wild-guardians-africa/commit/a7fcb80810838bf91bea0840707a87bb35300f0e).
+
+- Se descargó el ZIP WebGPU de Actions y se comprobaron los 760 archivos y su CRC. En Edge con pantalla táctil emulada de 844 × 390 y densidad 2 se vieron las indicaciones hacia [Construir](recorrido/guia-construir.png) y [Cultivar](recorrido/guia-cultivar.png). En el día 1 el saldo pasó de 1500 a 700 y luego a 695 sin avance del reloj antes de contratar.
+- En el mismo ZIP, [la prueba de muros](seguimiento-juego.md) repitió los 960 intentos en seis biomas y las 32 variantes de fachada. Los 493 avisos anticipados coincidieron con rechazos sin cobro. Se construyeron 495 trazados. En otros cuatro casos se rechazó el recinto al soltar por falta de una ruta confirmada.
+- El ZIP portátil de Windows pasó en Direct3D 12 las pruebas de inicio, entrada, jardín, salto de la introducción y reanudación antes y después de cosechar. Actions comprobó el icono del instalador, la actualización y la desinstalación. El instalador sigue sin firma Authenticode.
+- Se validó el AAB de Android con bundletool. El manifiesto declara `com.wildguardians.africa`, versión 0.2.0 y código 10. Se comprobaron la firma de las 238 entradas, la huella de la clave de subida, los 37 grupos de recursos y las dos arquitecturas.
+- Las huellas SHA-256 de los cuatro archivos descargados coinciden con las de Actions.
+- El ajuste de la precarga web durante el vídeo y el aumento de capacidad del jardín forman parte de esta versión. La precarga de la muralla al elegir material sigue pendiente.
+
+Queda por comprobar la descarga desde las tiendas y el comportamiento en móvil físico tras actualizar itch.io.
+
 ## Candidata v0.2.0-beta.7
 
 [Windows, WebGPU y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202) desde [`f33aab46f`](https://github.com/dossijeo/wild-guardians-africa/commit/f33aab46f8901ee67eac3fe367a2f9bd10175cf5). Android usa el código de versión 9.

@@ -15,7 +15,7 @@
 
 ## Crear la versión
 
-Usa únicamente el artefacto **Wild-Guardians-Africa-0.2.0-9.aab** del trabajo de firma, con código de versión **9**. El paquete intermedio `unsigned-android` es para la compilación. No se sube a la tienda. Antes de enviar una actualización, aumenta el código de versión.
+Usa únicamente el artefacto **Wild-Guardians-Africa-0.2.0-10.aab** del trabajo de firma, con código de versión **10**. El paquete intermedio `unsigned-android` es para la compilación. No se sube a la tienda. Antes de enviar una actualización, aumenta el código de versión.
 
 - Configura Play App Signing en la primera subida. La clave local es la de **subida**. Google Play firma las instalaciones que reciben los usuarios. No adjuntes el archivo de claves ni la contraseña a la ficha.
 - Comprueba que la huella SHA-256 del certificado de **subida** coincide con `556F7AEE128A15E461E7BE212F0C87E01B61D3829190402C5A4C0C71C9625067`. La del certificado de distribución de Play puede ser distinta. [Firma de aplicaciones Android](https://developer.android.com/studio/publish/app-signing).

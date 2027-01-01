@@ -12,11 +12,11 @@ Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions cad
 |---|---:|---|
 | [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429006508) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
 | [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429076979) | 733,1 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
-| [**Juego web para itch.io · Beta 8**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429132807) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
-| [**Android para Google Play · Beta 7**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18420351315) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-9.aab` |
+| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429132807) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18430105658) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-10.aab` |
 | [**Fichas, capturas e invitaciones · Beta 7**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53186655848/artifacts/18420019625) | 85,0 MB | `Wild-Guardians-Africa-Fichas.zip` |
 
-Windows y WebGPU corresponden a la [beta 8](https://github.com/dossijeo/wild-guardians-africa/commit/a7fcb80810838bf91bea0840707a87bb35300f0e). Android y las fichas siguen en la beta 7 mientras se verifica la nueva entrega.
+Las tres plataformas se compilaron desde [`a7fcb8081`](https://github.com/dossijeo/wild-guardians-africa/commit/a7fcb80810838bf91bea0840707a87bb35300f0e). Para Google Play usa el **AAB firmado** con código de versión 10.
 
 Para itch.io, sube `Wild-Guardians-Africa-WebGPU.zip` intacto. Comprueba en la vista previa que el guardián señala **Construir** y **Cultivar** al escuchar las instrucciones de una partida nueva.
 
