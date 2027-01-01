@@ -1,0 +1,28 @@
+# itch.io · Preparar la página
+
+[Descargas](../README.md) · [Textos para copiar en español e inglés](textos.md)
+
+![Portada para itch.io](portada.png)
+
+[Descargar portada de 630 × 500](portada.png)
+
+## Configuración
+
+1. En el panel de itch.io, crea la ficha de **Wild Guardians Africa** o abre su borrador. Mantén el acceso restringido durante las pruebas. Elige el tipo **HTML**.
+2. Descarga **Wild-Guardians-Africa-WebGPU.zip** de la ejecución candidata. Sube ese fichero intacto. Marca que se juega en el navegador. El archivo `index.html` debe estar en la raíz.
+3. Selecciona inicio por clic y habilita pantalla completa. Como punto de partida, usa una ventana de 1280 × 720 y comprueba la adaptación en un escritorio más pequeño. Deja desactivada la opción de compatibilidad móvil hasta probar esa ruta.
+4. Pega la descripción, añade la portada de 630 × 500 y selecciona de tres a cinco capturas de la versión web. Para ofrecer también Windows, sube el instalador como descarga para Windows y mantén ese archivo fuera del contenido HTML.
+5. Guarda como borrador y prueba desde la vista previa de la propia ficha antes de abrir la página al público.
+
+El flujo comprueba que el contenido extraído quede por debajo de 500 MB, con un máximo de 1.000 archivos, 200 MB por archivo y rutas de hasta 240 caracteres. Evita añadir al ZIP web los materiales de la ficha. [Requisitos HTML5 de itch.io](https://itch.io/docs/creators/html5) y [formatos de portada](https://itch.io/docs/creators/getting-started).
+
+## Prueba de la página alojada
+
+- Usa un navegador de escritorio con WebGPU y aceleración gráfica. Comprueba que se puede pulsar para empezar, que se oye la apertura y que se puede saltar.
+- Crea una aldea, mueve la cámara, siembra y termina la contratación. Entra y sal de pantalla completa. Comprueba que los botones siguen respondiendo bajo el puntero.
+- Recarga la página y usa **Continuar** con el mismo navegador y perfil. Las restricciones del almacenamiento embebido o la eliminación de los datos del sitio pueden impedir recuperar partidas.
+- Si falta vídeo o música, comprueba los tipos MIME y las peticiones parciales de los bancos de audio. Si no arranca, anota navegador, GPU y primer error de la consola. No compartas cookies, identificadores privados ni registros completos con datos personales.
+
+La prueba local del ZIP no certifica el alojamiento ni el almacenamiento dentro del marco de itch.io. La validación en la página, el cambio de visibilidad y la publicación quedan en manos de Gabriel.
+
+[Requisitos técnicos y prueba local](../../tools/beta/web.md)

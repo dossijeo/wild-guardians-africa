@@ -1,4 +1,13 @@
-# wild-guardians-africa
+# Wild Guardians Africa
+
+**[Beta · Descargas, fichas y guía de pruebas](beta/README.md)**
+
+La campaña de Windows, Android y WebGPU comparte el núcleo C++ de [Wild Runtime](native/wild-runtime/README.md). Para generar los paquetes de la beta, usa [las instrucciones de distribución](beta/compilacion.md).
+
+## Referencia de la implementación web anterior
+
+Esta sección documenta el desarrollo experimental. El comportamiento de la primera jornada, el empaquetado y los requisitos de la beta se describen en los enlaces anteriores.
+
 Build a thriving farm, protect your village from relentless animal attacks, and survive 100 nights to break the curse threatening your community.
 
 Implementación en curso basada en los labs y el [plan maestro recibido](docs/plan/Wild_Guardians_Plan_Maestro_Definitivo.md). El [registro de implementación](docs/IMPLEMENTATION.md) distingue los requisitos de las comprobaciones ejecutadas.
