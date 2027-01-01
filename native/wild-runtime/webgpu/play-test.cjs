@@ -171,10 +171,22 @@ async function run() {
       window.state = {};
       window.contacts = [];
       window.hudFacts = [];
+      // A screenshot can take longer than the entire camera descent. Check the
+      // request against the reveal boundary in the page, before sending it.
+      let lessonPresented = false;
+      const fetchResource = window.fetch;
+      window.fetch = function(input, ...args) {
+        if (window.firstVoice === undefined &&
+            /\/tutorial\/[^/]+\.opus$/.test(new URL(input?.url ?? input, location.href).pathname)) {
+          window.firstVoice = {lessonPresented, openingVisible: !!document.querySelector('video')};
+        }
+        return fetchResource.call(this, input, ...args);
+      };
       const events = window.lifecycle = {started: 0, closed: 0};
       const trials = window.trials = {started: 0, closed: 0};
       window.Worker = class extends Worker {
         postMessage(message, ...rest) {
+          if (!this.trial && message.command?.action === 'tutorialPresent') lessonPresented = true;
           if (message.command?.action === 'start') {
             this.trial = !message.initialTerrain;
             if (this.trial) trials.started++;
@@ -310,7 +322,6 @@ async function run() {
     console.log('Opening', playback);
     assert.equal(playback.ended, full);
     assert(playback.duration > 41 && (full ? playback.seconds >= 41.7 : playback.seconds < 41));
-    assert(!paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.opus')));
     await page.waitForTimeout(460);
     await capture('descent');
     await view('game');
@@ -321,7 +332,10 @@ async function run() {
         .waitForResponse(r => /guardian\.wga(?:\.bin)?$|\.opus$/.test(r.url()), {timeout: 3000})
         .catch(() => {});
     await capture('tutorial');
-    assert(paths.some(p => p.endsWith('.opus')), 'Guide voice not requested');
+    await wait(() => !!window.firstVoice);
+    assert.deepEqual(await page.evaluate(() => window.firstVoice),
+                     {lessonPresented: true, openingVisible: false}, 'Guide voice requested before reveal ended');
+    assert(paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.opus')), 'Guide voice not requested');
     await dismiss('basic.introduction');
     await wait(() => state.reading === 'basic.center');
     await dismiss('basic.center');
