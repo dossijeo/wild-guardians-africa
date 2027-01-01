@@ -54,7 +54,7 @@ jobs:
           merge-multiple: true
           skip-decompress: true
           path: ${{ runner.temp }}/input
-      - name: Install Android SDK and build the unsigned bundle
+      - name: Validate the Android guardian and build the unsigned bundle
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true

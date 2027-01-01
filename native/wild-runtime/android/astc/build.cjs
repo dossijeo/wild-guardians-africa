@@ -14,6 +14,10 @@ function run(script, ...args) {
                {env, stdio: 'inherit', windowsHide: true});
 }
 run('convert-actors.cjs', assets, path.join(output, 'actors'));
+// WGF binds the entire model, including its platform-specific texture payload.
+run('convert-guardian-face.cjs', assets, path.join(output, 'actors/guardian.wga'),
+    path.join(output, 'actors/guardian.wgf'));
+run('android/astc/guardian-test.mjs', path.join(output, 'actors'), path.join(game, 'tutorial'));
 run('convert-world.cjs', assets, output);
 run('convert-villages.cjs', assets, output);
 run('android/astc/stage.cjs', assets, game, output, path.join(work, 'assets'), license);

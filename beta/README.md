@@ -18,7 +18,7 @@ Inicia sesión en GitHub para descargar los artefactos de Actions. Comprueba el 
 
 - [Primera compilación de Windows y WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645) · revisión `793710666`. [ZIP Windows](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645/artifacts/18374513710) y [ZIP WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645/artifacts/18374977974). Anterior al instalador.
 - [Control de la cadena Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074463760) · revisión `88166c6f2`. El trabajo de firma se excluye de las ramas de prueba.
-- [Instalador con el icono del guardián](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53076674533) · revisión `93b48f4b5`. Descarga el archivo terminado en `Setup.exe` cuando se complete el trabajo.
+- [Instalador con el icono del guardián](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18376797115) · revisión `1044aca4c`. [Pruebas del instalador y paquetes de la misma revisión](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882).
 
 ## Límites que conviene conocer
 

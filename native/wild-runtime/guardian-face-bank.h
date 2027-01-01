@@ -58,6 +58,53 @@ inline std::string guardianSha256(GuardianBytes input) {
         s << std::setw(2) << unsigned(x);
     return s.str();
 }
+#elif defined(__ANDROID__)
+#include <SDL3/SDL_system.h>
+#include <jni.h>
+// The asset loader may run off the main thread. The VM reads the resident
+// model through a direct buffer that is scoped to this synchronous call.
+inline std::string guardianSha256(GuardianBytes input) {
+    auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+    if (!env || env->ExceptionCheck()) throw std::runtime_error("Android JNI unavailable");
+    auto check = [env](bool ok) {
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            throw std::runtime_error("Android SHA-256 failed");
+        }
+        if (!ok) throw std::runtime_error("Android SHA-256 unavailable");
+    };
+    check(env->PushLocalFrame(12) == JNI_OK);
+    struct Frame {
+        JNIEnv *env;
+        ~Frame() { env->PopLocalFrame(nullptr); }
+    } frame{env};
+    auto type = env->FindClass("java/security/MessageDigest");
+    check(type != nullptr);
+    auto factory = env->GetStaticMethodID(type, "getInstance", "(Ljava/lang/String;)Ljava/security/MessageDigest;");
+    check(factory != nullptr);
+    auto update = env->GetMethodID(type, "update", "(Ljava/nio/ByteBuffer;)V");
+    check(update != nullptr);
+    auto finish = env->GetMethodID(type, "digest", "()[B");
+    check(finish != nullptr);
+    auto algorithm = env->NewStringUTF("SHA-256");
+    check(algorithm != nullptr);
+    auto digest = env->CallStaticObjectMethod(type, factory, algorithm);
+    check(digest != nullptr);
+    auto bytes = env->NewDirectByteBuffer(const_cast<uint8_t *>(input.data()), static_cast<jlong>(input.size()));
+    check(bytes != nullptr);
+    env->CallVoidMethod(digest, update, bytes);
+    check(true);
+    auto result = static_cast<jbyteArray>(env->CallObjectMethod(digest, finish));
+    check(result != nullptr);
+    check(env->GetArrayLength(result) == 32);
+    jbyte value[32];
+    env->GetByteArrayRegion(result, 0, 32, value);
+    check(true);
+    std::ostringstream s;
+    s << std::hex << std::setfill('0');
+    for (auto x : value) s << std::setw(2) << unsigned(static_cast<uint8_t>(x));
+    return s.str();
+}
 #endif
 struct GuardianMorphTarget {
     std::string name;
@@ -90,7 +137,7 @@ class GuardianFaceBank {
     size_t payload = 0;
     std::vector<GuardianMorphMesh> meshes;
     GuardianFaceUnit voices;
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__ANDROID__)
     static GuardianFaceBank read(std::vector<uint8_t> face, const std::vector<uint8_t> &wga) {
         return read(std::move(face), GuardianBytes{wga.data(), wga.size()});
     }

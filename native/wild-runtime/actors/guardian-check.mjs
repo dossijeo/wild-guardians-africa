@@ -7,13 +7,13 @@ import {openGuardianFace} from './actor-face.mjs';
 import {createGuardianController} from './actor-guardian.mjs';
 
 // Run after integrating next to actor-*.mjs. dir = absolute world/actors.
-export function checkGuardian(dir) {
+export function checkGuardian(dir, {allowAstc = false, tutorial = path.resolve(dir, "../../tutorial")} = {}) {
   assert.ok(path.isAbsolute(dir), 'absolute world/actors path required');
   const wga = readFileSync(path.join(dir, 'guardian.wga'));
   const wgf = readFileSync(path.join(dir, 'guardian.wgf'));
-  const gestures = JSON.parse(readFileSync(path.resolve(dir, '../../tutorial/gestures.json'), 'utf8'));
+  const gestures = JSON.parse(readFileSync(path.join(tutorial, 'gestures.json'), 'utf8'));
   const sha = createHash('sha256').update(wga).digest('hex');
-  const model = openActorModel(wga);
+  const model = openActorModel(wga, {allowAstc});
   const face = openGuardianFace(wgf, {model, verifiedWgaSha256: sha});
   assert.equal(face.identityVerified, true);
   assert.equal(face.wgaSha256, sha);

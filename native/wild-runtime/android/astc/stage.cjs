@@ -19,6 +19,7 @@ function repack(name) {
   const entries = [];
   const scratch = fs.mkdtempSync(path.join(converted, 'pack-'));
   let p = 24, replaced = 0;
+  let guardianHash, faceHash;
   try {
     for (let i = 0; i < bytes.readUInt32LE(4); ++i) {
       const offset = Number(bytes.readBigUInt64LE(p)), len = Number(bytes.readBigUInt64LE(p + 8));
@@ -59,7 +60,14 @@ function repack(name) {
               b.textures.some(t => t.format !== 'astc5') ||
               a.meshes.length !== b.meshes.length || a.clips.length !== b.clips.length)
             throw Error('Incompatible WGA ' + key);
+          if (key === 'guardian.wga') guardianHash = createHash('sha256').update(data).digest('hex');
         }
+      } else if (key === 'guardian.wgf') {
+        file = path.join(converted, 'actors', key);
+        const face = fs.readFileSync(file);
+        if (face.toString('ascii', 0, 4) !== 'WGF1' || face.readUInt32LE(4) !== 1)
+          throw Error('Invalid guardian face bank');
+        faceHash = JSON.parse(face.toString('utf8', 16, 16 + face.readUInt32LE(8))).wgaSha256;
       } else {
         file = path.join(scratch, key);
         fs.writeFileSync(file, original, {flag: 'wx'});
@@ -67,6 +75,8 @@ function repack(name) {
       entries.push({name: key, file});
     }
     if (replaced !== 1) throw Error('Missing texture payload ' + name);
+    if (path.basename(name) === 'guardian.wrs' && (!guardianHash || guardianHash !== faceHash))
+      throw Error('Guardian face must match the Android model');
     pack(path.join(dest, name), entries);
   } finally {
     for (const n of fs.readdirSync(scratch)) fs.unlinkSync(path.join(scratch, n));

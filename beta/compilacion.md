@@ -10,6 +10,16 @@
 4. El trabajo de firma requiere una ejecución manual desde `main` en este repositorio. Usa el entorno protegido `android-upload`. El runner de firma no descarga el código del proyecto ni ejecuta Gradle. Comprueba la huella del AAB de entrada y la del certificado de subida antes de firmar con JDK 21. Verifica la firma en modo estricto y publica solo el AAB firmado como artefacto de Actions. No hay envío a Google Play, itch.io ni GitHub Releases.
 5. Descarga los artefactos indicados en el índice. Compara los SHA-256 de los ZIP y el instalador con los ficheros de control de esa misma ejecución y el AAB con el resumen de firma. La identidad de la revisión y las pruebas de contenido importan al repetir una compilación. Los bytes pueden variar por rutas de construcción, finales de línea, herramientas de audio y firma.
 
+## Verificar la descarga de Android
+
+Desde la raíz del código de la misma versión, con JDK 21, ejecuta el [verificador de la clave de subida](../tools/beta/VerifyUpload.java). Sustituye la ruta por la de tu descarga.
+
+```powershell
+java tools/beta/VerifyUpload.java "$HOME/Downloads/Wild-Guardians-Africa-0.2.0-3.aab"
+```
+
+El control lee cada entrada y comprueba su firma con la huella pública del certificado de subida. También exige las dos arquitecturas y los 37 grupos de recursos. Funciona sin acceso al almacén de claves. Si falla, detén la subida y contrasta el SHA-256 del archivo con el resumen de la ejecución.
+
 ## Preparación local
 
 [Windows, instalación y pruebas](../tools/beta/WINDOWS.md) · [WebGPU y servidor de prueba](../tools/beta/web.md) · [Runtime Android](../native/wild-runtime/android/README.md)

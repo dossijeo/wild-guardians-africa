@@ -70,8 +70,10 @@ Invoke-Checked "$Cmake/cmake.exe" @(
     '-DWILD_GUARDIAN_FACE_BANK=ON', '-DWILD_WINDOWS_BETA=ON', '-DBUILD_TESTING=ON'
 )
 Invoke-Checked "$Cmake/cmake.exe" @('--build',$Build,'--parallel',"$Jobs",'--target',
-    'wild-campaign-package','wild-menu-test','wild-world-scene-test','wild-resource-test','wild-native-session-test')
+    'wild-campaign-package','wild-menu-test','wild-world-scene-test','wild-resource-test','wild-native-session-test',
+    'wild-raid-plan-test','wild-session-owner-test','wild-session-clock-test','wild-recovery-test','wild-animal-draw-test',
+    'wild-guardian-facial-pose-test','wild-guardian-face-test','wild-actor-face-test')
 Invoke-Checked "$Cmake/ctest.exe" @('--test-dir',$Build,'--output-on-failure','--no-tests=error',
-    '-R','^wild-(menu|world-scene|resource|package-host|native-session)-test$')
+    '-R','^wild-(menu|world-scene|resource|package-host|native-session|raid-plan|session-owner|session-clock|recovery|animal-draw|guardian-facial-pose|guardian-face|actor-face)-test$')
 Invoke-Checked $Python @("$PSScriptRoot/test_windows_zip.py")
 Invoke-Checked $Python @("$PSScriptRoot/windows_zip.py",$Stage,"$Sdl/LICENSE.txt","$Work/dist")
