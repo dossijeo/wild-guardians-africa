@@ -1,4 +1,4 @@
-// Each slot is immutable, as in Profile::saveCopy. No runtime Node dependency.
+// Imports and new slots are insert-only. A running game may update just its loaded revision.
 import {campaignChannel} from './campaign-channel.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -164,11 +164,24 @@ export function campaignStore({native = false, module} = {}) {
     db?.close();
     db = undefined;
   }
-  function insert(text, {key, row}, preview) {
-    return transact('readwrite', (tx, done) => {
-      tx.objectStore('rows').add({key, row, preview});
-      tx.objectStore('saves').add({key, text});
-      done(row);
+  function insert(text, {key, row}, preview, previous) {
+    return transact('readwrite', (tx, done, fail) => {
+      const rows = tx.objectStore('rows'), saves = tx.objectStore('saves');
+      if (!previous) {
+        rows.add({key, row, preview});
+        saves.add({key, text});
+        done(row);
+        return;
+      }
+      const current = rows.get(key);
+      current.onsuccess = () => {
+        const old = current.result?.row;
+        if (!old || old.id !== previous.id || old.revision !== previous.revision ||
+            old.updated !== previous.updated) return fail(new Error('Campaign changed in another tab'));
+        rows.put({key, row, preview});
+        saves.put({key, text});
+        done(row);
+      };
     });
   }
   return {
@@ -196,16 +209,25 @@ export function campaignStore({native = false, module} = {}) {
       signal?.throwIfAborted();
       return insert(text, slot);
     },
-    async save(text, photo) {
+    async openSlot(id) {
+      const key = idKey(id);
+      return transact('readonly', (tx, done, fail) => {
+        const meta = tx.objectStore('rows').get(key);
+        const data = tx.objectStore('saves').get(key);
+        data.onsuccess = () => meta.result && data.result ?
+            done({row:meta.result.row, text:data.result.text}) : fail(Error('Campaign slot not found'));
+      });
+    },
+    async save(text, photo, previous) {
       const slot = inspect(text, native, module);
       const preview = await Promise.resolve(photo).catch(() => null);
       if (preview instanceof Blob && preview.type === 'image/png' && preview.size <= 256 * 144 * 5) {
-        try { return await insert(text, slot, preview); } catch (e) {
+        try { return await insert(text, slot, preview, previous); } catch (e) {
           if (e.name === 'ConstraintError' || closed) throw e;
           // Retry the atomic save without optional artwork on storage pressure.
         }
       }
-      return insert(text, slot);
+      return insert(text, slot, undefined, previous);
     },
     photo(id) {
       const key = idKey(id);

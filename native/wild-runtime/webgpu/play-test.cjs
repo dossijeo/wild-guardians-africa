@@ -332,6 +332,8 @@ async function run() {
         .waitForResponse(r => /guardian\.wga(?:\.bin)?$|\.opus$/.test(r.url()), {timeout: 3000})
         .catch(() => {});
     await capture('tutorial');
+    const initialPages = paths.filter(p => /\/placed\d+\.wgl(?:\.bin)?$/.test(p));
+    assert(initialPages.some(p => p.startsWith('/placed4.wgl')), 'First center missing during load');
     await wait(() => !!window.firstVoice);
     assert.deepEqual(await page.evaluate(() => window.firstVoice),
                      {lessonPresented: true, openingVisible: false}, 'Guide voice requested before reveal ended');
@@ -458,7 +460,6 @@ async function run() {
     await wait(() => window.refreshedRows);
     assert.deepEqual(await peer.evaluate(() => peerStore.list()), [replacement]);
     await capture('stale-delete');
-    await peer.close();
     await key('Escape');
     await key('Enter');
     await view('game');
@@ -467,6 +468,36 @@ async function run() {
         paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
     await wait(() => lifecycle.started === 2 && state.time > 0 && state.workers === 4 && state.plants === 1);
     await capture('restored');
+    const prefs = () => page.evaluate(() => JSON.parse(localStorage['wild.play.preferences']));
+    assert.equal((await prefs()).worldMode, 1, 'Default 3D resolution should be WSR');
+    await click(1218, 61);
+    await capture('pause-menu');
+    await click(640, 396);
+    await capture('options');
+    await click(640, 240);
+    await capture('resolution');
+    await click(640, 225);
+    assert.equal((await prefs()).worldMode, 0);
+    await click(640, 340);
+    assert.equal((await prefs()).sound, false);
+    await click(640, 340);
+    await click(640, 450);
+    assert.equal((await prefs()).playMusic, false);
+    await click(640, 450);
+    await click(640, 555);
+    await click(640, 312);
+    await peer.waitForFunction(async rev => (await peerStore.list())[0]?.revision !== rev,
+        replacement.revision, {timeout: 6000, polling: 100});
+    const updated = await peer.evaluate(() => peerStore.list());
+    assert.equal(updated.length, 1);
+    assert.equal(updated[0].id, replacement.id);
+    assert.equal(await page.evaluate(() => lifecycle.started), 2);
+    assert.equal(await peer.evaluate(async old => {
+      const text = await peerStore.load(old.id);
+      try { await peerStore.save(text, null, old); } catch (e) { return e.message; }
+      return '';
+    }, replacement), 'Campaign changed in another tab');
+    await peer.close();
     const sounds = await page.evaluate(() => playedEffects);
     console.log('Event audio', sounds);
     assert.equal(sounds.filter(id => id === 'ui_buy').length, 1, 'Replayed purchase after restore');

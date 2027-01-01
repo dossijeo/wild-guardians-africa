@@ -46,6 +46,7 @@ class WorldView {
     Uint64 uploadStarted = 0, maxPump = 0;
     unsigned uploadPolls = 0;
     WorldControls controls;
+    float previousGain=1.f;
 #ifdef WILD_CPP_HOST
     using CameraWindow = wild::terrain::CameraWindow;
     using CameraTerrain = wild::terrain::CameraTerrain;
@@ -215,6 +216,19 @@ class WorldView {
     void setTutorialDensity(float density) { tutorial.panel().setDensity(density); }
     bool active = false;
     float gardenOpacity() const { return reveal.gardenOpacity(); }
+    bool applyPlayOptions(WildMenu &menu) {
+        if (!std::exchange(controls.settingsChanged,false)) return false;
+        auto &g=card.graphics;
+        if (!controls.effectsOn && g.sfx>0) previousGain=g.sfx;
+        g.sfx=controls.effectsOn ? (g.sfx>0?g.sfx:previousGain) : 0.f;
+        g.musicOn=controls.musicOn;
+        g.worldMode=controls.graphicsMode;
+        menu.sfx=g.sfx;
+        menu.musicOn=g.musicOn;
+        menu.worldMode=g.worldMode;
+        live.effectsGain(g.sfx);
+        return true;
+    }
     int campaignMovie() const { return live.movie(); }
     void finishCampaignMovie() { live.endMovie(controls.live); }
     bool fresh() const { return card.fresh; }
@@ -360,6 +374,7 @@ class WorldView {
         retiredPhotos = std::move(photos);
         photos = std::make_shared<SlotPhotos>();
         Profile storage = profile;
+        storage.activeSlot = card.game.id;
         if (fresh && !profile.root.empty()) photos->firstSite = profile.previewPath(card.game.id);
         // Delivery and save acknowledgements run on the presentation thread.
         // A retired session cannot claim a later session's photo.
@@ -414,7 +429,7 @@ class WorldView {
         }
 #endif
         const auto *base = wild::resource::basePath();
-        if (settings.sfx > 0 && base && controls.live.available) {
+        if (base && controls.live.available) {
             try {
                 soundReader.start(std::packaged_task<std::unique_ptr<WorldAmbient>()>(
                     [dir = std::filesystem::u8path(base), biome = frame->biome] {

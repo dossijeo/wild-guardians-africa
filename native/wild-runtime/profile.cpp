@@ -171,7 +171,7 @@ Preferences Profile::read() const {
             number(j.at("culture"), 0, 4),         number(j.at("quality"), 0, 3),
             number(j.at("resolution"), 0, 3),      number(j.at("menuQuality"), 0, 2),
             j.contains("fieldRate") ? number(j.at("fieldRate"), 0, 3) : 2, j.value("fieldHold",false),
-            j.contains("worldMode") ? number(j.at("worldMode"), 0, 3) : int(j.value("reducedResolution", false)),
+            j.contains("worldMode") ? number(j.at("worldMode"), 0, 3) : int(j.value("reducedResolution", true)),
             j.contains("outputW") ? number(j.at("outputW"), 0, 16384) : 0,
             j.contains("outputH") ? number(j.at("outputH"), 0, 16384) : 0,
             j.value("fullscreen", true)};
@@ -245,6 +245,35 @@ std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, b
 }
 fs::path Profile::previewPath(const std::string &id) const {
     return slot(root, id).replace_extension(".png");
+}
+Campaign Profile::saveProgress(const std::string &snapshot) const {
+    if (activeSlot.empty()) return saveCopy(snapshot);
+    require(snapshot.size() <= maxCampaignBytes);
+    auto state = parse(snapshot);
+#ifdef WILD_CPP_HOST
+    require(state.value("wildSession", 0) == 1);
+#else
+    require(state.at("workerNativeAuthorityCheckpoint").is_object());
+#endif
+    // A worker checkpoint has a fresh export UUID. The destination comes
+    // only from the slot opened by the player, never from that payload.
+    state["slotId"] = activeSlot;
+    auto saved = decode(state.dump());
+    const auto prior = load(activeSlot);
+    require(saved.snapshot.size() <= maxCampaignBytes && prior.seed == saved.seed &&
+            prior.biome == saved.biome && prior.culture == saved.culture);
+    const auto dest = slot(root, activeSlot), tmp = stageFile(dest, saved.snapshot);
+    try {
+        wild::platform::publishSlot(tmp, dest, true);
+    } catch (...) {
+        std::error_code ec;
+        fs::remove(tmp, ec);
+        throw;
+    }
+    if (onCopy) {
+        try { onCopy(previewPath(activeSlot)); } catch (...) {}
+    }
+    return saved;
 }
 Campaign Profile::saveCopy(const std::string &snapshot) const {
     // The session has already assigned the slot identity and committed

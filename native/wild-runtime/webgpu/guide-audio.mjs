@@ -10,12 +10,29 @@ import {fieldAudio} from './field-audio.mjs';
 export function guideAudio(module, refresh) {
   let resume, ended, hiring = false;
   let effects, field, music, paused = true;
+  let sounds = true, songs = true, effectsBus, musicBus;
+  function bus(context, enabled) {
+    const node = context.createGain();
+    node.gain.value = +enabled;
+    node.connect(context.destination);
+    return node;
+  }
+  function mix(sound, music) {
+    sounds = sound;
+    songs = music;
+    if (effectsBus) effectsBus.gain.value = +sound;
+    if (musicBus) musicBus.gain.value = +music;
+  }
   const voice = tutorialVoice({
+    destination: () => effectsBus,
     onEnabled(context) {
-      effects ??= eventAudio(context, cues, {gains: cueGains});
+      effectsBus ??= bus(context, sounds);
+      musicBus ??= bus(context, songs);
+      effects ??= eventAudio(context, cues, {gains: cueGains, destination:effectsBus});
       if (musicEnabled)
-        music ??= musicAudio(module, context, {score: scoreEnabled ? scoreAudio(module, context) : null});
-      field ??= fieldAudio(module, context, fieldClips);
+        music ??= musicAudio(module, context, {destination:musicBus,
+          score: scoreEnabled ? scoreAudio(module, context, {destination:musicBus}) : null});
+      field ??= fieldAudio(module, context, fieldClips, {destination:effectsBus});
       field.pause(paused);
     },
     onEnded: (id, variant, text) => ended?.(id, variant, text),
@@ -65,6 +82,7 @@ export function guideAudio(module, refresh) {
   return {
     prepareSpeech() { return preparing ??= install(); },
     enable: voice.enable,
+    mix,
     acceptMusic: musicEnabled ? state => music?.accept(state) : undefined,
     acceptEffects(ids) { effects?.accept(ids); },
     acceptField(state) { field?.accept(state); },
@@ -76,7 +94,7 @@ export function guideAudio(module, refresh) {
     clearEffects() { music?.clear(); effects?.clear(); field?.clear(); paused = true; },
     onEnd(callback) { ended = callback; },
     interrupt: voice.interrupt,
-    publish(state, en) { hiring = !!state.hiring; voice.publish(state, en); },
+    publish(state, en) { hiring = !!state.hiring; voice.publish(sounds ? state : {}, en); },
     observe: voice.observe,
     tick() {
       if (closed) return -1;

@@ -531,6 +531,16 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
         issue.reason=WallIssue::passage;
         return false;
     }
+    if (gate) {
+        for (size_t i=0;i<pieces.size();++i) {
+            const auto span=walls::physicalSpan(pieces[i]);
+            points[i]={{"x",span.at[0]},{"z",span.at[1]}};
+            if (pieces[i].at("gate")==true || spatial::distance(span.at,spans[i].at)<1e-8) continue;
+            neighborhood(span.at);
+            Plot plot(span.at,span.hull(.22));
+            if (!wallSite(game,span,plot,issue,i==0,i+1==pieces.size())) return false;
+        }
+    }
     issue.reason=WallIssue::terrain;
     if (pieces.size()>std::numeric_limits<std::uint64_t>::max()-next ||
         pieces.size()>std::numeric_limits<std::uint64_t>::max()-sequence) return false;

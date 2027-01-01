@@ -4,7 +4,7 @@ const rate = 48000;
 
 // WASM owns scene selection, mix levels, slice boundaries and the wrap.
 // The audio clock advances independently of both rendering and game speed.
-export function scoreAudio(module, context, {load = fetch, warn = console.warn} = {}) {
+export function scoreAudio(module, context, {load = fetch, destination = context.destination, warn = console.warn} = {}) {
   let intent, bus, timer, request, indexed = false, paused = true, disabled = false;
   let cursor = 0, until = 0, duck = 1;
   const voices = new Set(), cache = new Map(), stems = new Map();
@@ -138,7 +138,7 @@ export function scoreAudio(module, context, {load = fetch, warn = console.warn} 
     request = new AbortController();
     bus = context.createGain();
     bus.gain.value = intent.gain * duck;
-    bus.connect(context.destination);
+    bus.connect(destination);
     void pump();
   }
   return {

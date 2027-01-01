@@ -81,7 +81,7 @@ export function tutorialVoice(options = {}) {
         if (!valid()) return;
         const source = context.createBufferSource();
         source.buffer = buffer;
-        source.connect(context.destination);
+        source.connect(options.destination?.() ?? context.destination);
         const startedAt = context.currentTime;
         active = {source, startedAt, voiceId: item.voiceId, language: wanted.language, token};
         source.onended = () => {

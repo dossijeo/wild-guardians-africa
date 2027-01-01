@@ -26,12 +26,15 @@ export function campaignSession({
   back,
   onState,
   onGardenTime,
+  setOptions,
   enterWorld,
   beforeResume,
   firstSubmitted,
   onError = console.error
 }) {
   const restoring = slotId !== undefined;
+  const saveInPlace = !save && store?.native && !!store.openSlot;
+  let previousSlot;
   if (restoring && (!store || snapshot !== undefined || generateVillage)) throw TypeError('Expected store and slot only');
   if ((!restoring && (typeof snapshot !== 'string' || !snapshot)) || typeof back !== 'function')
     throw TypeError('Expected campaign snapshot and exit handler');
@@ -65,6 +68,7 @@ export function campaignSession({
     return state;
   }
   async function send(input) {
+    if (saveInPlace && input.action === 'save') input = {...input,currentSlot:true};
     const packet = await channel.send(input);
     checkOpen();
     if (packet.ground) {
@@ -140,10 +144,11 @@ export function campaignSession({
       fail(error);
     }
   }
-  async function saveCopy(text, photo) {
+  async function saveProgress(text, photo) {
     let row;
     try {
-      row = await (save ? save(text, photo) : store.save(text, photo));
+      row = await (save ? save(text, photo) : store.save(text, photo, previousSlot));
+      if (saveInPlace) previousSlot = row;
     } catch (error) {
       // A refused storage transaction must leave the campaign playable.
       if (!closed) {
@@ -160,7 +165,8 @@ export function campaignSession({
   function attachInput() {
     controls = tutorialInput(canvas, hud, guide, playback, {
       sowingTimeout: module._wildSowingTimeout?.(),
-      save: save || store ? saveCopy : undefined,
+      save: save || store ? saveProgress : undefined,
+      setOptions,
       back() {
         close();
         back();
@@ -183,7 +189,11 @@ export function campaignSession({
   });
   async function start() {
     if (restoring) {
-      snapshot = await store.load(slotId);
+      if (saveInPlace) {
+        const slot = await store.openSlot(slotId);
+        previousSlot = slot.row;
+        snapshot = slot.text;
+      } else snapshot = await store.load(slotId);
       checkOpen();
     }
     // Match LiveWorld::open for native slots. Don't start an introduction

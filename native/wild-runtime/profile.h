@@ -22,7 +22,7 @@ struct Preferences {
     int biome = 0, culture = 0, quality = 2, resolution = 0, menuQuality = 1;
     int fieldRate = 2;
     bool fieldHold = false;
-    int worldMode = 0, outputW = 0, outputH = 0;
+    int worldMode = 1, outputW = 0, outputH = 0;
     bool fullscreen = true;
     template <class Menu> void apply(Menu &m) const {
         m.english = english;
@@ -81,6 +81,9 @@ struct Profile {
     std::filesystem::path root;
     // Optional presentation hook, notified only after a new copy is durable.
     std::function<void(const std::filesystem::path &)> onCopy{};
+    // Bound by the playing view only. Imports and explicit copies stay insert-only.
+    std::string activeSlot{};
+    Campaign saveProgress(const std::string &snapshot) const;
     std::filesystem::path previewPath(const std::string &id) const;
     Preferences read() const;
     void write(const Preferences &) const;

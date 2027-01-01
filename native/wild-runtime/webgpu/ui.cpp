@@ -49,7 +49,7 @@ static void takePhoto(unsigned w, unsigned h) {
     const auto r = wild::preview::crop(w, h);
     captureImage(r.x, r.y, r.w, r.h, wild::preview::width, wild::preview::height);
 }
-int worldMode = wild::render::Native;
+int worldMode = wild::render::Wsr;
 struct Screen {
     bool capture = false;
     std::vector<WetTile> tiles;
@@ -114,8 +114,12 @@ struct Screen {
     int missing() const {
         if (staged)
             for (const auto &p : incoming.pages) {
-                // Both static stages and growth transitions are needed on the first sowing tap.
-                if ((p.grouped.size() || (!placementReady && !p.names.empty() && p.names.front().rfind("crop:",0)==0)) &&
+                // The center has a dedicated page per culture, separate from the village units.
+                const bool initial=!placementReady && !p.names.empty() &&
+                    (p.names.front().rfind("crop:",0)==0 ||
+                     (p.names.front().rfind("house:",0)==0 && std::any_of(villages.begin(),villages.end(),
+                         [&](const auto &v){ return v.value("culture","")==p.names.front().substr(6); })));
+                if ((p.grouped.size() || initial) &&
                     std::none_of(resident.begin(), resident.end(),
                                                          [&](const auto &r) { return p.id == r.id; }))
                     return int(p.id);
@@ -1175,6 +1179,10 @@ EMSCRIPTEN_KEEPALIVE void wildRaidHold(int held) {
 }
 EMSCRIPTEN_KEEPALIVE void wildPanelHold(int id) {
     if (screen) screen->actors.actions.hold(id);
+}
+EMSCRIPTEN_KEEPALIVE void wildPlayOptions(int mode,int sound,int music) {
+    wildSetWorldMode(mode);
+    if (screen) screen->actors.actions.options(worldMode,sound!=0,music!=0);
 }
 EMSCRIPTEN_KEEPALIVE void wildFieldSettings(int rate,int hold) {
     if (screen) screen->actors.actions.fieldSettings(rate,hold!=0);

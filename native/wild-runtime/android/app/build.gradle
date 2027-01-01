@@ -46,7 +46,7 @@ android {
         applicationId = providers.gradleProperty('wildApplicationId').getOrElse('com.wildguardians.africa')
         minSdk = 29
         targetSdk = 37
-        versionCode = providers.gradleProperty('wildVersionCode').getOrElse('7').toInteger()
+        versionCode = providers.gradleProperty('wildVersionCode').getOrElse('8').toInteger()
         versionName = '0.2.0'
         ndk {
             abiFilters.addAll(providers.gradleProperty('wildAbis').getOrElse('arm64-v8a,x86_64').split(',').toList())

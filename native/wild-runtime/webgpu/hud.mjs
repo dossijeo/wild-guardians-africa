@@ -350,6 +350,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (!closed) primed = state;
     },
     enableGuide: guide.enable,
+    mix: guide.mix,
     acceptMusic: guide.acceptMusic,
     acceptEffects: guide.acceptEffects,
     clearEffects() {

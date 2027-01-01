@@ -21,7 +21,7 @@ try {
 // Migrate the former CSS-pixel economy choice to its closest world scale.
 // The UI always uses the physical output density, even at 50% world size.
 if (!Number.isInteger(stored.worldMode) || stored.worldMode < 0 || stored.worldMode > 3)
-  stored.worldMode = stored.economy ? ((window.devicePixelRatio || 1) >= 1.6 ? 3 : 2) : 0;
+  stored.worldMode = stored.economy ? ((window.devicePixelRatio || 1) >= 1.6 ? 3 : 2) : 1;
 delete stored.economy;
 function preferences(en, voice) {
   english = en;
@@ -265,7 +265,17 @@ async function play() {
       closeView();
       return;
     }
-    if (sound) void hud.enableGuide();
+    const setOptions = ({worldMode, sound: effects, music}) => {
+      stored.worldMode = worldMode;
+      stored.playMusic = music;
+      preferences(english, effects);
+      module._wildPlayOptions(worldMode, +effects, +music);
+      hud.mix(effects, music);
+      if (effects || music) void hud.enableGuide();
+    };
+    const playMusic = stored.playMusic ?? sound;
+    hud.mix(sound, playMusic);
+    if (sound || playMusic) void hud.enableGuide();
     if (!await hud.loadSky() || stopped || cancelled) return;
     module._wildFieldSettings(fieldRate, +fieldHold);
     [canvas.width, canvas.height] = viewport();
@@ -292,18 +302,22 @@ async function play() {
         firstSubmitted: () => device.queue.onSubmittedWorkDone(),
         module,
         canvas,
+        setOptions,
         hud,
         store,
         english,
         sound,
-        chapter: async options => (await import('./campaign-cinematic.mjs')).playCinematic(options),
+        chapter: async options => (await import('./campaign-cinematic.mjs')).playCinematic({...options,sound}),
         back,
         onError: failed,
         enterWorld: movie ? enterWorld : undefined,
         ...choice
       });
       const ready = active.ready.then(() => {
-        if (!stopped && !cancelled) announce('game');
+        if (!stopped && !cancelled) {
+          module._wildPlayOptions(stored.worldMode, +sound, +playMusic);
+          announce('game');
+        }
       });
       await Promise.race([ready, exit]);
       await exit;

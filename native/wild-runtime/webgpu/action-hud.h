@@ -78,6 +78,11 @@ class ActionHud {
 #ifdef WILD_HUD_TEST
     bool testFieldReduced() const { return controls.live.field.testReducedMotion(); }
 #endif
+    void options(int mode,bool sound,bool music) {
+        controls.graphicsMode=mode;
+        controls.effectsOn=sound;
+        controls.musicOn=music;
+    }
     void fieldSettings(int rate,bool hold) { controls.fieldSettings(rate,hold); }
     bool takeFieldHold() { return controls.takeFieldHold(); }
     bool confirmField(bool down) { return drawn && controls.confirmField(down); }
@@ -122,7 +127,7 @@ class ActionHud {
         if (notice) {
             controls.live.saveConfirmation = storageNotice > 0;
             controls.live.message = storageNotice == -2 ? WorldControls::wallNotice(wallIssue, en)
-                                    : storageNotice > 0 ? (en ? "Copy saved" : "Copia guardada")
+                                    : storageNotice > 0 ? (en ? "Game saved" : "Partida guardada")
                                                      : (en ? "Could not save" : "No se pudo guardar");
         }
         controls.drawSessionHud(ui, view, en, w, h, cam);
@@ -172,6 +177,11 @@ class ActionHud {
                                                       {"material",q->material},{"path",q->path}}}}.dump();
                 return command.c_str();
             }
+        }
+        if (std::exchange(c.settingsChanged,false)) {
+            command=nlohmann::json{{"action","options"},{"worldMode",c.graphicsMode},
+                                   {"sound",c.effectsOn},{"music",c.musicOn}}.dump();
+            return command.c_str();
         }
         if (c.back)
             return "{\"action\":\"back\"}";

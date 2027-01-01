@@ -1,6 +1,6 @@
 // Browser transport only. WASM selects at most one phrase per confirmed
 // publication. Never queue a late warning behind a network request.
-export function musicAudio(module, context, {load = fetch, warn = console.warn, score} = {}) {
+export function musicAudio(module, context, {load = fetch, destination = context.destination, warn = console.warn, score} = {}) {
   const encoder = new TextEncoder(), ready = new Map();
   let tail;
   let active, pending, priming, paused = true, live = false, previous;
@@ -84,7 +84,7 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn, 
       gain.gain.value = command.gain * .55; // SDL profile default
       source.buffer = clip;
       source.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(destination);
       source.onended = () => {
         if (active?.source !== source) return;
         source.disconnect();

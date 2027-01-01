@@ -1017,6 +1017,21 @@ int main() {
     press(10);
     check(c.bloqueaReloj(), "menu blocks clock");
     geometry("menu geometry");
+    touchPress(201);
+    geometry("play options geometry");
+    touchPress(202);
+    geometry("play resolution geometry");
+    for (int mode:{0,2,3,1}) {
+        if (mode) touchPress(202);
+        touchPress(210+mode);
+        check(c.graphicsMode==mode && c.settingsChanged && c.bloqueaReloj(), "live resolution");
+        c.settingsChanged=false;
+    }
+    const auto sound=c.effectsOn,music=c.musicOn;
+    touchPress(203);
+    touchPress(204);
+    check(c.effectsOn!=sound && c.musicOn!=music && c.action.empty(), "local audio");
+    touchPress(81);
     press(18);
     check(c.action == "save" && !c.bloqueaReloj(), "save action and clock resumes");
     c.action.clear();

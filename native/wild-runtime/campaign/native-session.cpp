@@ -436,7 +436,7 @@ struct NativeSession::State {
                 Json copy=game;
                 checkpoint::save(copy,wave,gesture);
                 copy["wildSession"]=1;
-                copy["slotId"]=newIdentity();
+                if (!input.value("currentSlot",false)) copy["slotId"]=newIdentity();
                 copy["savedAt"]=std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::system_clock::now().time_since_epoch()).count();
                 // Only a queued worker lacks a confirmed body. An admitted

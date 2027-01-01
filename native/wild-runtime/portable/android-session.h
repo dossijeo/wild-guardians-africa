@@ -293,6 +293,11 @@ class AndroidSession {
             else if (!film && garden.event(e)) leaveScene();
         } else if (world) {
             world->event(e);
+            if (world->applyPlayOptions(menu)) {
+                try { profile.write(Preferences::from(menu)); }
+                catch (const std::exception &error) { SDL_Log("Wild settings: %s",error.what()); }
+                audio();
+            }
             if (!world->active()) leaveScene();
         } else {
             auto &h = *home;

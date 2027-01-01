@@ -82,6 +82,7 @@ endif()
 
 if(BUILD_TESTING)
   add_executable(wild-profile-test profile-test.cpp)
+  target_include_directories(wild-profile-test PRIVATE "${WILD_JSON_DIR}")
   target_link_libraries(wild-profile-test PRIVATE wild-profile)
   if(MSVC)
     target_compile_options(wild-profile-test PRIVATE /utf-8)

@@ -3,7 +3,7 @@ import {decodeEffect} from './event-audio.mjs';
 // WASM owns task identity, marker admission and the camera-relative gain.
 // Each group has a unique lifetime. A cancelled decode may warm the cache
 // but cannot play into a replacement group.
-export function fieldAudio(module, context, clips, {load = fetch, now = () => performance.now(), warn = console.warn} = {}) {
+export function fieldAudio(module, context, clips, {load = fetch, destination = context.destination, now = () => performance.now(), warn = console.warn} = {}) {
   const groups = new Map(), pending = new Map(), cache = new Map(), encoder = new TextEncoder();
   const limit = 8 * 1024 * 1024;
   let closed = false, paused = false, blocked = false, bytes = 0;
@@ -73,7 +73,7 @@ export function fieldAudio(module, context, clips, {load = fetch, now = () => pe
     gain.gain.value = level;
     source.buffer = clip;
     source.connect(gain);
-    gain.connect(context.destination);
+    gain.connect(destination);
     source.onended = () => {
       group.delete(source);
       source.disconnect();

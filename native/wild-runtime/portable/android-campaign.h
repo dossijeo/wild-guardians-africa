@@ -41,6 +41,7 @@ class AndroidCampaign {
             if (view.ready()) view.renderer.trimGeometry();
         } else if (active() && width && height) view.event(event, width, height);
     }
+    bool applyPlayOptions(WildMenu &menu) { return view.applyPlayOptions(menu); }
     bool sessionAccepted() const {
         if (view.startFailed()) throw std::runtime_error("Campaign start failed");
         return view.sessionActive();

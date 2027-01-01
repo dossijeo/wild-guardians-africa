@@ -489,7 +489,7 @@ static void resolutionOption() {
     WildMenu menu;
     menu.resize(1280, 720);
     menu.show("options", "resolution");
-    check(menu.worldMode == 0, "native by default");
+    check(menu.worldMode == 1, "WSR by default");
     for (bool english : {false,true}) {
         menu.english=english;
         for (auto size : {std::pair{2400,1080}, std::pair{844,390}, std::pair{390,844}}) {

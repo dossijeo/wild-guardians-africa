@@ -1,6 +1,7 @@
 #include "hud-header.h"
 #include "hud-actions.h"
 #pragma once
+#include "resolution.h"
 #include "wild-ui.h"
 #include "world-frame.h"
 #include "hud-player.h"
@@ -175,6 +176,8 @@ class WorldControls {
     }
 
   public:
+    int graphicsMode = wild::render::Wsr;
+    bool effectsOn = true, musicOn = true, settingsChanged = false;
     bool allowsActing() const noexcept { return !reducedMotion; }
     void setReducedMotion(bool reduced) noexcept { reducedMotion = reduced; }
     WorldCamera camera;
@@ -675,6 +678,10 @@ class WorldControls {
         game = &campaign;
         english = prefs.english;
         reducedMotion = prefs.reduced;
+        graphicsMode = prefs.worldMode;
+        effectsOn = prefs.sfx > 0;
+        musicOn = prefs.musicOn;
+        settingsChanged = false;
         fieldSettings(prefs.fieldRate,prefs.fieldHold);
         cameraFocus.cancel();
         homeX = frame.x;
@@ -1141,14 +1148,15 @@ class WorldControls {
             add(81, W/2-65, H/2+46, 130, 44);
             return v;
         }
-        if (page == 1) {
-            float pw = std::min(W - 16, 410.f), ph = std::min(H - 16, 300.f), x = (W - pw) / 2,
-                  y = (H - ph) / 2;
-            float bh = 44, g = 6;
-            add(16, x + 32, y + 60, pw - 64, bh);
-            add(18, x + 32, y + 60 + bh + g, pw - 64, bh);
-            add(17, x + 32, y + 60 + 2 * (bh + g), pw - 64, bh);
-            add(81, x + 32, y + ph - 77, pw - 64, 44);
+        if (page == 1 || page == 12 || page == 13) {
+            const float pw=std::min(W-16,410.f), ph=std::min(H-16,330.f);
+            const float x=(W-pw)/2, y=(H-ph)/2, top=std::min(66.f,ph*.21f);
+            const int count=page==12 ? 4 : 5;
+            const float step=(ph-top-22)/count;
+            const int commands[]={16,18,201,17,81}, options[]={202,203,204,81}, modes[]={210,211,212,213,81};
+            const auto *ids=page==1 ? commands : page==12 ? options : modes;
+            for (int i=0;i<count;++i)
+                add(ids[i],x+32,y+top+i*step,pw-64,step-4);
             return v;
         }
         if (page == 2 || page == 6 || page == 7 || page == 8) {
@@ -1371,6 +1379,18 @@ class WorldControls {
             showFocus = true;
             return;
         }
+        if (id == 201 || id == 202) {
+            page=id==201?12:13;
+            liveFocus=id==201?202:210+graphicsMode;
+            return;
+        }
+        if (id == 203 || id == 204 || (id>=210 && id<=213)) {
+            if (id==203) effectsOn=!effectsOn;
+            else if (id==204) musicOn=!musicOn;
+            else { graphicsMode=id-210; page=12; liveFocus=202; }
+            settingsChanged=true;
+            return;
+        }
         if (id == 18) {
             page = 0;
             action = "save";
@@ -1518,6 +1538,11 @@ class WorldControls {
         }
         if (editCrew(id)) return;
         if (id == 81) {
+            if (page == 12 || page == 13) {
+                liveFocus=page==12?201:202;
+                page=page==12?1:12;
+                return;
+            }
             if (page == 3) { extraCenterId.clear(); if (tool==12) tool=0; }
             page = 0;
             return;
@@ -1713,6 +1738,7 @@ class WorldControls {
                 pointerAim = false;
                 if (k == SDLK_ESCAPE) {
                     if (live.outcome) { choose(171); return true; }
+                    if (page == 12 || page == 13) { choose(81); return true; }
                     if (page == 11) { choose(settlementBack()); return true; }
                     if (page == 10) { choose(132); return true; }
                     if (page == 4) {
@@ -2229,20 +2255,25 @@ class WorldControls {
             button(items.front(), english ? "Close" : "Cerrar");
             return;
         }
-        if (page == 1) {
+        if (page == 1 || page == 12 || page == 13) {
             ui.sprite("white", 0, 0, W, H, 0x100b09b8);
-            float pw = std::min(W - 16, 410.f), ph = std::min(H - 16, 300.f), x = (W - pw) / 2,
+            float pw = std::min(W - 16, 410.f), ph = std::min(H - 16, 330.f), x = (W - pw) / 2,
                   y = (H - ph) / 2;
-            paper(ui, x, y, pw, ph, 57, english ? "Menu" : "Menú");
+            const auto settings=english ? "Options" : "Opciones";
+            const auto res=english ? "3D resolution" : "Resolución 3D";
+            paper(ui,x,y,pw,ph,std::min(57.f,ph*.19f),page==13?res:page==12?settings:(english?"Menu":"Menú"));
+            auto toggle=[&](bool on){ return english?(on?"On":"Off"):(on?"Sí":"No"); };
             for (const auto &i : items) {
-                if (i.id == 16)
-                    button(i, english ? "Campaign information" : "Información de partida");
-                else if (i.id == 18)
-                    button(i, english ? "Save copy · new slot" : "Guardar copia · nueva ranura");
-                else if (i.id == 17)
-                    button(i, english ? "Back to menu" : "Volver al menú");
-                else if (i.id == 81)
-                    button(i, english ? "Close" : "Cerrar");
+                if (i.id == 16) button(i, english ? "Campaign information" : "Información de partida");
+                else if (i.id == 18) button(i, english ? "Save" : "Guardar");
+                else if (i.id == 201) button(i,settings);
+                else if (i.id == 202) button(i,std::string(res)+" · "+wild::render::resolutionName(graphicsMode,english));
+                else if (i.id == 203) button(i,std::string(english?"Voice and effects · ":"Voz y efectos · ")+toggle(effectsOn));
+                else if (i.id == 204) button(i,std::string(english?"Music · ":"Música · ")+toggle(musicOn));
+                else if (i.id >= 210 && i.id <= 213)
+                    button(i,std::string(i.id-210==graphicsMode?"•  ":"")+wild::render::resolutionName(i.id-210,english));
+                else if (i.id == 17) button(i, english ? "Back to menu" : "Volver al menú");
+                else if (i.id == 81) button(i,page==1?(english?"Close":"Cerrar"):(english?"Back":"Volver"));
             }
             return;
         }

@@ -66,7 +66,7 @@ struct WildMenu {
     }
     int fieldRate = 2;
     bool fieldHold = false;
-    int worldMode = wild::render::Native;
+    int worldMode = wild::render::Wsr;
     int outputW = 0, outputH = 0;
     bool fullscreen = true;
     std::vector<std::pair<int,int>> outputSizes;

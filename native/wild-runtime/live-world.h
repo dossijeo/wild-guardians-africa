@@ -191,13 +191,13 @@ class LiveWorld {
         feedback(controls, sent, note, SessionResults::readWallIssue(j));
         if (j.contains("save")) {
             try {
-                profile.saveCopy(j.at("save").get<std::string>());
-                message(h, "Copia guardada en Continuar", "Copy saved in Continue");
+                profile.saveProgress(j.at("save").get<std::string>());
+                message(h, "Partida guardada", "Game saved");
                 h.saveConfirmation = true;
-                SDL_Log("Campaign saved to a new slot");
+                SDL_Log("Campaign saved");
             } catch (const std::exception &error) {
                 SDL_Log("Save: %s", error.what());
-                message(h, "No se pudo guardar la copia", "Could not save this copy");
+                message(h, "No se pudo guardar la partida", "Could not save game");
             }
         }
         finishReply(h, j.at("pauses"), j.at("result"));
@@ -594,12 +594,12 @@ class LiveWorld {
             } else if (n.action == "save") {
                 using R = SessionResults::SaveResult;
                 if (n.save == R::written) {
-                    message(h, "Copia guardada en Continuar", "Copy saved in Continue");
+                    message(h, "Partida guardada", "Game saved");
                     h.saveConfirmation = true;
                 } else if (n.save == R::rejected)
                     message(h, "No se puede guardar en este instante", "Cannot save at this moment");
                 else
-                    message(h, "No se pudo confirmar la copia", "Could not confirm the copy");
+                    message(h, "No se pudo confirmar el guardado", "Could not confirm the save");
             } else if (n.action.rfind("tutorial", 0) != 0)
                 feedback(controls, n.action, n.note, n.wallIssue);
         }
@@ -782,6 +782,7 @@ class LiveWorld {
             testing->requestPause();
     }
     WaterSound::Stats waterStats() const { return water ? water->stats() : WaterSound::Stats{}; }
+    void effectsGain(float gain) { sound.open(gain); }
     void pumpSounds() { sound.pump(); }
     bool collectRetired() {
         if (retiring && retiring->collect())

@@ -180,6 +180,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     }
     if (command?.action === 'plant' && initial) command.keepPlanting = true;
     if (!command) return;
+    if (command.action === 'options') {
+      host.setOptions?.(command);
+      return;
+    }
     if (command.action === 'back') {
       playback.close();
       host.back();

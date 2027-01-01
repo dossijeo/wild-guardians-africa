@@ -86,7 +86,7 @@ class PausedCampaign {
         : profile_(std::move(profile)), audio_(session), results_(
                                                              session,
                                                              [this](const std::string &bytes) {
-                                                                 profile_.saveCopy(bytes);
+                                                                 profile_.saveProgress(bytes);
                                                                  return SessionResults::SaveResult::written;
                                                              },
                                                              [this](const SessionResults::Notice &n) {

@@ -865,6 +865,7 @@ int main(int argc, char **argv) {
                     else {
                         bool fresh = app.world.fresh();
                         app.world.event(scaled, pixelW, pixelH);
+                        if (app.world.applyPlayOptions(app.wildMenu)) app.storeSettings();
                         if (!app.world.active) {
                             app.loading.cancel();
                             app.loading.stopAmbient();
@@ -1251,11 +1252,8 @@ int main(int argc, char **argv) {
             if (outcome == NightSmoke::Result::reload) {
                 bool damaged = false;
                 const auto slots = app.profile.list(damaged);
-                if (damaged || slots.size() != 2) return 1;
-                const auto &original = app.wildMenu.slotId;
-                const bool first = slots.front().id == original;
-                if (first == (slots.back().id == original)) return 1;
-                const auto &copy = first ? slots.back() : slots.front();
+                if (damaged || slots.size() != 1 || slots.front().id != app.wildMenu.slotId) return 1;
+                const auto &copy = slots.front();
                 app.world.close();
                 app.loading.begin(app.profile, LoadingScreen::Source::Slot, Preferences{}, copy.id, {}, false);
                 app.audio();

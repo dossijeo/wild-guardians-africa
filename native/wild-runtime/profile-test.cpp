@@ -1,5 +1,6 @@
 #include "campaign-loader.h"
 #include <fstream>
+#include <json.hpp>
 #include <cstdio>
 #include <chrono>
 #include <stdexcept>
@@ -31,20 +32,20 @@ int main() {
     } cleanup{temp};
     Profile p{temp / u8"partidas de prueba · día uno"}, copy{temp / "copy"};
     check(p.read() == Preferences{});
-    check(p.read().worldMode == 0 && p.read().fullscreen);
+    check(p.read().worldMode == 1 && p.read().fullscreen);
     Preferences settings{true, false, true, false, .47f, .2f, 1.15f, .7f, 2.4f, 5, 4, 0, 3, 2};
     settings.fieldRate = 0;
     settings.fieldHold = true;
     p.write(settings);
     check(Profile{p.root}.read() == settings);
-    check(!settings.worldMode && !p.read().worldMode);
+    check(settings.worldMode == 1 && p.read().worldMode == 1);
     {
         const auto path = p.root / "settings.json";
         std::ofstream(path) << R"({"version":1,"english":true,"musicOn":false,"reduced":true,"fireflies":false,
           "music":0.47,"sfx":0.2,"sun":1.15,"glow":0.7,"firePower":2.4,"biome":5,"culture":4,"quality":0,
           "resolution":3,"menuQuality":2,"fieldRate":0,"fieldHold":true})";
         check(Profile{p.root}.read() == settings);
-        check(Profile{p.root}.read().worldMode == 0);
+        check(Profile{p.root}.read().worldMode == 1);
         std::ofstream(path) << R"({"version":1,"english":true,"musicOn":false,"reduced":true,"fireflies":false,
           "music":0.47,"sfx":0.2,"sun":1.15,"glow":0.7,"firePower":2.4,"biome":5,"culture":4,"quality":0,
           "resolution":3,"menuQuality":2,"fieldRate":0,"fieldHold":true,"reducedResolution":true})";
@@ -187,6 +188,18 @@ int main() {
     check(photos.saveCopy(snapshot).snapshot == snapshot);
     rejects([&] { photos.saveCopy(snapshot); });
     check(callbacks == 1 && photos.load(id).snapshot == snapshot);
+    photos.activeSlot = id;
+    auto progress = nlohmann::json::parse(snapshot);
+    progress["slotId"] = "different-export";
+    progress["day"] = 3;
+    check(photos.saveProgress(progress.dump()).id == id);
+    check(photos.load(id).day == 3 && photos.list(damaged).size() == 1);
+    progress["day"] = 4;
+    photos.saveProgress(progress.dump());
+    check(photos.load(id).day == 4 && photos.list(damaged).size() == 1);
+    progress["seed"] = "wrong-campaign";
+    rejects([&] { photos.saveProgress(progress.dump()); });
+    check(photos.load(id).day == 4);
     // Whitespace keeps the JSON valid. A different profile avoids a
     // duplicate slot rejection masking an oversized write.
     Profile limited{temp / "oversized"};

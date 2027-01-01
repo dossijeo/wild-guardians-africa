@@ -10,18 +10,18 @@ export async function decodeEffect(context, load, id, signal) {
 
 // Browser sink for confirmed one-shots. The guide owns the shared AudioContext.
 // No audio promise is returned to the clock or to the command channel.
-export function eventAudio(context, catalog, {gains, load = fetch, now = () => performance.now(), warn = console.warn} = {}) {
+export function eventAudio(context, catalog, {gains, load = fetch, destination = context.destination, now = () => performance.now(), warn = console.warn} = {}) {
   const capacity = 16 * 1024 * 1024, deadline = 500, interval = 180;
   const decoded = new Map(), pending = new Map(), last = new Map(), voices = new Map();
   let bytes = 0, closed = false;
   const levels = new Map();
   function output(id) {
     const value = gains?.get(id);
-    if (value === undefined) return context.destination;
+    if (value === undefined) return destination;
     if (!levels.has(value)) {
       const node = context.createGain();
       node.gain.value = value;
-      node.connect(context.destination);
+      node.connect(destination);
       levels.set(value, node);
     }
     return levels.get(value);

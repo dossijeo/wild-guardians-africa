@@ -703,6 +703,31 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+static void enclosureOnCenter() {
+    FarmReplay run;
+    run.engine=std::make_unique<NativeSession>("engine",".");
+    run.send({{"action","start"},{"snapshot",worldSites[0][3]}});
+    run.send({{"action","recommended"}});
+    const auto prior=run.save();
+    const auto &center=prior.at("structures").front();
+    const double x=center.at("x"),z=center.at("z");
+    const auto order=Json{{"action","wall"},{"material",0},{"startX",x-3.45},{"startZ",z},
+        {"bends",Json::array({{x-4.5,z+1},{x-5.5,z+4.5},{x-4.5,z+7.5},{x+4.5,z+7.5},
+                               {x+5.5,z+4.5},{x+5.5,z+1}})},{"x",x+3.35},{"z",z+.2}};
+    WallProbe p{1,1,0,{{float(x-3.45),float(z)}}};
+    for (const auto &b:order.at("bends")) p.path.push_back({b[0].get<float>(),b[1].get<float>()});
+    p.path.push_back({float(x+3.35),float(z+.2)});
+    if (run.engine->previewWall(p)) throw std::runtime_error("Center enclosure preview");
+    const auto receipt=run.send(order);
+    auto saved=run.save();
+    const auto &pieces=saved.at("structures");
+    if (receipt.at("note")!="" || receipt.at("money")!=540 || pieces.size()!=17 ||
+        std::count_if(pieces.begin(),pieces.end(),[](const auto &s){return s.value("gate",false);})!=1)
+        throw std::runtime_error("Gate on subdivided center enclosure");
+    run.start(saved);
+    if (run.save().at("structures")!=pieces) throw std::runtime_error("Restored gate changed");
+}
+
 // First crop on a real site: replay preview requests, then try buying
 // a stroke with a blocked middle. Never leave paid fragments on its ends.
 static void wallPreviewControl() {
@@ -2197,7 +2222,7 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
-    if (argc==1) wallPreviewControl();
+    if (argc==1) { wallPreviewControl(); enclosureOnCenter(); }
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {
         test::expansionTerrain<FarmReplay>();
