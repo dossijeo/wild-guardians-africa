@@ -4,7 +4,29 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
-## Candidata v0.2.0-beta.3
+## Candidata v0.2.0-beta.4
+
+[GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218) generó los cuatro paquetes de juego desde [`065dec593`](https://github.com/dossijeo/wild-guardians-africa/commit/065dec593a4a2a6294fd56471896f56ca4cd8532). Se verificaron los cuatro archivos descargados contra las huellas SHA-256 de Actions.
+
+**Construcción de murallas.** En Edge con pantalla táctil emulada de 844 × 390 y densidad 2 se trazó una línea sobre un obstáculo. Al retroceder sin soltar se recuperó la línea verde. En el montaje local se compraron solo los diez tramos de zarzas conservados y el saldo pasó de 624 a 524. Las tres capturas muestran el mismo gesto.
+
+| Bloqueo | Retroceso | Compra |
+|---|---|---|
+| ![Trazo rojo junto a la roca](murallas/bloqueo.png) | ![Línea verde corregida](murallas/retroceso.png) | ![Muro construido con diez tramos](murallas/compra.png) |
+
+**Respuesta durante el gesto.** El motor reutiliza las comprobaciones del recorrido que se conserva. La consulta se ejecuta fuera del hilo de dibujo. En esta sesión local, 168 consultas tuvieron una mediana de 0,4 ms, un percentil 95 de 0,6 ms y un máximo de 36,2 ms. En la maniobra continua de referencia, los 139 intervalos entre envíos a la GPU tuvieron un percentil 95 de 17,7 ms y un máximo de 18 ms. El tiempo de presentación en un teléfono físico puede variar.
+
+**Compra completa.** En el ZIP de WebGPU se comprobó el rechazo de un recinto sin paso, de un trazo con un obstáculo y de un muro de piedra de coste 1360 con 594 disponibles. El saldo se mantuvo en 624 con 30 reservados. Un recinto irregular válido generó 17 tramos con una puerta y el saldo pasó a 454. En Edge también se probaron la apertura y la reanudación.
+
+| Sin paso | Obstáculo | Falta de oro |
+|---|---|---|
+| ![No cabe una puerta](murallas/paso.png) | ![Obstáculo del terreno](murallas/terreno.png) | ![Coste y oro disponible](murallas/saldo.png) |
+
+**Pruebas automáticas.** Pasaron 128 pruebas locales de web y cuatro ejecutables de prueba de C++ que cubren la campaña, los gestos y la entrega del motivo del rechazo.
+
+**Distribución.** Se comprobó el portátil de Windows con D3D12. El instalador carece de firma Authenticode. El AAB de Android tiene código de versión 6 y se verificó con bundletool y el certificado de subida. Esta revisión no se probó en un teléfono físico.
+
+## Historial de v0.2.0-beta.3
 
 [GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215) generó los cuatro paquetes de juego desde [`671e8d545`](https://github.com/dossijeo/wild-guardians-africa/commit/671e8d5456719087fb4fa63c6cd213a1b688173b). Se descargaron y se verificó la huella SHA-256 de cada archivo.
 

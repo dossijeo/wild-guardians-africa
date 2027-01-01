@@ -4,19 +4,18 @@
 
 ## Descargas de la beta
 
-**[v0.2.0-beta.3](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.3)** · [Compilación de los tres destinos](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215) · [Huellas SHA-256](SHA256SUMS)
+**[v0.2.0-beta.4](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.4)** · [Compilación de los tres destinos](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218) · [Huellas SHA-256](SHA256SUMS)
 
 Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions caducan el **31 de enero de 2027**. Las guías, los textos y las imágenes se conservan aquí en el repositorio.
 
 | Descarga | Tamaño | Archivo |
 |---|---:|---|
-| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18400887560) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
-| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18400053567) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
-| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18401601997) | 491,4 MB | `Wild-Guardians-Africa-WebGPU.zip` |
-| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53136649215/artifacts/18400714604) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-5.aab` |
-| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53141231563/artifacts/18401974484) | 77,1 MB | `Wild-Guardians-Africa-Fichas.zip` |
+| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218/artifacts/18403887952) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
+| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218/artifacts/18404442519) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
+| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218/artifacts/18405130597) | 491,4 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218/artifacts/18404907639) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-6.aab` |
 
-Los cuatro paquetes del juego proceden del mismo commit de `main`, [`671e8d545`](https://github.com/dossijeo/wild-guardians-africa/commit/671e8d5456719087fb4fa63c6cd213a1b688173b). Para Google Play usa el **AAB firmado** con código de versión 5. Para itch.io sube el ZIP de WebGPU intacto.
+Los cuatro paquetes del juego proceden del mismo commit de `main`, [`065dec593`](https://github.com/dossijeo/wild-guardians-africa/commit/065dec593a4a2a6294fd56471896f56ca4cd8532). Para Google Play usa el **AAB firmado** con código de versión 6. Para itch.io sube el ZIP de WebGPU intacto.
 
 ## Qué probar en esta revisión
 
@@ -25,7 +24,8 @@ Los cuatro paquetes del juego proceden del mismo commit de `main`, [`671e8d545`]
 - **Siembra.** Al colocar el centro se conserva la cámara. **Cultivar** abre las ocho semillas. Elige una y coloca varios brotes hasta pulsar **Cancelar** o dejar pasar diez segundos.
 - **Contratación.** En el tutorial, el guardián explica primero cómo elegir el equipo. Cuando termina la voz o avanzas hasta el final del mensaje se abre la contratación.
 - **Reloj.** De día, si aún no has contratado personal para la jornada, el tiempo se detiene aunque pulses pausa y reanudes. Al confirmar la contratación, los granjeros ya caminan mientras el guardián habla. La falta de personal por sí sola no detiene la noche.
-- **Murallas.** Elige un material y dibuja con un dedo. Para cerrar un recinto de forma libre vuelve al inicio. La línea verde muestra el recorrido. Al soltar, el juego comprueba el terreno, el coste y el paso de los granjeros e intenta colocar una puerta si cierras el recinto. Puede quedar un hueco si el terreno impide construir algún tramo. Si apoyas un segundo dedo antes de soltar el primero, el trazo se cancela y puedes mover la cámara. Con ratón puedes seguir marcando los dos extremos.
+- **Murallas.** Elige un material y dibuja con un dedo. «Máx.» indica cuántos tramos puedes pagar descontando la reserva para jornales. Vuelve al inicio para cerrar un recinto de forma libre. Para corregir una esquina o quitar un tramo bloqueado, retrocede por la línea sin levantar el dedo. Un segundo dedo cancela el trazo y permite mover la cámara. Con ratón puedes marcar los dos extremos.
+- **Color y compra.** La línea se vuelve roja cuando se detecta un obstáculo o falta presupuesto. En verde aún queda pendiente la comprobación del paso de los granjeros y, si hace falta, de la puerta. Al soltar, se construye todo el trazado que conservaste o se rechaza entero sin cobrar. El aviso indica el motivo. Si falta oro, muestra el coste y el importe disponible.
 - **Resolución 3D.** En Windows, Android y web se empieza en **Nativa**. En **Opciones** también puedes elegir **WSR (80 %)**, **Bilineal (75 %)** o **Bilineal (50 %)**. La interfaz mantiene la resolución de salida.
 - **Windows.** El juego empieza en pantalla completa a la resolución del escritorio. Para alternar con ventana pulsa **F** o usa **Opciones → Modo**. Puedes elegir y guardar el tamaño de ventana por separado.
 
