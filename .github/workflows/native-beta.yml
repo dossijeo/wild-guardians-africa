@@ -65,7 +65,7 @@ jobs:
           $nsis = "$env:RUNNER_TEMP/nsis-3.13.zip"
           curl.exe --fail --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 180 --output $nsis 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip'
           if ($LASTEXITCODE) { throw 'NSIS download failed' }
-          python -B tools/beta/test_windows_installer.py --exe "$env:RUNNER_TEMP/wg/stage/wild-campaign-app.exe" --nsis-zip $nsis
+          python -B tools/beta/test_windows_installer.py --source $archive --nsis-zip $nsis
           if ($LASTEXITCODE) { throw 'Installation test failed' }
           python -B tools/beta/windows_installer.py $archive $dist --nsis-zip $nsis
           if ($LASTEXITCODE) { throw 'Installer build failed' }

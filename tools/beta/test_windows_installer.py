@@ -32,7 +32,9 @@ def test(source=None, icon=ICON, nsis_zip=None, exe=None):
             return None
 
     with tempfile.TemporaryDirectory(prefix="wga-qa-", dir=source.resolve().parent if source else None) as home:
-        qa = Path(home)
+        # The Windows runner may give us the 8.3 spelling of TEMP.
+        # Compare with the same canonical directory passed to makensis.
+        qa = Path(home).resolve(strict=True)
         if source is None and exe is None:
             raise ValueError("Provide --source or --exe")
         if source is None:
