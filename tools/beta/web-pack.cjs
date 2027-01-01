@@ -59,6 +59,20 @@ async function emit(files, dest, runtime = null) {
       // Avoid depending on the host's .mjs MIME mapping, including module workers.
       let text = bytes.toString('utf8').replace(/\.mjs(?=["'])/g, '.js');
       if (name === 'index.html') {
+        if (full) {
+          // Compact versions of the menu artwork ride in the first HTML response.
+          const pub = path.resolve(__dirname, '../../public');
+          const menu = JSON.parse(fs.readFileSync(path.join(pub, 'content/menu.json')));
+          async function inline(file, width, quality) {
+            const buffer = await sharp(path.join(pub, file)).resize({width, withoutEnlargement:true})
+                .webp({quality, alphaQuality:85, effort:5}).toBuffer();
+            return 'url(data:image/webp;base64,' + buffer.toString('base64') + ')';
+          }
+          const sky = await inline('menu/art/sanctuary-valley-v1.png', 960, 62);
+          const title = await inline(menu.logo, 720, 83);
+          text = text.replace('/* boot-art */',
+              '#sunrise{--valley:' + sky + '} #sunrise h1{color:transparent;background:' + title + ' center/contain no-repeat}');
+        }
         // A self-contained tab icon avoids requests to the embedding site's root.
         const {artwork} = require('./launcher-icon.cjs');
         const icon = await sharp(artwork(true)).resize(48, 48).png().toBuffer();
