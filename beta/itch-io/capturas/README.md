@@ -2,9 +2,9 @@
 
 [Preparar la ficha](../README.md) · [Huella de cada PNG](SHA256SUMS)
 
-Las ocho imágenes proceden del [ZIP WebGPU de la revisión 1044aca4c](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882). Se tomaron en Edge, con la interfaz en inglés, a 1920 × 1080. Se usaron partidas guardadas para escoger las escenas. Cada miniatura abre el PNG original. En GitHub, pulsa **Download raw file** para guardarlo.
+Las nueve imágenes proceden del [ZIP WebGPU de la revisión 1044aca4c](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882). Se tomaron en Edge, con la interfaz en inglés, a 1920 × 1080. Se usaron partidas guardadas para escoger las escenas. Cada miniatura abre el PNG original. En GitHub, pulsa **Download raw file** para guardarlo.
 
-Para mostrar el ciclo de juego, empieza por las cuatro primeras imágenes y añade el escudo. Reserva la última si prefieres evitar adelantos de la campaña.
+Para mostrar el ciclo de juego, empieza por las cuatro primeras imágenes y añade el escudo. Reserva la octava si prefieres evitar adelantos de la campaña.
 
 ### 1. Crecimiento del cultivo
 
@@ -37,3 +37,7 @@ Para mostrar el ciclo de juego, empieza por las cuatro primeras imágenes y aña
 ### 8. La oleada del día 100
 
 [![La oleada del día 100](08-last-night.png)](08-last-night.png)
+
+### 9. Granja fortificada del día 54
+
+[![Granja fortificada del día 54](09-fortified-farm.png)](09-fortified-farm.png)

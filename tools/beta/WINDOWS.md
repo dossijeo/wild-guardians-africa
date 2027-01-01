@@ -30,7 +30,7 @@ Para probar el ZIP descargado, coloca a su lado el archivo `.zip.sha256` de la m
 
 Para comprobar el sonido y los controles manualmente, extrae el ZIP, arranca el juego, crea una partida, guarda y prueba **Continuar** tras cerrar y volver a abrir.
 
-El flujo manual `native-beta.yml` usa [checkout parcial](https://github.com/actions/checkout/blob/v4/src/git-source-provider.ts) para excluir el historial y los informes. La compilación WebGPU reutiliza los recursos recién generados en Windows. Los dos ZIP se entregan como [archivos individuales](https://github.com/actions/upload-artifact/blob/v7/README.md) durante siete días. El flujo no firma, publica ni despliega el juego.
+El flujo manual `native-beta.yml` usa [checkout parcial](https://github.com/actions/checkout/blob/v4/src/git-source-provider.ts) para excluir el historial y los informes. La compilación WebGPU reutiliza los recursos recién generados en Windows. Los dos ZIP se entregan como [archivos individuales](https://github.com/actions/upload-artifact/blob/v7/README.md) durante 30 días. El flujo no firma, publica ni despliega el juego.
 
 ## Instalador por usuario
 

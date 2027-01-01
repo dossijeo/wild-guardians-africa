@@ -1,6 +1,6 @@
 # Google Play · Primera prueba cerrada
 
-[Descargas](../README.md) · [Ficha y notas listas para copiar](textos.md) · [Invitación y guía de prueba](../testers/README.md)
+[Descargas](../README.md) · [Ficha y notas listas para copiar](textos.md) · [Galería del teléfono en ES y EN](capturas/README.md) · [Invitación y guía de prueba](../testers/README.md)
 
 ![Gráfico destacado](destacado.png)
 

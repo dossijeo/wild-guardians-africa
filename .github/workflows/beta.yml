@@ -7,6 +7,32 @@ permissions:
   contents: read
 
 jobs:
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            beta
+      - name: Check both Android galleries and the WebGPU originals
+        shell: bash
+        run: |
+          set -euo pipefail
+          for gallery in beta/google-play/capturas/{es,en} beta/itch-io/capturas; do
+            (cd "$gallery" && sha256sum --strict -c SHA256SUMS)
+          done
+          git archive -0 --format=zip -o Wild-Guardians-Africa-Fichas.zip HEAD -- beta/
+          unzip -tq Wild-Guardians-Africa-Fichas.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: Wild-Guardians-Africa-Fichas.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
   packages:
     uses: ./.github/workflows/native-beta.yml
 
