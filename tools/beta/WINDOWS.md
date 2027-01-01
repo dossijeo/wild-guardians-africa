@@ -22,13 +22,26 @@ El objetivo `wild-campaign-package` verifica el ejecutable, los bancos de actore
 El script ejecuta controles de CTest y pruebas del empaquetador sin pantalla. Para el control gráfico usa una sesión de Windows con Direct3D 12 y el ZIP recién generado.
 
 ```powershell
-Expand-Archive "$work/dist/Wild-Guardians-Africa-Windows-x64.zip" "$work/prueba"
-$env:WG_NATIVE_PROFILE = "$work/perfil"
-$env:SDL_AUDIO_DRIVER = 'dummy'
-& "$work/prueba/wild-campaign-app.exe" --smoke
-& "$work/prueba/wild-campaign-app.exe" --smoke-input
+$zip = "$work/dist/Wild-Guardians-Africa-Windows-x64.zip"
+python tools/beta/smoke-windows.py $zip --native-build "$work/build"
 ```
 
-Comprueba que ambos procesos devuelven cero. Para revisar una partida real vuelve a habilitar el audio, arranca el juego, crea una partida, guarda y prueba **Continuar** tras cerrar y volver a abrir. Los controles de menú automáticos no validan por sí solos ese recorrido.
+Para probar el ZIP descargado, coloca a su lado el archivo `.zip.sha256` de la misma ejecución o indica la huella con `--sha256`. Ejecuta solo paquetes procedentes de una compilación de confianza. El script comprueba la huella y el inventario antes de extraer a un directorio temporal con perfil propio. Prueba el arranque, la entrada, el jardín y el salto de la introducción con audio simulado. Si indicas con `--native-build` el directorio de compilación de la misma versión, también genera dos guardados de cosecha con el motor nativo y comprueba la reanudación a ambos lados del primer contacto. No requiere perfiles o guardados del jugador.
+
+Para comprobar el sonido y los controles manualmente, extrae el ZIP, arranca el juego, crea una partida, guarda y prueba **Continuar** tras cerrar y volver a abrir.
 
 El flujo manual `native-beta.yml` usa [checkout parcial](https://github.com/actions/checkout/blob/v4/src/git-source-provider.ts) para excluir el historial y los informes. La compilación WebGPU reutiliza los recursos recién generados en Windows. Los dos ZIP se entregan como [archivos individuales](https://github.com/actions/upload-artifact/blob/v7/README.md) durante siete días. El flujo no firma, publica ni despliega el juego.
+
+## Instalador por usuario
+
+Después de compilar el ZIP, desde la raíz de la revisión usa Python 3.12 o posterior en Windows x64. La prueba crea un registro temporal aislado y accesos en un directorio temporal. El paquete de entrega instala el mismo inventario del ZIP en la carpeta de programas de la cuenta.
+
+```powershell
+$archive = "$work/dist/Wild-Guardians-Africa-Windows-x64.zip"
+python -B tools/beta/test_windows_installer.py --source $archive
+python -B tools/beta/windows_installer.py $archive "$work/dist"
+```
+
+Ambas herramientas admiten `--nsis-zip` para reutilizar la descarga oficial de NSIS 3.13 y verifican su SHA-256. El ejecutable de juego debe ser PE x64 con subsistema gráfico. El instalador comprueba que las diez imágenes de icono estén presentes tanto en el juego como en el Setup. La prueba revisa también el desinstalador.
+
+Los dibujos originales residen en los recursos vectoriales de Android. Si cambian, ejecuta `node tools/beta/launcher-icon.cjs` en la raíz con las dependencias de Node instaladas. Revisa y guarda en el mismo commit el ICO de Windows y el PNG de ficha de Google Play. Con `--check` se compara la exportación sin escribir. Las aplicaciones Android conservan su icono adaptativo.

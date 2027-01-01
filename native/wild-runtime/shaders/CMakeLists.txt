@@ -119,6 +119,7 @@ function(wild_module module source)
         add_custom_command(OUTPUT "${stem}.${suffix}"
           COMMAND "${compiler}" "${input}" ${args}
           DEPENDS "${input}" "${compiler}" VERBATIM)
+        list(APPEND products "${stem}.${suffix}")
       endif()
     endforeach()
   endforeach()

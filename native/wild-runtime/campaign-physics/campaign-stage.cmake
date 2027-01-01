@@ -47,6 +47,17 @@ wild_campaign_executable(wild-campaign-cpp campaign-cpp native)
 option(WILD_WINDOWS_BETA "Use the SDL preference directory for the standalone Windows campaign" OFF)
 if(WILD_WINDOWS_BETA)
   target_compile_definitions(wild-campaign-cpp PRIVATE WILD_WINDOWS_BETA=1)
+  if(WIN32)
+    enable_language(RC)
+    set_property(TARGET wild-campaign-cpp PROPERTY WIN32_EXECUTABLE TRUE)
+    if(MSVC)
+      target_link_options(wild-campaign-cpp PRIVATE /ENTRY:mainCRTStartup)
+    endif()
+    set(icon_dir "${CMAKE_CURRENT_LIST_DIR}/../windows")
+    set_source_files_properties("${icon_dir}/guardians.rc" PROPERTIES
+      INCLUDE_DIRECTORIES "${icon_dir}" OBJECT_DEPENDS "${icon_dir}/guardians.ico")
+    target_sources(wild-campaign-cpp PRIVATE "${icon_dir}/guardians.rc")
+  endif()
 endif()
 
 # The shipping path never depends on a staged comparison engine, even when
