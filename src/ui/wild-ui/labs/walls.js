@@ -1,3 +1,4 @@
+import rules from '../../../../native/wild-runtime/lab-rules.json' with {type:'json'};
 import {
   Group,
   Mesh,
@@ -17,13 +18,7 @@ import {
 } from 'three';
 
 // Bastión V4 geometry and scene data are the same public assets as the original lab.
-const MATERIALS = [
-  ['zarzas', 'Zarzas', 'Thorns', 100],
-  ['empalizada', 'Empalizada', 'Palisade', 200],
-  ['adobe', 'Adobe', 'Adobe', 300],
-  ['piedra', 'Piedra', 'Stone', 500],
-  ['reforzado', 'Adobe reforzado', 'Reinforced adobe', 400]
-];
+const MATERIALS = rules.walls;
 const DEFAULTS = {
   hp: Object.fromEntries(MATERIALS.map(([id, , , hp]) => [id, hp])),
   impact: 20,
@@ -33,10 +28,10 @@ const DEFAULTS = {
   labels: true,
   grid: true
 };
-const LIMIT = 240,
+const LIMIT = rules.limit,
   UNIT = 2.18,
   BOUNDS = 23,
-  COLLAPSE_THRESHOLD = 0.2,
+  COLLAPSE_THRESHOLD = rules.wallCollapseHealth,
   COLLAPSE_SECONDS = 1.4,
   HEALTH_EPSILON = 1e-9;
 const LARGE_GATE_SCALES = { adobe: 1.4, piedra: 1.4, reforzado: 1.6 };

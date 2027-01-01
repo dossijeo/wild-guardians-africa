@@ -8,21 +8,19 @@
 #include <cmath>
 #include <stdexcept>
 
-class LoadingScreen {
+class LoadingScreen : private wild::engine::GardenPlayback {
     CampaignLoader loader;
     SDL_GPUDevice *device = nullptr;
     SDL_GPUTextureFormat targetFormat{};
     std::unique_ptr<OpeningPlayer> movie;
     bool fromMovie = false;
 
-    LoadingGarden garden;
     LoadingRenderer renderer;
     LoadingSound sound;
     std::unique_ptr<PendingCampaign> draft;
-    float elapsed = 0, lastPlant = 0, night = 0, readyTime = 0, transition = 0;
     int biome = 0;
     float gain = 1;
-    bool reduced = false, presented = false, ready = false;
+    bool reduced = false;
     static float nightLevel(const Campaign &state) {
         const double value = wild::engine::gardenNight(state.day, state.time);
         return value < .0001 ? 0.f : value > .9999 ? 1.f : float(value);
@@ -51,9 +49,7 @@ class LoadingScreen {
         reduced = settings.reduced;
         biome = settings.biome;
         gain = settings.sfx;
-        elapsed = lastPlant = night = readyTime = transition = 0;
-        presented = ready = false;
-        garden.reset(settings.english, reduced);
+        resetGarden(settings.english, reduced, false, 1, 0);
         sound.warm();
         loader.request(profile, kind, biome, settings.culture, slot, path);
         active = true;
@@ -97,8 +93,7 @@ class LoadingScreen {
             garden.resize(width, height);
         if (transition > 0 && ev.type != SDL_EVENT_KEY_DOWN)
             return;
-        if (garden.event(ev)) {
-            lastPlant = elapsed;
+        if (interact(ev)) {
             sound.plant();
             SDL_Log("garden planted count=%zu", plantCount());
         }
@@ -142,25 +137,7 @@ class LoadingScreen {
                 sound.start(night >= .5f, gain);
         }
         sound.poll();
-        garden.resize(width, height);
-        elapsed += dt;
-        const bool available = draft && presented && worldReady;
-        const float growthTime = reduced ? .35f : 4.f;
-        const float target =
-            draft && presented ? std::min(worldReady ? .99f : .82f, elapsed / growthTime) : 0.f;
-        if (available && !ready && !garden.interacting() &&
-            (garden.proceed || (elapsed >= (reduced ? 2.5f : 7.f) && elapsed - lastPlant >= 1.5f)))
-            ready = true;
-        garden.update(dt, target, ready);
-        if (garden.mature()) {
-            readyTime += dt;
-            if (readyTime >= .45f)
-                transition = std::min(1.f, transition + dt / (reduced ? .24f : 1.1f));
-        }
-        GardenFrame frame = garden.frame();
-        frame.biome = biome;
-        frame.night = night;
-        frame.transition = transition;
+        const auto frame = desktop(width, height, dt, reduced, biome, bool(draft), worldReady);
         if (!renderer.prepare(cmd, frame, width, height))
             throw std::runtime_error(renderer.error);
         if (transition < .35f) {

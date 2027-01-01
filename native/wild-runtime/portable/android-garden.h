@@ -60,8 +60,7 @@ class AndroidGarden : private GardenPlayback {
     bool event(const SDL_Event &e) {
         if (!presented || transition > 0) return false;
         if (e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) cancelTouch();
-        if (garden.event(space.input(e))) {
-            lastPlant = elapsed;
+        if (interact(space.input(e))) {
             sound.plant();
             SDL_Log("Wild garden planted count=%zu", garden.frame().plants.size());
         }

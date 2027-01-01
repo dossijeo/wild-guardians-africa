@@ -1,4 +1,4 @@
-#include "loading-garden.h"
+#include "garden-playback.h"
 #include "growth-sample.h"
 #include <cmath>
 #include <cstdio>
@@ -76,7 +76,39 @@ static void lettering(WildUI &ui, int width, int height, bool english, float pro
     if (progress >= .99f)
         check(go.centered(width - center, row), "centered continue");
 }
+static void playback(bool desktop, bool reduced) {
+    wild::engine::GardenPlayback p;
+    p.resetGarden(true, reduced, !desktop, 2, 350);
+    auto step = [&](bool loaded) {
+        p.ready = loaded;
+        return desktop ? p.desktop(1280, 720, .05f, reduced, 3, true, loaded)
+                       : p.advance(1280, 720, .05f, reduced, 3, true);
+    };
+    const auto opening = step(false);
+    check(opening.biome == 3 && opening.night > .999f && opening.plants.size() == 4, "shared garden opening");
+    p.presented = true;
+    for (int i = 0; i < 180; ++i) step(false);
+    check(!p.finishing && !p.transition, "no reveal before world is ready");
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = desktop ? 640 : p.space.width * .5f;
+    e.button.y = desktop ? 360 : p.space.height * .5f;
+    p.interact(e);
+    step(true);
+    check(!p.finishing, "hold while a seed is being placed");
+    e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    check(p.interact(e) && step(true).plants.size() == 5 && !p.finishing, "wait for the new plant");
+    for (int i = 0; i < 150; ++i) step(true);
+    check(p.transition == 1, "garden yields to world");
+    p.resetGarden(false, reduced, !desktop, 1, 0);
+    check(!p.transition && !p.presented && !p.night && step(false).plants.size() == 4, "clean second opening");
+}
 int main() {
+    for (bool reduced : {false, true}) {
+        playback(false, reduced);
+        playback(true, reduced);
+    }
     const std::array<float, 5> heights = {.30f, .65f, 1.3f, 1.7f, 2.1f}, radii = {.1f, .2f, .4f, .45f, .5f};
     const float marks[] = {.065f, .27f, .53f, .78f, 1.f};
     for (int stage = 0; stage < 4; ++stage) {

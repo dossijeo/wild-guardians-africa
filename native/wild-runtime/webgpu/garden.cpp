@@ -63,8 +63,7 @@ EMSCRIPTEN_KEEPALIVE int wildGardenInput(int action, float x, float y, int finge
         e.button.x = x * view.space.width;
         e.button.y = y * view.space.height;
     }
-    const bool planted = view.garden.event(e);
-    if (planted) view.lastPlant = view.elapsed;
+    const bool planted = view.interact(e);
     return view.garden.cancelled ? -1 : int(planted);
 }
 EMSCRIPTEN_KEEPALIVE const Commands *wildGardenFrame(int w, int h, float dt, int ready) {

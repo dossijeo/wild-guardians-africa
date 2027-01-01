@@ -1,3 +1,4 @@
+import lab from '../../native/wild-runtime/lab-rules.json' with {type:'json'};
 import {authoredDeformationRecipe} from './webgpu-material-graph-catalog.js';
 import {cloneWebGpuNodeMaterial} from './webgpu-clone-node-material.js';
 import * as THREE from 'three';
@@ -130,7 +131,7 @@ export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,so
  centerBoundingSphere(ashGeometry,ashBuffer,preparedData?.centerBounds?.ash);
  let disposed=false;const instances=new Set();
  function instantiate(initialDamage=null,editor=null){if(disposed)throw Error('Center destruction template disposed');const recipe=authoredDeformationRecipe('center-destruction',source.material),material=recipe.structural.nodeMaterial?cloneWebGpuNodeMaterial(source.material):renderer.library.fromMaterial(source.material);if(!material)throw Error('Unsupported center material');const damage=uniform(0),holes=Array.from({length:8},()=>uniform(new THREE.Vector4())),seed=attribute('wgSeed','float'),anchor=attribute('wgAnchor','vec3'),orig=varying(attribute('position','vec3'));
-  const c=smoothstep(.79,1,damage),start=float(1).sub(clamp(anchor.y.div(8),0,1)).mul(.20).add(seed.mul(.12)),t=clamp(c.sub(start).div(float(1).sub(start)),0,1),axis=normalize(vec3(sin(seed.mul(47.8)),.12,cos(seed.mul(32.9)))),angle=t.mul(t).mul(seed.sub(.5)).mul(2.8),q=positionLocal.sub(anchor),cs=cos(angle),sn=sin(angle),rot=q.mul(cs).add(cross(axis,q).mul(sn)).add(axis.mul(dot(axis,q)).mul(float(1).sub(cs))).add(anchor),tt=t.mul(t);
+  const c=smoothstep(lab.houseCollapseDamage,1,damage),start=float(1).sub(clamp(anchor.y.div(8),0,1)).mul(.20).add(seed.mul(.12)),t=clamp(c.sub(start).div(float(1).sub(start)),0,1),axis=normalize(vec3(sin(seed.mul(47.8)),.12,cos(seed.mul(32.9)))),angle=t.mul(t).mul(seed.sub(.5)).mul(2.8),q=positionLocal.sub(anchor),cs=cos(angle),sn=sin(angle),rot=q.mul(cs).add(cross(axis,q).mul(sn)).add(axis.mul(dot(axis,q)).mul(float(1).sub(cs))).add(anchor),tt=t.mul(t);
   material.positionNode=vec3(rot.x.add(sin(seed.mul(59)).mul(tt).mul(.72)),max(rot.y.sub(anchor.y.mul(tt).mul(1.22)),float(.035).add(sin(seed.mul(27)).abs().mul(.045).mul(t))),rot.z.add(cos(seed.mul(73)).mul(tt).mul(.72)));
   let nearest=float(100);
   for(const hole of holes)nearest=min(nearest,select(hole.w.greaterThan(.005),length(orig.sub(hole.xyz)).sub(hole.w),float(100)));

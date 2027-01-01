@@ -1,3 +1,4 @@
+#include "lab-rules.inc"
 #include "lab-growth.h"
 #include "world-mesh-pack.h"
 #ifndef NOMINMAX
@@ -476,30 +477,25 @@ void WildLabs::Impl::destroy() {
 }
 
 namespace {
-struct Name {
-    const char *id;
-    const char *es;
-    const char *en;
-};
-constexpr Name crops[] = {{"maiz", "Maíz", "Maize"},           {"algodon", "Algodón", "Cotton"},
-                          {"girasol", "Girasol", "Sunflower"}, {"platano", "Plátano", "Banana"},
-                          {"sorgo", "Sorgo", "Sorghum"},       {"mijo", "Mijo", "Millet"},
-                          {"yuca", "Yuca", "Cassava"},         {"batata", "Batata", "Sweet potato"}};
-constexpr Name walls[] = {{"zarzas", "Zarzas", "Thorns"},
-                          {"empalizada", "Empalizada", "Palisade"},
-                          {"adobe", "Adobe", "Adobe"},
-                          {"piedra", "Piedra", "Stone"},
-                          {"reforzado", "Adobe reforzado", "Reinforced adobe"}};
-constexpr Name houses[] = {{"suajili", "Casa suajili", "Swahili house"},
-                           {"etiope", "Casa etíope", "Ethiopian house"},
-                           {"mapungubwe", "Casa Mapungubwe", "Mapungubwe house"},
-                           {"saheliana", "Casa saheliana", "Sahelian house"},
-                           {"musgum", "Casa musgum", "Musgum house"}};
+using wild::lab::Name;
+using wild::lab::crops;
+using wild::lab::walls;
+using wild::lab::houses;
+constexpr float breakAt = float(wild::lab::houseCollapseDamage);
+static_assert([] {
+    if (std::size(crops) != std::size(wild::render::cropIds)) return false;
+    for (size_t i = 0; i < std::size(crops); ++i)
+        if (wild::render::cropIds[i] != crops[i].id || crops[i].value <= 0) return false;
+    return true;
+}(), "Lab crops must match the order of the authored transitions");
+static_assert(std::size(wild::lab::speeds) == 5 && std::size(walls) == 5 && std::size(houses) == 5);
 const char *label(const Name &n, bool en) {
     return en ? n.en : n.es;
 }
 int cropStage(float growth) {
-    return growth >= 1 ? 4 : growth >= .78f ? 3 : growth >= .53f ? 2 : growth >= .27f ? 1 : 0;
+    int index = 0;
+    while (index < 4 && growth >= float(wild::render::cropMarks[index + 1])) ++index;
+    return index;
 }
 } // namespace
 
@@ -632,7 +628,7 @@ bool WildLabs::Impl::loadScene() {
             throw std::runtime_error("settings");
         const auto &cp = j.at("plants");
         const auto &wp = j.at("walls");
-        if (!cp.is_array() || cp.size() > 240 || !wp.is_array() || wp.size() > 240)
+        if (!cp.is_array() || cp.size() > wild::lab::limit || !wp.is_array() || wp.size() > wild::lab::limit)
             throw std::runtime_error("count");
         std::vector<Plant> nextPlants;
         std::vector<WallPiece> nextWalls;
@@ -680,18 +676,18 @@ void WildLabs::Impl::advance(float delta) {
     if (playing) {
         clock += delta;
         if (kind == "crops") {
-            using wild::lab::seconds;
             using wild::lab::speeds;
             for (auto &plant : plants)
-                plant.growth = std::min(1.f, plant.growth + delta * speeds[speed] / seconds[plant.crop]);
+                plant.growth = std::min(1.f, plant.growth + delta * speeds[speed] / crops[plant.crop].value);
             if (selectedPlant >= 0)
                 growth = plants[selectedPlant].growth;
         }
         if (kind == "destruction" && damage >= .999f) {
             // Ease into the break-up from the actual displayed state, including
             // when the user collapses an intact house in one click.
-            const float rate = visualDamage < .79f ? .79f / .56f : .21f / 3.2f;
-            const float limit = visualDamage < .79f ? .79f : 1.f;
+            const float rate = visualDamage < breakAt ? breakAt / .56f :
+                (1.f - breakAt) / float(wild::lab::houseCollapseSeconds);
+            const float limit = visualDamage < breakAt ? breakAt : 1.f;
             visualDamage = std::min(limit, visualDamage + delta * rate);
         } else {
             const float rate = std::min(1.f, delta * 2.f);
@@ -896,9 +892,8 @@ void WildLabs::Impl::activate(const std::string &id) {
         }
     } else if (id == "stage") {
         if (kind == "crops") {
-            static constexpr float marks[] = {.065f, .27f, .53f, .78f, 1.f};
             stage = (stage + 1) % 5;
-            growth = marks[stage];
+            growth = float(wild::render::cropMarks[stage]);
             if (selectedPlant >= 0)
                 plants[selectedPlant].growth = growth;
         } else if (kind == "walls") {
@@ -909,7 +904,7 @@ void WildLabs::Impl::activate(const std::string &id) {
             }
         } else {
             damage = std::min(1.f, damage + .2f);
-            if (damage >= .79f) {
+            if (damage >= breakAt) {
                 damage = 1;
                 playing = true;
             }
@@ -923,7 +918,7 @@ void WildLabs::Impl::activate(const std::string &id) {
         } else if (kind == "walls") {
             damage = std::min(1.f, damage + .2f);
             if (wallState != 1)
-                wallState = damage >= .8f ? 3 : damage > 0 ? 2 : 0;
+                wallState = damage >= float(1 - wild::lab::wallCollapseHealth) ? 3 : damage > 0 ? 2 : 0;
             if (selectedWall >= 0) {
                 wallHistory();
                 wallPieces[selectedWall].state = wallState;
@@ -1015,7 +1010,7 @@ void WildLabs::Impl::tapGround(float x, float y, bool drawStroke) {
             if (dx * dx + dz * dz < 1.02f * 1.02f)
                 return;
         }
-        if (plants.size() < 240) {
+        if (plants.size() < wild::lab::limit) {
             plants.push_back({{worldX, 0, worldZ}, choice, 0});
             selectedPlant = int(plants.size()) - 1;
             growth = 0;
@@ -1033,7 +1028,7 @@ void WildLabs::Impl::tapGround(float x, float y, bool drawStroke) {
             return;
         }
     }
-    if (wallPieces.size() >= 240)
+    if (wallPieces.size() >= wild::lab::limit)
         return;
     wallHistory();
     wallPieces.push_back({{std::round(worldX * 2) / 2, 0, std::round(worldZ * 2) / 2}, choice, wallState});
@@ -1041,7 +1036,7 @@ void WildLabs::Impl::tapGround(float x, float y, bool drawStroke) {
 }
 
 void WildLabs::Impl::appendStroke(float x, float z) {
-    if (wallPieces.size() >= 240)
+    if (wallPieces.size() >= wild::lab::limit)
         return;
     if (strokeIndex < 0) {
         wallHistory();
@@ -1050,7 +1045,7 @@ void WildLabs::Impl::appendStroke(float x, float z) {
         selectedWall = strokeIndex;
         return;
     }
-    while (wallPieces.size() < 240) {
+    while (wallPieces.size() < wild::lab::limit) {
         const Vec3 last = wallPieces[strokeIndex].position;
         const float dx = x - last.x, dz = z - last.z, len = std::hypot(dx, dz);
         if (len < 2.18f)
@@ -1486,7 +1481,7 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
     const auto &m = p.meshes[it->second];
     if (p.kind == "crops") {
         for (const auto &plant : p.plants) {
-            const auto pose = wild::lab::pose(plant.crop, plant.growth);
+            const auto pose = wild::lab::pose(plant.crop, plant.growth, crops[plant.crop].value);
             const auto prefix = std::string("crop:") + crops[plant.crop].id + ":";
             auto found = p.byName.find(prefix + (pose.bridge ? "b" : "") + std::to_string(pose.stage));
             float tag = wild::render::cropTag(pose.key);

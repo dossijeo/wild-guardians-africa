@@ -1,16 +1,11 @@
+import rules from '../../../../native/wild-runtime/lab-rules.json' with {type:'json'};
 import { BufferAttribute, Raycaster, Vector3, Box3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createWebGpuCenterDestructionTemplate } from '../../../rendering/webgpu-center-destruction.js';
-const english = {
-  suajili: 'Swahili house',
-  etiope: 'Ethiopian house',
-  mapungubwe: 'Mapungubwe house',
-  saheliana: 'Sahelian house',
-  musgum: 'Musgum house'
-};
-const threshold = 0.79,
-  collapseSeconds = 3.2,
+const english = Object.fromEntries(rules.houses.map(([id,,name])=>[id,name]));
+const threshold = rules.houseCollapseDamage,
+  collapseSeconds = rules.houseCollapseSeconds,
   clamp = (x) => Math.max(0, Math.min(1, x));
 function releaseSource(root) {
   const geo = new Set(),

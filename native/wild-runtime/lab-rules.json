@@ -1,0 +1,31 @@
+{
+  "limit": 240,
+  "speeds": [1, 2, 5, 10, 25],
+  "wallCollapseHealth": 0.2,
+  "houseCollapseDamage": 0.79,
+  "houseCollapseSeconds": 3.2,
+  "crops": [
+    ["maiz", "Maíz", "Maize", 90],
+    ["algodon", "Algodón", "Cotton", 120],
+    ["girasol", "Girasol", "Sunflower", 80],
+    ["platano", "Plátano", "Banana", 150],
+    ["sorgo", "Sorgo", "Sorghum", 85],
+    ["mijo", "Mijo", "Millet", 70],
+    ["yuca", "Yuca", "Cassava", 130],
+    ["batata", "Batata", "Sweet potato", 100]
+  ],
+  "walls": [
+    ["zarzas", "Zarzas", "Thorns", 100],
+    ["empalizada", "Empalizada", "Palisade", 200],
+    ["adobe", "Adobe", "Adobe", 300],
+    ["piedra", "Piedra", "Stone", 500],
+    ["reforzado", "Adobe reforzado", "Reinforced adobe", 400]
+  ],
+  "houses": [
+    ["suajili", "Casa suajili", "Swahili house"],
+    ["etiope", "Casa etíope", "Ethiopian house"],
+    ["mapungubwe", "Casa Mapungubwe", "Mapungubwe house"],
+    ["saheliana", "Casa saheliana", "Sahelian house"],
+    ["musgum", "Casa musgum", "Musgum house"]
+  ]
+}

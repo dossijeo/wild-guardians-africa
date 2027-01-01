@@ -4,9 +4,6 @@
 #include "campaign/crop-growth.h"
 
 namespace wild::lab {
-inline constexpr float seconds[]{90, 120, 80, 150, 85, 70, 130, 100};
-inline constexpr int speeds[]{1, 2, 5, 10, 25};
-
 // A demonstration can run faster than a campaign. Remap the interval
 // around each authored bridge so its visible duration stays configurable.
 inline double bridgeGrowth(double fraction, double duration, double gameDuration, double morph) {
@@ -24,9 +21,9 @@ inline double bridgeGrowth(double fraction, double duration, double gameDuration
                                                                    : A + (local - a) * (B - A) / (b - a);
     return (cropMarks[i] + mapped * span) * gameDuration;
 }
-inline render::CropPose pose(unsigned crop, double fraction) {
+inline render::CropPose pose(unsigned crop, double fraction, double duration) {
     if (crop >= std::size(render::cropIds)) return {};
     const double game = campaign::growthSeconds(render::cropIds[crop]);
-    return render::cropPose(crop, bridgeGrowth(fraction, seconds[crop], game, 2.), game);
+    return render::cropPose(crop, bridgeGrowth(fraction, duration, game, 2.), game);
 }
 } // namespace wild::lab

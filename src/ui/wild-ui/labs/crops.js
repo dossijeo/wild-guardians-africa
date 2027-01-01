@@ -1,3 +1,4 @@
+import rules from '../../../../native/wild-runtime/lab-rules.json' with {type:'json'};
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -6,20 +7,11 @@ import { createWebGpuCropRoster } from '../../../rendering/webgpu-crop-roster.js
 import { loadCropBridges } from '../../../rendering/crop-library.js';
 import { cropSpec } from '../../../simulation/rules.js';
 
-const crops = [
-  ['maiz', 'Maíz', 'Maize', 90],
-  ['algodon', 'Algodón', 'Cotton', 120],
-  ['girasol', 'Girasol', 'Sunflower', 80],
-  ['platano', 'Plátano', 'Banana', 150],
-  ['sorgo', 'Sorgo', 'Sorghum', 85],
-  ['mijo', 'Mijo', 'Millet', 70],
-  ['yuca', 'Yuca', 'Cassava', 130],
-  ['batata', 'Batata', 'Sweet potato', 100]
-];
+const crops = rules.crops;
 const marks = [0.065, 0.27, 0.53, 0.78, 1],
   cycles = [0, 60, 120, 600, 1800, 3600],
   morphs = [0, 0.8, 2, 4, 8],
-  speeds = [1, 2, 5, 10, 25],
+  speeds = rules.speeds,
   storeKey = 'bioma.cultivos.lab.v3-local';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -90,7 +82,7 @@ export async function createLab({
   const ripe = new THREE.InstancedMesh(
     new THREE.RingGeometry(0.43, 0.48, 32),
     new THREE.MeshBasicMaterial({ color: 0x9fe187, side: THREE.DoubleSide }),
-    240
+    rules.limit
   );
   ripe.count = 0;
   root.add(ripe);
@@ -235,7 +227,7 @@ export async function createLab({
       data?.format !== 'BIOMA_CULTIVOS' ||
       data.version !== 1 ||
       !Array.isArray(data.plants) ||
-      data.plants.length > 240
+      data.plants.length > rules.limit
     )
       throw Error('Invalid plot');
     const ids = new Set(),
@@ -294,7 +286,7 @@ export async function createLab({
     );
   }
   function plant(x, z, crop = lab.crop, growth = 0) {
-    if (lab.plants.length >= 240 || !canPlant(x, z)) return false;
+    if (lab.plants.length >= rules.limit || !canPlant(x, z)) return false;
     const p = { id: lab.nextId++, crop, x, z, growth, rotation: 0, seed: Math.random() * 80 };
     lab.plants.push(p);
     lab.selected = p.id;

@@ -13,7 +13,7 @@ O meshVS(V v){O o;
  }
  float3 p=(v.p-centerScale.xyz)*centerScale.w;
  float3 original=p;
- float collapse=smoothstep(.79,1,options.x);
+ float collapse=smoothstep(WILD_HOUSE_BREAK,1,options.x);
  float3 normal=v.n;
  if(collapse>0){
   // An approximate fixed spatial partition keeps the model's original base
