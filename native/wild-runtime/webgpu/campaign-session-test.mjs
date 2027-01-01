@@ -390,11 +390,17 @@ test('no tutorial reopens and hires', async () => {
 test('world prepares under the opening without publishing a reading or advancing the clock', async () => {
   let enter, prepared = false;
   const gate = new Promise(resolve => {enter = resolve;});
-  const c = context({tutorial: true, hud: {lightScene() {prepared = true;}}, enterWorld: () => gate});
+  const order = [];
+  const c = context({tutorial: true, sound: true, hud: {
+    lightScene() {prepared = true;},
+    prepareActors(state) {assert.equal(state.tutorial, undefined); order.push('crew');},
+    prepareSpeech() {order.push('speech');}
+  }, firstSubmitted() {order.push('gpu');}, enterWorld() {order.push('world'); return gate;}});
   const state = {...base, tutorial: {profileRecords: [], presentation: {id: 'intro'}}};
   c.worker.reply(state,[7],ground);
   await tick();
   assert(prepared);
+  assert.deepEqual(order,['crew','speech','gpu','world']);
   assert.equal(c.pubs.length, 0);
   assert.equal(c.session.playback, undefined);
   assert.equal(c.worker.sent.length, 1);

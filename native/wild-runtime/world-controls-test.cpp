@@ -398,6 +398,18 @@ static void cameraTravel() {
         }
         check(c.takeHome() && c.camera.x==0 && c.camera.z==0 && !c.back && c.action.empty() &&
               !button()[0],"Touch returns instantly, distinct from menu");
+        WorldItem main{},other{};
+        main.mesh="house:suajili"; main.x=6; main.z=3;
+        other.mesh="house:musgum"; other.x=-7;
+        c.refreshHome({main,other});
+        check(c.camera.x==0 && c.camera.z==0,"registering a work center leaves the orbit alone");
+        c.recenter();
+        check(c.camera.x==6 && c.camera.z==3 && !button()[0],"home targets first work center");
+        c.camera.distance=4; c.camera.pitch=.9f; c.camera.yaw=0; c.camera.x=18;
+        check(button()[0],"home available as soon as the building leaves a tight view");
+        c.refreshHome({});
+        c.recenter();
+        check(c.camera.x==0 && c.camera.z==0,"village fallback after last center");
     }
 }
 int main() {
@@ -1180,6 +1192,21 @@ int main() {
         check(retry.action=="wall" && retry.wallBends.size()==1 &&
               retry.wallBends[0]==WorldControls::WallPoint{3,0} && retry.pointZ==-4,
               "only the corrected path is purchased");
+        check(retry.wallMode(),"wall remains selected after a stroke");
+        retry.action.clear();
+        retry.lastToolUse=1000;
+        retry.finishSowing(10999);
+        check(retry.wallMode(),"ten seconds to draw again");
+        retry.finishSowing(11000);
+        check(!retry.wallMode(),"idle wall mode expires");
+        retry=c;
+        retry.traceWall(300,0,0);
+        retry.traceWall(301,7,0);
+        retry.traceWall(301,7,1.2f);
+        retry.traceWall(301,6,1.2f);
+        retry.traceWall(301,3,1.3f);
+        retry.traceWall(302,3,1.3f);
+        check(retry.wallBends.empty() && retry.pointX==3 && retry.pointZ==0,"broad return stroke and lift");
         retry=c;
         retry.traceWall(300,0,0);
         retry.traceWall(301,5,0);
@@ -1318,7 +1345,7 @@ int main() {
     c.event(ground);
     ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
     c.event(ground);
-    check(c.action == "attack" && c.targetId == "beast-1", "attack targets eligible beast");
+    check(c.action == "attack" && c.targetId == "beast-1" && c.targeting(), "attack stays armed after a valid cast");
     c.action.clear();
     target.id = "wall-1";
     c.live.blessings = {target};

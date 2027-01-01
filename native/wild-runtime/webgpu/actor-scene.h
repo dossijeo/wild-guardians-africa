@@ -251,6 +251,12 @@ class ActorScene {
             return false;
         castSource_ = wild::render::CastSource::published(view_.actors);
         demand_ = {};
+        // Retain these five across long readings and the hiring sheet. A
+        // farmer can begin walking on the first frame after confirmation.
+        if (state.contains("hud")) {
+            demand_.add(guardianId);
+            for (int i=0;i<4;++i) demand_.add(i);
+        }
         for (const auto &actor : view_.actors)
             if (!demand_.add(actorIndex(actor.model))) return false;
         // A restore can be one advance before a raid or dispatch. Warm only

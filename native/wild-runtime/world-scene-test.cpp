@@ -617,6 +617,12 @@ void composition() {
           next.page(3, flat, sizes) && flat[0].z == 2 && !flat[1].pad && !flat[2].pad,
           "expired crop wave on return with stable shadow order");
     {
+        for (unsigned crop=0;crop<8;++crop) {
+            const auto planted=cropPose(crop,0,270);
+            const auto later=cropPose(crop,10,270);
+            check(planted.stage==1 && !planted.bridge && planted.key%1024==512 &&
+                  planted.key<later.key && later.key/1024==planted.key/1024, "visible growing shoot at time zero");
+        }
         const unsigned key = cropPose(0, 62.3835, 270).key;
         auto growing = items;
         growing[1].cropPose = key;

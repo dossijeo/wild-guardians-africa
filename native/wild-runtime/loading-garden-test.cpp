@@ -125,9 +125,18 @@ int main() {
     auto f = g.frame();
     {
         auto plot = g;
-        for (int i=0; i<5; ++i)
-            check(click(plot, 640, 364), "find free soil beyond the occupied center");
-        check(plot.frame().plants.size() == 9, "multiple interactive crops");
+        check(click(plot, 640, 364), "plant exactly at tap");
+        check(!click(plot, 640, 364), "occupied tap never relocates");
+        check(click(plot, 66, 430), "plant outside the pool of light");
+        check(!click(plot, 640, 190), "no seed in the sky");
+        const auto seed = plot.frame().plants.back();
+        check(std::hypot(seed.x,seed.z)>4.3, "use the outer soil");
+        // Project the root back through the initial camera, independent of input math.
+        const double q = .6*seed.x + .8*seed.z - 8, h = std::hypot(8.,1.95);
+        const double depth = (-8*q+3.01*1.95)/h, k = 360/std::tan(20*3.141592653589793/180);
+        check(std::abs(640+k*(.8*seed.x-.6*seed.z)/depth-66)<.02 &&
+              std::abs(360-k*(-3.01*8-1.95*q)/h/depth-430)<.02, "soil contact under pointer");
+        check(plot.frame().plants.size()==6, "only valid taps add plants");
     }
     check(f.plants.size() == 4, "four initial plants");
     check(std::abs(f.plants[0].x + .96f) < .001f, "original positions");

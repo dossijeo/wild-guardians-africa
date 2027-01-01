@@ -179,7 +179,23 @@ class WorldControls {
     void setReducedMotion(bool reduced) noexcept { reducedMotion = reduced; }
     WorldCamera camera;
     static constexpr int centerButton = 181;
-    void sessionHome(float x, float z) { returnEnabled = true; homeX = x; homeZ = z; }
+    void sessionHome(float x, float z, float y=0, bool built=false) {
+        returnEnabled = true; homeX=x; homeZ=z; homeY=y; homeBuilt=built;
+    }
+    void refreshHome(const std::vector<WorldItem> &items) {
+        const auto home=wild::primaryHome(villageX,villageZ,items);
+        homeX=home.x; homeZ=home.z; homeBuilt=home.built;
+        homeY=homeBuilt?home.y:(world?world->heightAt(homeX,homeZ):0);
+    }
+    bool homeVisible() const {
+        const auto &v=presentedCamera();
+        if (wild::render::projectGuide(homeX,homeY,homeZ,v,width,height)) return true;
+        if (!homeBuilt) return false;
+        for (float dx:{-1.6f,0.f,1.6f}) for (float dz:{-1.6f,0.f,1.6f})
+            for (float dy:{0.f,2.f,4.f})
+                if (wild::render::projectGuide(homeX+dx,homeY+dy,homeZ+dz,v,width,height)) return true;
+        return false;
+    }
     void cameraTerrain(const WorldFrame *surface) {
         visualTerrain = surface && surface->chunks.size()==25 ? surface : nullptr;
         returnEnabled = visualTerrain != nullptr;
@@ -229,7 +245,8 @@ class WorldControls {
     }
     std::uint32_t wallGesture=0, wallRevision=0, wallSent=0;
     int blockedEdge=0;
-    void cancelStroke() { stroke.clear(); blockedEdge=0; }
+    bool rewinding = false;
+    void cancelStroke() { stroke.clear(); blockedEdge=0; rewinding=false; }
     bool nearStart() const {
         return stroke.size()>=4 && std::hypot(stroke.front()[0]-stroke.back()[0],
                                              stroke.front()[1]-stroke.back()[1])<.75f;
@@ -260,18 +277,26 @@ class WorldControls {
             const auto a=stroke[i-1], b=stroke[i];
             const float vx=b[0]-a[0], vz=b[1]-a[1], length=std::hypot(vx,vz);
             if (length<.001f) return false;
-            if (i==stroke.size()-1 && dx*vx+dz*vz>-.45f*travel*length) return false;
+            // A small sideways hook often precedes a reversal on touch.
+            // Ignore it only if the previous edge is actually being retraced.
+            constexpr float lane=1.55f;
             const float along=std::clamp(((p[0]-a[0])*vx+(p[1]-a[1])*vz)/length,0.f,length);
             const WallPoint foot{a[0]+vx*along/length,a[1]+vz*along/length};
             const float back=walked+length-along;
-            if (back>1.55f*travel+.25f) break;
-            if (back>=.45f*travel && std::hypot(foot[0]-p[0],foot[1]-p[1])<=.6f) {
+            const float lateral=std::hypot(foot[0]-p[0],foot[1]-p[1]);
+            if (back>1.55f*travel+lane) break;
+            if (length-along>=.14f && lateral<=lane &&
+                (walked<=lane || back<=1.55f*travel+.25f) &&
+                (dx*vx+dz*vz<-.10f*length || (walked>0 && lateral<.6f))) {
+                rewinding=true;
                 stroke.resize(i);
                 if (along>.30f) stroke.push_back(foot);
                 if (stroke.size()==1 || blockedEdge>=int(stroke.size())) blockedEdge=0;
                 ++wallRevision;
                 return true;
             }
+            if (rewinding && !walked && lateral<=lane && std::abs(dx*vx+dz*vz)<.14f*length)
+                return true; // hold the projected tip through lateral jitter and lift
             walked+=length;
         }
         return false;
@@ -283,6 +308,7 @@ class WorldControls {
         if (phase == 300) {
             wallStarted = false;
             wallBends.clear();
+            rewinding=false;
             ++wallGesture;
             ++wallRevision;
             blockedEdge=0;
@@ -294,6 +320,7 @@ class WorldControls {
         const auto dist = [](WallPoint a, WallPoint b) { return std::hypot(a[0]-b[0],a[1]-b[1]); };
         const auto n = stroke.size();
         if (dist(next, stroke.back()) >= (phase == 302 ? .15f : .45f) && !rewindWall(next)) {
+            rewinding=false;
             bool merge = n >= 66;
             if (n >= 2) {
                 const auto a = stroke[n-2], b = stroke.back();
@@ -313,7 +340,7 @@ class WorldControls {
             wallBends.assign(stroke.begin()+1,stroke.end()-1);
             action = "wall";
             pointerAim = false;
-            tool = 0;
+            touchTool();
         }
         cancelStroke();
     }
@@ -327,12 +354,21 @@ class WorldControls {
     // Measure real inactivity after a confirmed planting, independently of
     // simulation speed. A rejected pick does not restart this interval.
     static constexpr Uint64 sowingTimeoutMs = 10000;
-    Uint64 lastSowing = 0;
+    Uint64 lastSowing = 0, lastToolUse = 0;
+    void touchTool() {
+#ifndef __EMSCRIPTEN__
+        if (tool && tool!=2) lastToolUse=std::max<Uint64>(1,SDL_GetTicks());
+#endif
+    }
     bool finishSowing(Uint64 now) {
-        if (!lastSowing || live.busy || modal() || live.paused ||
+        if (live.busy || modal() || live.paused ||
             mouse || touchCount() || livePointer || groundGesture || !action.empty())
             return false;
-        if (tool && (tool != 2 || now < lastSowing || now - lastSowing < sowingTimeoutMs)) return false;
+        if (tool && tool!=2) {
+            if (lastToolUse && now>=lastToolUse && now-lastToolUse>=sowingTimeoutMs) choose(19);
+            return false;
+        }
+        if (!lastSowing || (tool && (now<lastSowing || now-lastSowing<sowingTimeoutMs))) return false;
         if (tool == 2) choose(19);
         lastSowing = 0;
         if (!live.initialPreparation) return false;
@@ -644,6 +680,8 @@ class WorldControls {
         homeX = frame.x;
         homeZ = frame.z;
         wild::villageFocus(homeX, homeZ, game->biome, game->buildings != 0, frame.items);
+        villageX=homeX; villageZ=homeZ;
+        refreshHome(frame.items);
         setHiringInstruction({});
         info = back = false;
         wallStarted = false;
@@ -877,7 +915,8 @@ class WorldControls {
     }
 
   private:
-    float homeX = 0, homeZ = 0;
+    float homeX = 0, homeZ = 0, homeY=0, villageX=0, villageZ=0;
+    bool homeBuilt=false;
     struct HudItem {
         int id;
         Rect r;
@@ -1164,7 +1203,7 @@ class WorldControls {
         for (int id : {11,12}) {auto r=wild::playerRect(width,height,id);add(id,r.x,r.y,r.w,r.h);}
         if (live.extra) {auto r=actions.hire();add(15,r.x,r.y,r.w,r.h);}
         {auto r=actions.rect(actions.energyId);add(actions.energyId,r.x,r.y,r.w,r.h);}
-        if (returnEnabled && std::hypot(camera.x-homeX, camera.z-homeZ)>24.f) {
+        if (returnEnabled && !homeVisible()) {
             const auto bar = header();
             const auto player = wild::playerRect(width,height,11);
             const float bh = std::max(44.f, 52.f*bar.scale);
@@ -1240,6 +1279,10 @@ class WorldControls {
         focusRaid(true);
     }
     void choosePanel(int id) {
+        selectAction(id);
+        touchTool();
+    }
+    void selectAction(int id) {
         hoverCard = -1;
         // Keep the offer and its markers live, but remove every purchase target
         // until the player returns to the confirmation sheet.
@@ -1389,6 +1432,7 @@ class WorldControls {
         if (page==11 && (id==134 || id==135)) {
             if (id==135 && !canFound()) return;
             if (id==135) action="foundVillage";
+            else tool=0;
             live.proposal={};
             page=0;
             showFocus=false;
@@ -1412,6 +1456,7 @@ class WorldControls {
             return;
         }
         if (id == 130 || id == 132) {
+            tool = 0;
             showFocus = false;
             page = 0;
             targetId.clear();
@@ -1473,7 +1518,7 @@ class WorldControls {
         }
         if (editCrew(id)) return;
         if (id == 81) {
-            if (page == 3) extraCenterId.clear();
+            if (page == 3) { extraCenterId.clear(); if (tool==12) tool=0; }
             page = 0;
             return;
         }
@@ -1551,6 +1596,7 @@ class WorldControls {
         return performPick(x, y, [&] { return pickGround(x, y); });
     }
     template<class Ground> bool performPick(float x, float y, Ground ground) {
+        touchTool();
         if (tool == 13) {
             if (!canSettle() || !ground()) return false;
             settlementCulture=live.settlementCulture;
@@ -1559,7 +1605,6 @@ class WorldControls {
             action="previewVillage";
             page=11;
             inspectingSite=false;
-            tool=0;
             pointerAim=false;
             liveFocus=134;
             showFocus=true;
@@ -1570,7 +1615,6 @@ class WorldControls {
             const auto *selected=targetAt(x,y,live.staffCenters);
             if (!selected) return false;
             extraCenterId=selected->id;
-            tool=0;
             page=3;
             pointerAim=showFocus=false;
             return true;
@@ -1578,7 +1622,6 @@ class WorldControls {
         if (tool == 11) {
             if (!pickTarget(x,y,live.harvest)) return false;
             action = "harvest";
-            tool = 0;
             pointerAim = false;
             return true;
         }
@@ -1588,7 +1631,6 @@ class WorldControls {
             targetId = selected->id;
             removalRefund = selected->refund;
             removalBlessed = selected->blessed;
-            tool = 0;
             pointerAim = false;
             page = 10;
             liveFocus = 132;
@@ -1598,14 +1640,12 @@ class WorldControls {
         if (tool == 9) {
             if (!live.canRepair || !pickTarget(x, y, live.repairs)) return false;
             action = "repair";
-            tool = 0;
             pointerAim = false;
             return true;
         }
         if (tool == 8) {
             if (!live.canBless || !pickTarget(x, y, live.blessings))
                 return false;
-            tool = 0;
             pointerAim = false;
             page = 9;
             liveFocus = 130;
@@ -1625,7 +1665,6 @@ class WorldControls {
                     return false;
                 action = n == 1 ? "growth" : n == 2 ? "multiply" : "attack";
             }
-            tool = 0;
             pointerAim = false;
             return true;
         }
@@ -1643,14 +1682,13 @@ class WorldControls {
             }
             action = "wall";
             wallStarted = false;
-            tool = 0;
             pointerAim = false;
             return true;
         }
         if (tool == 1 && !live.canCenter)
             return false;
         action = tool == 1 ? "center" : "plant";
-        if (tool != 2) tool = 0;
+        if (tool==1 && live.initialPreparation) tool=0; // the first center hands off to guided sowing
         pointerAim = false;
         return true;
     }

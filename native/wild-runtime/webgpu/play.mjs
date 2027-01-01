@@ -252,6 +252,8 @@ async function play() {
       if (stopped) return;
       if (cancelled) return {};
       if (result) return resume ? {slotId: result} : result;
+      // Retire the last selector frame before the sanctuary mounts again.
+      announce('loading', tr('Preparando…', 'Getting ready…'));
     }
   }
 

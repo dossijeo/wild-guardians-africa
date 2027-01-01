@@ -736,6 +736,23 @@ static void wallPreviewControl() {
     const auto after=run.save();
     for (const auto *key:{"ledger","structures","nextId","sequence","suppressed","workers","tasks","rng","time"})
         if (before.at(key)!=after.at(key)) throw std::runtime_error("Wall preview or refusal mutated state");
+    const auto &center=before.at("structures").front();
+    const auto hull=wild::terrain::centerFootprint(center,before.at("villages").front(),before);
+    for (size_t i=0;i<hull.size();++i) {
+        const auto a=hull[i],b=hull[(i+1)%hull.size()];
+        const double mx=(a[0]+b[0])*.5,mz=(a[1]+b[1])*.5;
+        const double dx=mx-center.at("x").get<double>(),dz=mz-center.at("z").get<double>();
+        const double len=std::hypot(dx,dz);
+        if (len<.5) continue;
+        const float ax=float(mx+dx*3/len),az=float(mz+dz*3/len),bx=float(mx-dx*.25/len),bz=float(mz-dz*.25/len);
+        probe.path={{ax,az},{bx,bz}};
+        if (run.engine->previewWall(probe)) continue;
+        probe.path.push_back({float(mx-dx),float(mz-dz)});
+        if (run.engine->previewWall(probe)!=1) throw std::runtime_error("Embedded tip retained at bend");
+        const auto receipt=run.send({{"action","wall"},{"material",0},{"startX",ax},{"startZ",az},{"x",bx},{"z",bz}});
+        if (receipt.at("note")!="rejected") return;
+    }
+    throw std::runtime_error("No permitted wall tip against center");
 }
 
 // The Swahili center in Gran Cañón could not admit the nine animals from

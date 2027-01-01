@@ -17,6 +17,7 @@ class Placement {
     struct CheckedEdge {
         WallProbe::Point from, to;
         int pieces;
+        bool finalEdge;
     };
     std::vector<CheckedEdge> checked;
     std::uint32_t gesture = 0;

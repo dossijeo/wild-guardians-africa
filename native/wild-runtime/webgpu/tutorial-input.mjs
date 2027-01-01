@@ -11,7 +11,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   const keyboard = canvas.ownerDocument?.defaultView ?? globalThis;
   const previousTouch = canvas.style?.touchAction;
   if (canvas.style && hud.camera) canvas.style.touchAction = 'none';
-  const canMove = () => !closed && !pending && !current && !choosing && !hud.panelOpen?.() && !!hud.camera;
+  const canMove = () => !closed && !pending && !current?.hiring && !choosing && !hud.panelOpen?.() && !!hud.camera;
   let tool = null, site = null, active = false;
   let crop = null, choosing = false, initial = false, sown = false, sowTimer;
   function stopTimer() {
@@ -173,7 +173,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     let command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : canvas.width / 2,
                                     r ? (event.clientY - r.top) * canvas.height / r.height : canvas.height / 2);
     playback.setPanel(hud.panelOpen());
-    if (id >= 40 && id < 48 && hud.targeting?.()) armTimer();
+    if (hud.targeting?.()) armTimer();
     if (!command && (id === 19 || id === 0) && !hud.targeting?.() && !hud.panelOpen()) {
       stopTimer();
       if (initial && sown) command = {action: 'openInitialHiring'};
@@ -192,7 +192,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     pending = true;
     playback.issue(command).then(reply => {
       if (closed || !reply || reply.note) return;
-      if (command.action === 'plant' && hud.targeting?.()) armTimer();
+      if (hud.targeting?.()) armTimer();
       if (command.action === 'extra') {
         hud.extraAccepted();
         playback.setPanel(hud.panelOpen());
@@ -227,8 +227,13 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (closed || e.repeat || e.altKey || e.ctrlKey || e.metaKey || pending) return;
     const target = e.target;
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
+    const k = e.key.toLowerCase();
+    if (canMove() && ['r', '+', '=', '-'].includes(k)) {
+      releasePointer();
+      if (hud.camera(k === 'r' ? 0 : 3, k === '-' ? -1 : 1)) e.preventDefault();
+      return;
+    }
     if (!current) {
-      const k = e.key.toLowerCase();
       if (choosing) {
         e.preventDefault();
         if (k === 'escape') pick(81);
@@ -267,11 +272,6 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
           e.preventDefault();
           return;
         }
-      }
-      if (canMove() && ['r', '+', '=', '-'].includes(k)) {
-        releasePointer();
-        if (hud.camera(k === 'r' ? 0 : 3, k === '-' ? -1 : 1)) e.preventDefault();
-        return;
       }
       if (tool === 'center' && k === 'n') {
         e.preventDefault();

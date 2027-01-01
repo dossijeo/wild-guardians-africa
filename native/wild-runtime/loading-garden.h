@@ -11,9 +11,6 @@ class LoadingGarden {
     struct V {
         double x, y, z;
     };
-    struct Candidate {
-        double x, z, d;
-    };
     struct Rect {
         float x, y, w, h;
         bool has(float a, float b) const { return a >= x && b >= y && a < x + w && b < y + h; }
@@ -47,112 +44,6 @@ class LoadingGarden {
         up = cross(right, forward);
     }
     double angle() const { return (10 * pi / 180) * std::sin(phase); }
-    static bool valid(double x, double z) {
-        if (std::hypot(x, z) > 4.3)
-            return false;
-        for (int view = 0; view < 2; ++view)
-            for (int i = -1; i <= 1; ++i) {
-                double aspect = view == 0 ? 1280. / 720 : 390. / 844, bottom = view == 0 ? -.48 : -.65;
-                V eye, right, up, f;
-                camera(aspect, i * 10 * pi / 180, eye, right, up, f);
-                for (double dx : {-.55, .55})
-                    for (double dz : {-.55, .55})
-                        for (double y : {.09, 2.7}) {
-                            V v = sub({x + dx, y, z + dz}, eye);
-                            double depth = dot(v, f);
-                            if (depth <= 0)
-                                return false;
-                            double nx = dot(v, right) / (depth * std::tan(20 * pi / 180) * aspect),
-                                   ny = dot(v, up) / (depth * std::tan(20 * pi / 180));
-                            if (std::abs(nx) > .92 || ny > .86 || ny < bottom)
-                                return false;
-                        }
-            }
-        return true;
-    }
-    bool freeAt(double x, double z, double spacing = 1.5) const {
-        if (!valid(x, z))
-            return false;
-        for (const auto &p : plants)
-            if (std::hypot(x - p.x, z - p.z) < spacing)
-                return false;
-        return true;
-    }
-    bool plantNearby(double x, double z) {
-        if (readyState || plants.size() >= 18)
-            return false;
-        double bestX = x, bestZ = z, spacing = 1.5;
-        if (!freeAt(x, z)) {
-            std::vector<Candidate> c;
-            auto addCandidate = [&](double a, double b) {
-                double d = std::hypot(a - x, b - z);
-                if (d > 0 && d <= 1.6)
-                    c.push_back({a, b, d});
-            };
-            constexpr double r = 1.500001;
-            for (const auto &p : plants)
-                if (std::hypot(p.x - x, p.z - z) <= 1.6 + r) {
-                    double a = std::atan2(z - p.z, x - p.x);
-                    addCandidate(p.x + r * std::cos(a), p.z + r * std::sin(a));
-                }
-            for (size_t i = 0; i < plants.size(); ++i)
-                for (size_t j = i + 1; j < plants.size(); ++j) {
-                    auto a = plants[i], b = plants[j];
-                    double dx = b.x - a.x, dz = b.z - a.z, d = std::hypot(dx, dz);
-                    if (d == 0 || d > 2 * r)
-                        continue;
-                    double h = std::sqrt(std::max(0., r * r - d * d / 4)), mx = (a.x + b.x) / 2,
-                           mz = (a.z + b.z) / 2;
-                    addCandidate(mx - dz / d * h, mz + dx / d * h);
-                    addCandidate(mx + dz / d * h, mz - dx / d * h);
-                }
-            double d = std::hypot(x, z);
-            if (d > 0)
-                addCandidate(x / d * 4.3, z / d * 4.3);
-            for (int ring = 1; ring <= 8; ++ring)
-                for (int a = 0; a < 32; ++a) {
-                    double t = a * pi / 16, dist = 1.6 * ring / 8;
-                    addCandidate(x + std::cos(t) * dist, z + std::sin(t) * dist);
-                }
-            std::stable_sort(c.begin(), c.end(),
-                             [](const Candidate &a, const Candidate &b) { return a.d < b.d; });
-            auto it = std::find_if(c.begin(), c.end(), [&](const Candidate &p) { return freeAt(p.x, p.z); });
-            if (it == c.end()) {
-                // A tap near the horizon can project far behind the garden.
-                // Search the rest of the patch before reporting it full.
-                // A fully grown plant occupies 1.1 m. Keep some clearance
-                // even when the preferred 1.5 m spacing no longer fits.
-                spacing = 1.16;
-                double nearest = 1e30;
-                Candidate fallback{};
-                for (int i = -34; i <= 34; ++i)
-                    for (int j = -34; j <= 34; ++j) {
-                        const double a = i / 8., b = j / 8.;
-                        const double distance = (x-a)*(x-a) + (z-b)*(z-b);
-                        if (distance < nearest && freeAt(a,b,spacing)) {
-                            nearest = distance;
-                            fallback = {a,b,distance};
-                        }
-                    }
-                if (nearest == 1e30) return false;
-                c.push_back(fallback);
-                it = c.end()-1;
-            }
-            double lo = 0, hi = 1;
-            for (int i = 0; i < 12; ++i) {
-                double m = (lo + hi) / 2;
-                if (freeAt(x + (it->x - x) * m, z + (it->z - z) * m, spacing))
-                    hi = m;
-                else
-                    lo = m;
-            }
-            bestX = x + (it->x - x) * hi;
-            bestZ = z + (it->z - z) * hi;
-        }
-        plants.push_back({float(bestX), float(bestZ), float(plants.size() * 2.399963229728653), 0});
-        born.push_back(elapsed);
-        return true;
-    }
     bool plantAt(float x, float y) {
         double aspect = double(width) / height;
         V eye, right, up, f;
@@ -165,7 +56,16 @@ class LoadingGarden {
         if (distance < 0)
             return false;
         V p = add(eye, mul(ray, distance));
-        return plantNearby(p.x, p.z);
+        // Match groundVS/groundPS, including the unlit perimeter. Never
+        // move a seed away from the contact point to fit another viewport.
+        if (readyState || plants.size() >= 18 || !std::isfinite(p.x) || !std::isfinite(p.z) ||
+            std::hypot(p.x,p.z) + .18*std::sin(.9*p.x + .7*p.z) >= 7.2)
+            return false;
+        for (const auto &other : plants)
+            if (std::hypot(p.x-other.x,p.z-other.z) < .55) return false;
+        plants.push_back({float(p.x), float(p.z), float(plants.size() * 2.399963229728653), 0});
+        born.push_back(elapsed);
+        return true;
     }
     Rect cancelRect() const {
         bool small = height < 480 || height >= width;
@@ -205,7 +105,6 @@ class LoadingGarden {
         }
         if (std::hypot(x - downX, y - downY) >= 12 || readyState)
             return false;
-        if (y < height * .32f) return false;
         bool ok = plantAt(x, y);
         blocked = !ok;
         blockedUntil = elapsed + 1.25;

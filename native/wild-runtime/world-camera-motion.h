@@ -4,6 +4,12 @@
 #include <algorithm>
 #include <cmath>
 namespace wild {
+struct HomeTarget { float x,y,z; bool built; };
+inline HomeTarget primaryHome(float x,float z,const std::vector<WorldItem> &items) {
+    for (const auto &item:items)
+        if (item.mesh.rfind("house:",0)==0) return {item.x,item.y,item.z,true};
+    return {x,0,z,false};
+}
 inline float cameraScale(int width, int height) {
     return std::clamp(float(height) / std::max(width, 1), 1.f, 1.55f);
 }

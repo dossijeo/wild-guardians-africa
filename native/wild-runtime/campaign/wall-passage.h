@@ -49,15 +49,27 @@ inline bool closesBoundary(const Json &game,const Json &pieces) {
         if (!contiguous(physicalSpan(pieces[i-1]),physicalSpan(pieces[i]))) return false;
     const auto a=physicalSpan(pieces.front()).end(-1),b=physicalSpan(pieces.back()).end(1);
     if (pieces.size() >= 3 && std::hypot(a[0]-b[0],a[1]-b[1]) < .1) return true;
-    std::vector<BarrierSpan> unvisited,active;
+    // Two strokes can be joined through the same solid footprint.
+    const int first=spatial::buildingAt(a),last=spatial::buildingAt(b);
+    if (first && first==last) return true;
+    struct Link {
+        BarrierSpan span;
+        int left,right;
+        bool meets(int id) const { return id && (left==id || right==id); }
+    };
+    std::vector<Link> unvisited,active;
     for (const auto &row:game.at("structures")) if (standing(row)) {
         const auto s=physicalSpan(row);
-        (s.covers(a,.1,.01)?active:unvisited).push_back(s);
+        const Link link{s,spatial::buildingAt(s.end(-1)),spatial::buildingAt(s.end(1))};
+        (s.covers(a,.1,.01) || link.meets(first)?active:unvisited).push_back(link);
     }
     for (size_t i=0;i<active.size();++i) {
-        if (active[i].covers(b,.1,.01)) return true;
-        for (size_t j=unvisited.size();j--;) if (contiguous(active[i],unvisited[j])) {
-            active.push_back(unvisited[j]);
+        const auto here=active[i];
+        if (here.span.covers(b,.1,.01) || here.meets(last)) return true;
+        for (size_t j=unvisited.size();j--;) {
+            const auto &next=unvisited[j];
+            if (!here.meets(next.left) && !here.meets(next.right) && !contiguous(here.span,next.span)) continue;
+            active.push_back(next);
             unvisited[j]=unvisited.back();
             unvisited.pop_back();
         }

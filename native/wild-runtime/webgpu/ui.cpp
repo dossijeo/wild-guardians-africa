@@ -114,8 +114,8 @@ struct Screen {
     int missing() const {
         if (staged)
             for (const auto &p : incoming.pages) {
-                // Keep the crop page ready before the first sowing tap.
-                if ((p.grouped.size() || (!placementReady && p.id == 0 && !p.names.empty())) &&
+                // Both static stages and growth transitions are needed on the first sowing tap.
+                if ((p.grouped.size() || (!placementReady && !p.names.empty() && p.names.front().rfind("crop:",0)==0)) &&
                     std::none_of(resident.begin(), resident.end(),
                                                          [&](const auto &r) { return p.id == r.id; }))
                     return int(p.id);
@@ -278,8 +278,14 @@ struct Screen {
             raidFrame.cancel();
             raidFrame.manual = false;
             returnHome();
+            const auto target=wild::primaryHome(homeX,homeZ,current.items());
             manualCamera.reset();
-            manualSequence = 0;
+            if (target.built) {
+                auto ground=[&](float x,float z){return heightAt(x,z);};
+                manualCamera=wild::homeOrbit(target.x,target.z,biome,true,orbitScale,ground);
+                wild::liftCamera(*manualCamera,ground);
+            }
+            manualSequence = actors.tutorial.goal ? actors.tutorial.goal->sequence : 0;
             cameraDirty = false;
             return true;
         }
@@ -1398,7 +1404,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     screen->feedbackHud.drawSpells(ui, screen->actors.spellOverlay(), sw, sh,
         !screen->player || (modal && !actions.choosingSpell()) || layout.reading || screen->paused);
     screen->feedbackHud.draw(ui,screen->drawnCamera,sw,sh,english != 0);
-    actions.home(screen->homeX, screen->homeZ);
+    const auto target=wild::primaryHome(screen->homeX,screen->homeZ,screen->current.items());
+    actions.home(target.x,target.z,target.built?target.y:screen->heightAt(target.x,target.z),target.built);
     if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {
         drawHudHeader(ui, sw, sh, day, time, money, english != 0, actions.dayClock());

@@ -126,6 +126,9 @@ Out bridgeVS(BridgeIn v){
  float c=cos(transform.z),s=sin(transform.z);p.xz=float2(p.x*c-p.z*s,p.x*s+p.z*c);n.xz=float2(n.x*c-n.z*s,n.x*s+n.z*c);
  p+=float3(transform.x,0,transform.y);Out o;o.world=p;o.n=n;o.uv=v.uv;o.p=mul(vp,float4(p,1));return o;
 }
+float gardenMist(float2 ground){
+ return smoothstep(4.5,7.2,length(ground)+.18*sin(ground.x*.9+ground.y*.7));
+}
 float4 plantPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp,i.uv);clip(c.a-.12);
  float3 n=normalize(i.n)*(front?1:-1);float sun=saturate(dot(n,normalize(float3(-.4,.8,.45))));
  float3 day=float3(.58,.58,.48)+sun*float3(.65,.54,.35);
@@ -135,11 +138,21 @@ float4 plantPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(sm
  float3 tint=lerp(float3(1,.80,.42),float3(.75,.90,.94),scene.w);
  float3 color=c.rgb*(lerp(day*.85,night*1.10,scene.w)+tint*exposure*lerp(.94,1.28,scene.w));
  color+=float3(.05,.13,.26)*scene.w*(.18+.82*exposure);
+ // Soil and stems share a world-space bank of mist. Roots disappear into
+ // it first, while the crowns can rise above the low layer.
+ float nightMix=saturate(scene.w);
+ float mist=gardenMist(i.world.xz);
+ float lift=smoothstep(.08,1.65,i.world.y);
+ float3 fog=lerp(float3(.79,.60,.46),float3(.095,.165,.265),nightMix);
+ fog=lerp(fog,lerp(float3(.97,.78,.56),float3(.22,.27,.34),nightMix),
+          .40*exp(-abs(i.p.y/scene.y-.52)*13));
+ fog*=1-gardenEdge(screen)*lerp(.12,.33,nightMix);
+ color=lerp(color,fog,mist*(1-.38*lift));
  return float4(saturate(color),c.a);}
 struct G{float4 p:SV_Position;float2 world:TEXCOORD0;};
 G groundVS(uint v:SV_VertexID){static const float2 a[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
  G o;o.world=a[v]*7.5;o.p=mul(vp,float4(o.world.x,.09,o.world.y,1));return o;}
-float4 groundPS(G i):SV_Target{float r=length(i.world);float edge=1-smoothstep(4.5,7.2,r+.18*sin(i.world.x*.9+i.world.y*.7));
+float4 groundPS(G i):SV_Target{float edge=1-gardenMist(i.world);
  float noise=.72*skyNoise(i.world*1.1)+.28*skyNoise(i.world*4.2);
  float3 earth=map.Sample(smp,frac(i.world*.20)).rgb;
  clip(edge-.01);

@@ -314,7 +314,8 @@ test('camera moves never place a building, including a return to the start', () 
   f.win.emit('keydown', {key: 'r'});
   f.input.close();
   f.canvas.emit('wheel', {deltaY: -100});
-  assert.equal(moves.length, 7);
+  assert.deepEqual(moves.slice(7), [[3,1],[0,1]], 'the camera remains free during narration');
+  assert.deepEqual(f.sends, []);
 });
 
 test('auto speed follows confirmed field intervals, not repeated views, panel changes or elapsed hours', async () => {
@@ -942,6 +943,34 @@ test('guided sowing waits for seed selection and repeats the chosen species unti
   key('Escape');
   assert.deepEqual(f.sends[3], {action:'openInitialHiring'});
   f.input.close();
+});
+
+test('a spell remains armed after casting until inactivity or explicit cancel', async () => {
+  const canvas = new Surface(), orders=[];
+  canvas.ownerDocument={defaultView:new Surface()};
+  canvas.width=800; canvas.height=400;
+  canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:200});
+  let armed=false;
+  const hud={aim(){},panelOpen:()=>false, targeting:()=>armed, panelInput(id) {
+    if (id===111) armed=true;
+    if (id===19) armed=false;
+    if (id===6 && armed) return {action:'growth'};
+  }, guideHit:x=>x<100?111:x>700?19:6};
+  const player={active:true,setPanel(){},issue:async c=>{orders.push(c);return {};}};
+  const input=tutorialInput(canvas,hud,assert.fail,player,{back(){},sowingTimeout:25});
+  const tap=x=>{
+    for(const ev of ['pointerdown','pointerup'])
+      canvas.emit(ev,{pointerId:1,button:0,clientX:x,clientY:100});
+  };
+  try {
+    tap(20);tap(100);await new Promise(r=>setTimeout(r,0));
+    tap(150);await new Promise(r=>setTimeout(r,0));
+    assert.deepEqual(orders,[{action:'growth'},{action:'growth'}]);
+    assert(armed);
+    await new Promise(r=>setTimeout(r,55));
+    assert(!armed);
+    tap(20);assert(armed);tap(380);assert(!armed);
+  } finally {input.close();}
 });
 
 test('one finger draws a wall, two fingers discard it before moving the camera', async () => {

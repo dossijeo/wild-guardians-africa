@@ -22,7 +22,9 @@ inline CropPose cropPose(unsigned crop, double growth, double duration) {
     auto key = [](unsigned mode, double u) {
         return (mode + 1u) * 1024u + unsigned(std::clamp(u, 0., 1.) * 1023. + .5);
     };
-    if (g < cropMarks[0]) return {1, false, key(64 + crop, g / cropMarks[0])};
+    // Even at a stopped clock the new shoot must be visible above the soil.
+    // Keep the first authored milestone and the simulation schedule intact.
+    if (g < cropMarks[0]) return {1, false, key(64 + crop, .5 + .5*g/cropMarks[0])};
     int i = 0;
     while (i < 3 && g >= cropMarks[i+1]) ++i;
     const double span = cropMarks[i+1] - cropMarks[i];

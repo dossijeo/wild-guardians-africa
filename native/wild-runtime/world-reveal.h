@@ -30,7 +30,7 @@ struct WorldReveal {
     float duration = 0, age = 0;
     bool started = false;
     void start(bool reduced) {
-        duration = reduced ? .12f : 1.4f;
+        duration = reduced ? .12f : .6f;
         age = 0;
         started = false;
     }

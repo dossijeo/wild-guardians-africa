@@ -15,6 +15,7 @@ struct Removal { std::int32_t group,gx,gz; };
 double distance(Point,Point);
 bool overlaps(const Polygon &,const Polygon &);
 double clearance(const Polygon &,Point);
+int buildingAt(Point);
 // Shorten an already clear segment to its first contact with a closed disc.
 bool stopAtDisc(Point from,Point center,double radius,Point &end);
 // Short physical rays ignore pass permissions of the selected navigation profile.
@@ -50,7 +51,7 @@ struct Plot {
     Plot(Point,Polygon);
     bool dry() const;
     enum class Foundation { Level, FollowGround };
-    bool buildable(Foundation foundation=Foundation::Level);
+    bool buildable(Foundation foundation=Foundation::Level,const Polygon *wallCore=nullptr);
     bool plantable();
     double route(Point entry,Point destination) const;
   private:

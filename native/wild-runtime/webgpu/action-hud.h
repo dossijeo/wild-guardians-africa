@@ -61,7 +61,7 @@ class ActionHud {
         return true;
     }
     bool notice() const { return storageNotice || !controls.live.message.empty(); }
-    void home(float x, float z) { controls.sessionHome(x,z); }
+    void home(float x, float z,float y=0,bool built=false) { controls.sessionHome(x,z,y,built); }
     void saveNotice(int status) { storageNotice = status; }
     void reset() {
         storageNotice = 0;

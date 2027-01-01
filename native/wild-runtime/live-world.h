@@ -83,13 +83,11 @@ class LiveWorld {
     bool moviePlaying = false;
     GameplayMusicInbox score;
     std::unique_ptr<PausedCampaign> testing, retiring;
-    bool pendingFocus = false;
     void detach() {
         if (!testing)
             return;
         testing->retire();
         retiring = std::move(testing);
-        pendingFocus = false;
     }
     std::vector<WorldActor> before, after, visible;
     std::string sent;
@@ -440,13 +438,6 @@ class LiveWorld {
         if (!scene.present(&villageScene, before, after, effects, heightAt, &spellOverlay))
             throw std::runtime_error("Invalid campaign effect, gesture or loose crate");
         blend = (h.hiring || h.paused) ? 1 : 0;
-        if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
-            for (const auto &s : placed.at("structures"))
-                if (s.at("kind") == "center" && s.at("status") == "intact") {
-                    controls.focusVillage(s.at("x").get<float>(), s.at("z").get<float>());
-                    break;
-                }
-        }
         game.buildings = int(placed.at("structures").size());
         if (h.initialPreparation) {
             if (placed.at("plants").empty()) controls.lastSowing = 0;
@@ -460,6 +451,7 @@ class LiveWorld {
         game.plants = int(placed.at("plants").size());
         frame.items.resize(placed.contains("villageLayout") ? 0 : units);
         populatePlacedWorld(frame, placed);
+        controls.refreshHome(frame.items);
         frame.night = wild::worldNight(game.time, game.day);
     }
     void receive(Campaign &game, WorldFrame &frame, WorldControls &controls, const Json &j) {
@@ -610,16 +602,6 @@ class LiveWorld {
                     message(h, "No se pudo confirmar la copia", "Could not confirm the copy");
             } else if (n.action.rfind("tutorial", 0) != 0)
                 feedback(controls, n.action, n.note, n.wallIssue);
-            if ((n.action == "center" || n.action == "recommended") && n.note.empty())
-                pendingFocus = true;
-        }
-        if (pendingFocus && h.center) {
-            for (auto &item : frame.items)
-                if (item.mesh.rfind("house:", 0) == 0) {
-                    controls.focusVillage(item.x, item.z);
-                    break;
-                }
-            pendingFocus = false;
         }
         if (h.active) {
             h.busy = s.busy() || s.waitingView(projectedSequence);

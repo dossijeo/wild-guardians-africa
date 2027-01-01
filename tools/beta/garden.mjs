@@ -50,7 +50,8 @@ export function garden({module,device,english,sound,cancel,viewport,clock}) {
     if(e.button!==0||!e.isPrimary||(!down&&pointer!==e.pointerId))return;
     if(down){pointer=e.pointerId;panel.setPointerCapture(pointer);}
     else pointer=undefined;
-    const result=module._wildGardenInput(down?1:2,e.clientX/innerWidth,e.clientY/innerHeight,+(e.pointerType==='touch'));
+    const box=panel.getBoundingClientRect();
+    const result=module._wildGardenInput(down?1:2,(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height,+(e.pointerType==='touch'));
     if(result<0)abort();
     if(result>0&&sound){effect.currentTime=0;void effect.play().catch(()=>{});}
   }

@@ -243,6 +243,17 @@ export function campaignSession({
     checkOpen();
     if (!loaded) throw Error('Placement unavailable');
     hud.lightScene();
+    hud.startActors();
+    if (!restoring && hud.prepareActors) {
+      // Install bodies and speech under the garden. Keep the lesson hidden
+      // until the camera arrives and tutorialPresent confirms the reading.
+      await hud.prepareActors({...first, tutorial: undefined}, binary, english);
+      checkOpen();
+      if (sound && first.tutorial?.presentation && hud.prepareSpeech) await hud.prepareSpeech();
+      checkOpen();
+      if (firstSubmitted) await firstSubmitted();
+      checkOpen();
+    }
     if (!restoring && enterWorld) {
       await enterWorld(first);
       checkOpen();
@@ -256,7 +267,6 @@ export function campaignSession({
       checkOpen();
       if (first.note) throw Error(first.note);
     }
-    hud.startActors();
     if (restoring && hud.prepareActors) {
       await hud.prepareActors(first, binary, english, openingModels);
       checkOpen();

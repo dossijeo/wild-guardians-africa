@@ -209,7 +209,16 @@ template<class Check> bool Plot::samples(double step,double edge,Check accept) c
 bool Plot::dry() const {
     return samples(.25,.25,[](Point p){return spatial_fluid_level_anywhere(float(p[0]),float(p[1]))==0;});
 }
-bool Plot::buildable(Foundation foundation) {
+int buildingAt(Point at) {
+    for (const auto &[id,p]:polygonIndex().byId) {
+        if (p.passMask || p.maxX<at[0]-.01 || p.minX>at[0]+.01 || p.maxZ<at[1]-.01 || p.minZ>at[1]+.01) continue;
+        Polygon other;
+        for (size_t i=0;i<p.xy.size();i+=2) other.push_back({p.xy[i],p.xy[i+1]});
+        if (clearance(other,at)<=.01) return id;
+    }
+    return 0;
+}
+bool Plot::buildable(Foundation foundation,const Polygon *wallCore) {
     const double base=spatial_surface_anywhere(float(at[0]),float(at[1]));
     if (!samples(.5,1.,[&](Point p){
         auto [x,z]=p;
@@ -222,7 +231,7 @@ bool Plot::buildable(Foundation foundation) {
         if (p.maxX<low[0] || p.minX>high[0] || p.maxZ<low[1] || p.minZ>high[1]) continue;
         Polygon other;
         for (size_t i=0;i<p.xy.size();i+=2) other.push_back({p.xy[i],p.xy[i+1]});
-        if (overlaps(hull,other)) return false;
+        if (overlaps(wallCore && !p.passMask ? *wallCore : hull,other)) return false;
     }
     return collectProps(0);
 }

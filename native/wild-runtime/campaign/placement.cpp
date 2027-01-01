@@ -329,13 +329,25 @@ Json Placement::guide(const Json &game,const std::string &tool) {
     return nullptr;
 }
 
+// Only exposed stroke tips may seat in a building. The full span still
+// blocks movement and must pass all terrain, prop and access checks.
+static bool wallFoundation(Plot &plot,spatial::BarrierSpan span,double depth,bool start,bool end) {
+    if (!start && !end) return plot.buildable(Plot::Foundation::FollowGround);
+    const double tip=std::min(.90,span.width*.45);
+    const double a=start?tip:0,b=end?tip:0;
+    span.at=span.end((a-b)/span.width);
+    span.width-=a+b;
+    const auto core=span.hull(depth);
+    return plot.buildable(Plot::Foundation::FollowGround,&core);
+}
+
 // Recheck the footprint at the end of the gesture. A crop, another build
 // or a worker can have entered the opening since the order was issued.
 bool rebuildWall(const Json &game,const Json &target) {
     const auto span=walls::physicalSpan(target);
     auto available=[&](const spatial::BarrierSpan &piece,double depth) {
         Plot plot(piece.at,piece.hull(depth));
-        if (!plot.dry() || !plot.buildable(Plot::Foundation::FollowGround) || !plot.remove.empty()) return false;
+        if (!plot.dry() || !wallFoundation(plot,piece,depth,!target.value("gate",false),!target.value("gate",false)) || !plot.remove.empty()) return false;
         for (const auto &p:game.at("plants"))
             if (p.at("alive")==true && piece.covers(location(p),depth,.4)) return false;
         for (const auto &w:game.at("workers"))
@@ -383,7 +395,7 @@ bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::s
 
 // The exact local part of the purchase, without a route search, a barrier
 // overlay or a draft copy of the campaign. No prop is removed here.
-static bool wallSite(const Json &game,const spatial::BarrierSpan &span,Plot &plot,WallIssue &issue) {
+static bool wallSite(const Json &game,const spatial::BarrierSpan &span,Plot &plot,WallIssue &issue,bool start,bool end) {
     const auto &villages=game.at("villages");
     issue.reason=WallIssue::crop;
     if (std::any_of(game.at("plants").begin(),game.at("plants").end(),[&](const Json &p) {
@@ -396,7 +408,7 @@ static bool wallSite(const Json &game,const spatial::BarrierSpan &span,Plot &plo
     issue.reason=WallIssue::water;
     if (!plot.dry()) return false;
     issue.reason=WallIssue::terrain;
-    return plot.buildable(Plot::Foundation::FollowGround);
+    return wallFoundation(plot,span,.22,start,end);
 }
 
 int Placement::previewWall(const Json &game,const WallProbe &probe) {
@@ -409,7 +421,8 @@ int Placement::previewWall(const Json &game,const WallProbe &probe) {
     int total=0;
     for (size_t i=1;i<path.size();++i) {
         const auto a=path[i-1], b=path[i];
-        if (checked.size()<i || checked[i-1].from!=a || checked[i-1].to!=b) {
+        const bool finalEdge=i+1==path.size();
+        if (checked.size()<i || checked[i-1].finalEdge!=finalEdge || checked[i-1].from!=a || checked[i-1].to!=b) {
             checked.resize(i-1);
             for (auto v:{a,b}) if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !map.covers(v[0],v[1]))
                 return int(i);
@@ -421,9 +434,9 @@ int Placement::previewWall(const Json &game,const WallProbe &probe) {
                 neighborhood(span.at);
                 Plot plot(span.at,span.hull(.22));
                 WallIssue issue;
-                if (!wallSite(game,span,plot,issue)) { count=0; break; }
+                if (!wallSite(game,span,plot,issue,i==1 && &span==&parts.front(),finalEdge && &span==&parts.back())) { count=0; break; }
             }
-            checked.push_back({a,b,count});
+            checked.push_back({a,b,count,finalEdge});
         }
         const int n=checked[i-1].pieces;
         if (!n) return int(i);
@@ -500,7 +513,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
         if (span.width>model::wallUnit+1e-8 || !map.covers(x,z)) return false;
         neighborhood(span.at);
         Plot plot(span.at,span.hull(.22));
-        if (!wallSite(game,span,plot,issue)) return false;
+        if (!wallSite(game,span,plot,issue,&span==&spans.front(),&span==&spans.back())) return false;
         for (const auto &p:plot.remove)
             if (seen.insert({p.group,p.gx,p.gz}).second) remove.push_back(p);
         barriers.add(span,.22);
