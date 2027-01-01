@@ -1,0 +1,9 @@
+orden,modo,cache,menu_ms,selector_ms,salto_jardin_ms,salto_juego_ms,nueva_partida_juego_ms,peticiones_anticipadas_servidor,total_servido_MB
+1,ahorro,fria,6250,398,2861,31057,33814,0,150.08
+1,ahorro,reutilizada,1139,79,1213,5263,8062,0,9.21
+2,precarga,fria,6359,87,340,19893,22452,11,149.61
+2,precarga,reutilizada,1297,71,799,5058,7824,0,9.33
+3,precarga,fria,6289,101,323,20068,22593,11,149.6
+3,precarga,reutilizada,1229,66,761,4905,7701,0,9.19
+4,ahorro,fria,6307,398,2816,31067,33843,0,150.12
+4,ahorro,reutilizada,1259,72,1193,5295,8068,0,9.21

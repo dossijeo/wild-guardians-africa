@@ -4,21 +4,27 @@
 
 ## Descargas de la beta
 
-**[v0.2.0-beta.6](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.6)** · [Compilación de las tres plataformas](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131) · [Huellas SHA-256](SHA256SUMS)
+**[v0.2.0-beta.7](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.7)** · [Compilación de las tres plataformas](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202) · [Huellas SHA-256](SHA256SUMS)
 
 Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions caducan el **31 de enero de 2027**. Las guías, los textos y las imágenes se conservan aquí en el repositorio.
 
 | Descarga | Tamaño | Archivo |
 |---|---:|---|
-| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18414970241) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
-| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18414710566) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
-| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18414751579) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
-| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18415681104) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-8.aab` |
-| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53175484703/artifacts/18416555775) | 85,0 MB | `Wild-Guardians-Africa-Fichas.zip` |
+| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18419297291) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
+| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18419630466) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
+| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18419426080) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18420351315) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-9.aab` |
 
-Las tres plataformas se compilaron desde [`1cd5d7679`](https://github.com/dossijeo/wild-guardians-africa/commit/1cd5d767905fd7648cb49e2b8b5dc7a9e25ccc6b). Para Google Play usa el **AAB firmado** con código de versión 8. Para itch.io sube el ZIP de WebGPU intacto.
+Las tres plataformas se compilaron desde [`f33aab46f`](https://github.com/dossijeo/wild-guardians-africa/commit/f33aab46f8901ee67eac3fe367a2f9bd10175cf5). Para Google Play usa el **AAB firmado** con código de versión 9. Para itch.io sube el ZIP de WebGPU intacto.
 
-## Qué probar en esta revisión
+## Novedad de la beta 7
+
+El juego aprovecha el tiempo que pasas en el menú para preparar la partida. Puedes pulsar **Nueva partida** o **Continuar** en cuanto aparezca el tótem.
+
+- **Web.** Se adelantan el selector y el jardín, seguidos de los cielos, los cultivos, el guardián y los cuatro granjeros. Si el navegador indica ahorro de datos, conexión móvil o una velocidad efectiva 3G o inferior, se espera a que hagan falta. [Ver tiempos y pruebas con caché vacía](carga.md).
+- **Android.** En wifi sin tarifa medida, el menú solicita a Google Play los paquetes comunes que faltan. La elección de bioma y cultura sigue determinando qué otros recursos se descargan. [Guía de prueba](testers/README.md).
+
+## Qué probar durante la partida
 
 - **Guardar.** Abre el menú de la partida y elige **Guardar**. Al volver a guardar se actualiza la misma ranura. Las copias de versiones anteriores se conservan. En web, si otra pestaña ha cambiado la partida, se rechaza la escritura para proteger el progreso más reciente.
 - **Opciones en partida.** Cambia la resolución 3D, activa o silencia la música y ajusta las voces y los efectos sin salir del campo. **Volver** te devuelve al menú de partida.

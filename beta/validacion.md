@@ -4,7 +4,16 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
-## Candidata v0.2.0-beta.6
+## Candidata v0.2.0-beta.7
+
+[Windows, WebGPU y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202) desde [`f33aab46f`](https://github.com/dossijeo/wild-guardians-africa/commit/f33aab46f8901ee67eac3fe367a2f9bd10175cf5). Android usa el código de versión 9.
+
+- **WebGPU.** Se verificó el ZIP descargado y se probó en Edge la entrada a campaña, el tutorial, el guardado y la reanudación. Los ocho recorridos de carga cubren el primer acceso y la repetición con caché, con precarga y con ahorro de datos. [Resultados y método](carga.md).
+- **Android.** Se verificaron la firma de subida, el identificador de aplicación, el código de versión, las dos arquitecturas y los 37 paquetes con el AAB descargado. Las pruebas locales con un gestor simulado cubrieron red medida, desconexión, cancelación, paquetes instalados, errores y el paso del menú a la solicitud normal. Quedan pendientes la entrega desde Play y la medición física en el teléfono.
+- **Windows.** Se probó el ZIP portátil con Direct3D 12 en un perfil temporal, incluidos controles, jardín, salto del vídeo y reanudación antes y después de recoger una cosecha. El instalador sigue sin firma de editor.
+- **Integridad.** Los SHA-256 de las cuatro descargas coinciden con los publicados por Actions. La publicación en tiendas queda pendiente.
+
+## Historial de v0.2.0-beta.6
 
 [Windows, WebGPU y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131) desde [`1cd5d7679`](https://github.com/dossijeo/wild-guardians-africa/commit/1cd5d767905fd7648cb49e2b8b5dc7a9e25ccc6b). Android usa el código de versión 8.
 

@@ -18,6 +18,8 @@ Sustituye los dos campos entre corchetes antes de enviarlo. La lista de correos 
 
 | Recorrido | Qué observar |
 |---|---|
+| Menú y carga | Prueba a entrar en cuanto aparezca el tótem. En otra sesión, dedica unos segundos a las opciones antes de entrar. Anota si puedes interactuar con el menú y cuánto tarda en aparecer el jardín. Indica si era la primera visita. |
+| Descargas en Android | Con wifi, entra y sal del menú y reanuda una partida. Si cambia la conexión, comprueba que puedes continuar o reintentar sin perder el progreso. Indica si usaste Google Play o una instalación local. |
 | Antes de la primera siembra | Escucha al guardián, coloca el centro y tómate tiempo antes de contratar. Comprueba que el día no se agota mientras sigues las instrucciones iniciales. |
 | El jardín de carga | Prueba el centro y ambos bordes de la tierra. Comprueba el punto de siembra y el efecto de la bruma. Cancela. Vuelve a entrar y comprueba la barra de progreso. |
 | Cámara | Mueve la cámara durante la primera locución. Tras construir, aleja la cámara y usa **Al centro** para volver al edificio. |
