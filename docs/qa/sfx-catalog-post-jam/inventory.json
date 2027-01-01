@@ -8,33 +8,34 @@
     "docs/qa/repair-contact-reservation/README.md": "1cadac96b139d6ab6b9b9a0dc363b2a4ae66b116a148ada51954a857f7224780",
     "public/content/sfx-routing.json": "64c6b90a93f40bab4227f6a784a952efc58e37862d6b370fcf1559af2f40318e",
     "public/content/sfx.json": "f4ca1c4444065d9f05a0365e096305fdf3282ec6f58d9377a8610f55538b9bee",
-    "src/app/main.js": "4cb7f91cd558996a930e1571d6309314dcb49d24583fd95259167c67cf44d291",
+    "src/app/game-audio-update.js": "243a343ed3d03f9a251369ba11a9aef1bdc530f61d5f1cf4ce5ead3407a01627",
+    "src/app/main.js": "ffa1002b84c54e554ea5419dd2cb81dc914b5ecdc40c273c93709461dffb216b",
     "src/audio/ambient-audio.js": "e626380b26b39ca39acbf44bb48913dd60bf68a16ea7f991f2e6d7fbb6f4f9e8",
     "src/audio/animal-audio.js": "1e2168bdbe22e3b5ecbd555f945f48d4d14eac972a95b59d1000a996c8f8555b",
-    "src/audio/audio.js": "7107fd299f9ef70713aa475b288372713a6674e8a0e899ed44d20bf2667ee12b",
+    "src/audio/audio.js": "40973a9495cf901194b895c9a7fc071cad8562f1390eeaea53b574955ce406eb",
     "src/audio/destruction-audio.js": "94de98cf0f807f9a598ae1212545d3a306faa6ccb3dae5ec7ec0ebe6741debec",
     "src/audio/farm-contact-audio.js": "aa60c1e122395555491a9e9d23cc5a51ec4e412f920e79db2988af020c6a6700",
     "src/audio/guardian-audio.js": "6b9453056c0ece148ca4e6d895dadc7f8d5cebc901d16744478a2d047afb2ae8",
     "src/audio/movement-audio.js": "52439fae0d1dd7c30a59bf5ae6074bd17fa38fd3ed1349f0f24c0911dbee1669",
     "src/audio/power-ready-audio.js": "6df7f06ba1c42b13215fdf5e1c74395cd941551f00fb4b773345f3666fa79800",
     "src/audio/raid-arrival-audio.js": "02e719b9ea457e7a516fce6a011f336d5da9d18dae2fee7eb44d81a67f9181d7",
-    "src/audio/structure-audio.js": "0a0f3faf70eea7c4597146880f34a80049c067510ac3f2af5efaaf744274da21",
+    "src/audio/structure-audio.js": "37c145464bf614bbff67ad3af4d48d23fcb457d8f85ace24c4901b3b82d310a7",
     "src/audio/ui-audio.js": "6728b8f0769249b8411ea7e86692ce7328cacdaaff97c32d5ce21483d83f2301",
     "src/audio/unlock-audio.js": "0ca86929a579abce2a48afa457f69d4c9aee658c0142566a0645b992a64e6f4c",
     "src/audio/work-audio.js": "4ff3ec8a45bd446d1f0f9606cafb157f3666aedbc1d3d8bbf69ba6c2c9f23d37",
     "src/audio/worker-audio.js": "08f03288dfc052fe07e7b0349aee620d3ece46278abbede81c80200d3ebbdec4",
-    "src/microevents/controller.js": "e8f4c24e827afebcfffb2d8c3a928c1ff45b86f2dd3c4e01d9d6863ab024a871",
+    "src/microevents/controller.js": "31477d8eef458126bf5c24c7f4170704f777dd313cc4a0f735f3edfccaa4dbb5",
     "src/microevents/definitions.js": "e8a028d366e1140d3b74c916a28a5a9fa5399b6e441de9b74a6cf3404c8af49b",
     "src/microevents/feedback.js": "be6041bc86d7f12288ec5e574e1146981e9da691a85138588e88bc1ad4f6eb4c",
     "src/rendering/building-effects.js": "7d9f4785375d44a88fdfec325a66b50ed941417337938ba99f0d0c465c55d391",
-    "src/rendering/crop-batch.js": "d767edf9ef9f29eb7c41750bc3df7882c1344c19829341726460abf3769f30a3",
-    "src/rendering/scene.js": "8b35de6e25c2f1aa5f4c4386ea39216d43ad1266ef40c7a32303a9a4f050d013",
-    "src/simulation/encounters.js": "d0f1a5ee2383bc7a163aff65763e155775637a27d9d5194672ca734673243195",
-    "src/simulation/game.js": "c6b3b788324b8c4bdddac0bdfde46c334f3d02bfbc030523554f32c7a69ae99e",
-    "src/simulation/raids.js": "04b91a52168f078df2af4d95c16702191fc95f0f336dc4c7da7db7445527b660",
+    "src/rendering/crop-batch.js": "d699b3d1402c3dfacba92fa0e70b7c0ff3adf2ec46a0bddad43fb093a0924568",
+    "src/rendering/scene.js": "94102c6b270931fce82826e56dd7474e1675e9c444e01eeea7709171efc5afec",
+    "src/simulation/encounters.js": "2aaf283dd5427a1d12eac67bee25254cfb0448fe5044f80cc8e8ac19fe0f7a81",
+    "src/simulation/game.js": "99fd927018566669e061a8caad7fd6ddb297f3da3c7b6cd73b70816b549437b9",
+    "src/simulation/raids.js": "99ac8df31549877cc11d22da3493a3370296ccacd20b02503a857c2fdd0848b0",
     "src/tutorial/controller.js": "ca2daf891b09c418005c094a17d5c1133b3d3734381603d1456d3577ba1762dc",
-    "src/world/navigation.js": "f24f32e8b8728f70590bf0214cd84f1cc01dd63bd7f325e991aea80f3bc3ff94",
-    "tools/audit_sfx_catalog.mjs": "5b4a0ecd80a98f32a8cf20d4d4f6c79078dbf90d0605cfd8b4cb024250e72c2f"
+    "src/world/navigation.js": "53cd7e70aa917fcbf42413284c0ea5ce2f28d057bdc88ef69b8fe7b4ddd71c11",
+    "tools/audit_sfx_catalog.mjs": "117c54a56d2f39d554e9406392fe42304c989ea05a03e82d0c73be2cf3b7bb8d"
   },
   "classificationCounts": {
     "assigned-compatible-source": 101,
@@ -220,9 +221,14 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 9,
               "selector": "audio.updateAmbient("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
             },
             {
               "file": "src/audio/audio.js",
@@ -275,7 +281,7 @@
         "sources": [
           {
             "file": "src/rendering/crop-batch.js",
-            "line": 27,
+            "line": 29,
             "selector": "wind:{value:1}"
           }
         ],
@@ -317,9 +323,14 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 9,
               "selector": "audio.updateAmbient("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
             },
             {
               "file": "src/audio/audio.js",
@@ -378,9 +389,14 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 9,
               "selector": "audio.updateAmbient("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
             },
             {
               "file": "src/audio/audio.js",
@@ -443,9 +459,14 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 9,
               "selector": "audio.updateAmbient("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
             },
             {
               "file": "src/audio/audio.js",
@@ -508,9 +529,14 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 9,
               "selector": "audio.updateAmbient("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
             },
             {
               "file": "src/audio/audio.js",
@@ -569,9 +595,14 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 9,
               "selector": "audio.updateAmbient("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
             },
             {
               "file": "src/audio/audio.js",
@@ -678,13 +709,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -743,13 +779,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -808,13 +849,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -873,13 +919,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -938,13 +989,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -1007,7 +1063,7 @@
           },
           {
             "file": "src/rendering/scene.js",
-            "line": 129,
+            "line": 148,
             "selector": "this.movementSurfaceAt="
           }
         ],
@@ -1049,13 +1105,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -1172,13 +1233,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 291,
+              "line": 296,
               "selector": "this.farm.update(state,options);"
             }
           ]
@@ -1246,12 +1312,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 73,
+              "line": 72,
               "selector": "this.sound(contact)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -1266,12 +1332,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 73,
+              "line": 72,
               "selector": "this.sound(contact)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -1285,13 +1351,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 291,
+              "line": 296,
               "selector": "this.farm.update(state,options);"
             }
           ]
@@ -1354,13 +1425,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 287,
+              "line": 292,
               "selector": "this.work.update(state,options);"
             }
           ]
@@ -1415,13 +1491,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 291,
+              "line": 296,
               "selector": "this.farm.update(state,options);"
             }
           ]
@@ -1483,12 +1564,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 73,
+              "line": 72,
               "selector": "this.sound(contact)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -1502,13 +1583,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 291,
+              "line": 296,
               "selector": "this.farm.update(state,options);"
             }
           ]
@@ -1574,12 +1660,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 73,
+              "line": 72,
               "selector": "this.sound(contact)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -1593,13 +1679,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 291,
+              "line": 296,
               "selector": "this.farm.update(state,options);"
             }
           ]
@@ -1659,13 +1750,28 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1258,
+              "line": 1433,
               "selector": "emit(s,'CropPicked'"
             },
             {
+              "file": "src/simulation/game.js",
+              "line": 1559,
+              "selector": "emit(s,'CropPicked'"
+            },
+            {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -1721,13 +1827,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 744,
+              "line": 796,
               "selector": "emit(s,'CrateDropped'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -1783,12 +1899,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 73,
+              "line": 72,
               "selector": "this.sound(contact)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -1878,13 +1994,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 203,
+              "line": 225,
               "selector": "emit(s,'PlacementCommitted'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -1903,13 +2029,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 565,
+              "line": 593,
               "selector": "emit(s,'WallChainBuilt'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -1958,7 +2094,7 @@
         "sources": [
           {
             "file": "src/simulation/game.js",
-            "line": 1568,
+            "line": 1960,
             "selector": "if(t.kind==='repair'){completeTask"
           }
         ],
@@ -2001,13 +2137,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 565,
+              "line": 593,
               "selector": "emit(s,'WallChainBuilt'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2063,13 +2209,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 565,
+              "line": 593,
               "selector": "emit(s,'WallChainBuilt'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2131,13 +2287,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 565,
+              "line": 593,
               "selector": "emit(s,'WallChainBuilt'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2156,13 +2322,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 565,
+              "line": 593,
               "selector": "emit(s,'WallChainBuilt'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2230,17 +2406,27 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 203,
+              "line": 225,
               "selector": "emit(s,'PlacementCommitted'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 233,
+              "line": 235,
               "selector": "const extra=eventExtraSound[event.type]"
             }
           ]
@@ -2255,17 +2441,27 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 565,
+              "line": 593,
               "selector": "emit(s,'WallChainBuilt'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 233,
+              "line": 235,
               "selector": "const extra=eventExtraSound[event.type]"
             }
           ]
@@ -2280,17 +2476,27 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1629,
+              "line": 2028,
               "selector": "emit(s,'VillageFounded'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 233,
+              "line": 235,
               "selector": "const extra=eventExtraSound[event.type]"
             }
           ]
@@ -2342,13 +2548,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1280,
+              "line": 1531,
               "selector": "emit(s,'RepairApplied'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2404,23 +2620,33 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 201,
+              "line": 223,
               "selector": "emit(s,'WallRemoved'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 562,
+              "line": 590,
               "selector": "emit(s,'WallRemoved'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 578,
+              "line": 606,
               "selector": "emit(s,'WallRemoved'"
+            },
+            {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
             },
             {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2476,13 +2702,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2538,13 +2774,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2600,13 +2846,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2662,13 +2918,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2724,13 +2990,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -2786,17 +3062,27 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 227,
+              "line": 229,
               "selector": "const detail=event.type==="
             }
           ]
@@ -2854,12 +3140,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 73,
+              "line": 72,
               "selector": "this.sound(contact)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -2879,7 +3165,7 @@
             },
             {
               "file": "src/app/main.js",
-              "line": 265,
+              "line": 739,
               "selector": "world.destructionPass.onDestructionCue="
             },
             {
@@ -2940,17 +3226,27 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 227,
+              "line": 229,
               "selector": "const detail=event.type==="
             }
           ]
@@ -3002,13 +3298,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1665,
+              "line": 2099,
               "selector": "emit(s,'StructureRuined'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -3069,7 +3375,7 @@
             },
             {
               "file": "src/app/main.js",
-              "line": 265,
+              "line": 739,
               "selector": "world.destructionPass.onDestructionCue="
             },
             {
@@ -3125,13 +3431,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -3186,13 +3497,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateMovement("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 310,
+              "line": 315,
               "selector": "this.movement.update(state,options);"
             }
           ]
@@ -3303,13 +3619,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -3326,7 +3652,15 @@
         },
         {
           "file": "src/audio/structure-audio.js",
+          "line": 27
+        },
+        {
+          "file": "src/audio/structure-audio.js",
           "line": 28
+        },
+        {
+          "file": "src/audio/structure-audio.js",
+          "line": 30
         }
       ],
       "byteDuplicates": [],
@@ -3375,17 +3709,27 @@
           "callers": [
             {
               "file": "src/simulation/encounters.js",
-              "line": 69,
+              "line": 109,
               "selector": "emit(state,'WorkerHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 233,
+              "line": 235,
               "selector": "const extra=eventExtraSound[event.type]"
             }
           ]
@@ -3400,17 +3744,27 @@
           "callers": [
             {
               "file": "src/simulation/encounters.js",
-              "line": 64,
+              "line": 100,
               "selector": "emit(state,'WorkerIncapacitated'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 233,
+              "line": 235,
               "selector": "const extra=eventExtraSound[event.type]"
             }
           ]
@@ -3431,7 +3785,7 @@
         },
         {
           "file": "src/audio/audio.js",
-          "line": 233
+          "line": 235
         }
       ],
       "byteDuplicates": [],
@@ -3460,11 +3814,11 @@
       "sourceMentions": [
         {
           "file": "src/audio/audio.js",
-          "line": 218
+          "line": 220
         },
         {
           "file": "src/audio/audio.js",
-          "line": 219
+          "line": 221
         }
       ],
       "byteDuplicates": [],
@@ -3620,13 +3974,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -3672,13 +4031,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -3724,13 +4088,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -3800,13 +4169,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -3852,13 +4226,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -3904,13 +4283,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -3956,13 +4340,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4032,13 +4421,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4084,13 +4478,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4136,13 +4535,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4188,13 +4592,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4264,13 +4673,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4316,13 +4730,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4368,13 +4787,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4420,13 +4844,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4496,13 +4925,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4548,13 +4982,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4600,13 +5039,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4652,13 +5096,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4728,13 +5177,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 297,
+              "line": 302,
               "selector": "this.animals.update(state,options);"
             }
           ]
@@ -4780,13 +5234,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 273,
+              "line": 278,
               "selector": "this.workers.update(state,options);"
             }
           ]
@@ -4845,13 +5304,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 273,
+              "line": 278,
               "selector": "this.workers.update(state,options);"
             }
           ]
@@ -4910,13 +5374,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 273,
+              "line": 278,
               "selector": "this.workers.update(state,options);"
             }
           ]
@@ -4980,13 +5449,23 @@
           "callers": [
             {
               "file": "src/simulation/encounters.js",
-              "line": 69,
+              "line": 109,
               "selector": "emit(state,'WorkerHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -5042,13 +5521,23 @@
           "callers": [
             {
               "file": "src/simulation/encounters.js",
-              "line": 64,
+              "line": 100,
               "selector": "emit(state,'WorkerIncapacitated'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -5107,13 +5596,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 273,
+              "line": 278,
               "selector": "this.workers.update(state,options);"
             }
           ]
@@ -5169,12 +5663,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 520,
+              "line": 1164,
               "selector": "audio.guardianPhase("
             },
             {
               "file": "src/audio/audio.js",
-              "line": 269,
+              "line": 274,
               "selector": "this.guardianAudio.observe(phase);"
             }
           ]
@@ -5195,7 +5689,15 @@
         },
         {
           "file": "src/rendering/guardian-summons.js",
-          "line": 99
+          "line": 120
+        },
+        {
+          "file": "src/rendering/webgpu-guardian-attack.js",
+          "line": 154
+        },
+        {
+          "file": "src/rendering/webgpu-world-client.js",
+          "line": 39
         }
       ],
       "byteDuplicates": [],
@@ -5238,12 +5740,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 520,
+              "line": 1164,
               "selector": "audio.guardianPhase("
             },
             {
               "file": "src/audio/audio.js",
-              "line": 269,
+              "line": 274,
               "selector": "this.guardianAudio.observe(phase);"
             }
           ]
@@ -5268,7 +5770,19 @@
         },
         {
           "file": "src/rendering/guardian-summons.js",
-          "line": 113
+          "line": 136
+        },
+        {
+          "file": "src/rendering/guardian-summons.js",
+          "line": 137
+        },
+        {
+          "file": "src/rendering/webgpu-guardian-attack.js",
+          "line": 154
+        },
+        {
+          "file": "src/rendering/webgpu-world-client.js",
+          "line": 39
         }
       ],
       "byteDuplicates": [],
@@ -5338,12 +5852,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 351,
+              "line": 926,
               "selector": "uiAudio.selectSpell("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -5429,12 +5943,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 55,
+              "line": 63,
               "selector": "this.sound(a.def.sound)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -5449,12 +5963,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 55,
+              "line": 63,
               "selector": "this.sound(a.def.sound)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -5469,12 +5983,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 55,
+              "line": 63,
               "selector": "this.sound(a.def.sound)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -5489,12 +6003,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 55,
+              "line": 63,
               "selector": "this.sound(a.def.sound)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -5509,12 +6023,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 55,
+              "line": 63,
               "selector": "this.sound(a.def.sound)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -5529,12 +6043,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 297,
+              "line": 793,
               "selector": "uiAudio.guidedTouch("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -5594,12 +6108,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 264,
+              "line": 738,
               "selector": "uiAudio.wallGesture("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -5655,12 +6169,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 264,
+              "line": 738,
               "selector": "uiAudio.wallGesture("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -5716,12 +6230,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 326,
+              "line": 834,
               "selector": "uiAudio.guidedPlacement("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -5803,18 +6317,28 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 814,
+              "line": 871,
               "selector": "emit(s,'SpellActivated'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 820,
+              "line": 877,
               "selector": "emit(s,'SpellActivated'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -5839,7 +6363,7 @@
         },
         {
           "file": "src/audio/audio.js",
-          "line": 216
+          "line": 218
         },
         {
           "file": "src/audio/guardian-presence.js",
@@ -5889,13 +6413,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 7,
               "selector": "audio.updateUnlocks("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 265,
+              "line": 270,
               "selector": "this.powerReady.update(state);"
             }
           ]
@@ -5904,7 +6433,7 @@
       "sourceMentions": [
         {
           "file": "src/audio/audio.js",
-          "line": 254
+          "line": 259
         },
         {
           "file": "src/audio/power-ready-audio.js",
@@ -5959,9 +6488,19 @@
               "selector": "emit(s,'TutorialMessageStarted'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -6021,18 +6560,28 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 606,
+              "line": 648,
               "selector": "emit(s,'HarvestRequested'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 683,
+              "line": 735,
               "selector": "emit(s,'HarvestRequested'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -6088,12 +6637,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 377,
+              "line": 950,
               "selector": "uiAudio.surface("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -6149,12 +6698,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 332,
+              "line": 846,
               "selector": "uiAudio.close("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -6210,12 +6759,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 377,
+              "line": 950,
               "selector": "uiAudio.surface("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -6271,13 +6820,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 593,
+              "line": 631,
               "selector": "emit(s,'CropPlaced'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -6359,12 +6918,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 161,
+              "line": 288,
               "selector": "uiAudio.error("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -6420,18 +6979,28 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 656,
+              "line": 705,
               "selector": "emit(s,'HiringConfirmed'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 678,
+              "line": 730,
               "selector": "emit(s,'HiringConfirmed'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -6487,17 +7056,32 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1522,
+              "line": 1337,
               "selector": "emit(s,'TutorialCompleted'"
             },
             {
+              "file": "src/simulation/game.js",
+              "line": 1894,
+              "selector": "emit(s,'TutorialCompleted'"
+            },
+            {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 221,
+              "line": 223,
               "selector": "const alert=event.type==="
             }
           ]
@@ -6510,7 +7094,7 @@
         },
         {
           "file": "src/audio/audio.js",
-          "line": 223
+          "line": 225
         }
       ],
       "byteDuplicates": [],
@@ -6583,13 +7167,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1609,
+              "line": 2002,
               "selector": "emit(s,'PostgameStarted'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -6607,13 +7201,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 7,
               "selector": "audio.updateUnlocks("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 264,
+              "line": 269,
               "selector": "this.unlocks.update(state);"
             }
           ]
@@ -6677,12 +7276,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 377,
+              "line": 299,
               "selector": "uiAudio.pause("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -6738,12 +7337,12 @@
           "callers": [
             {
               "file": "src/app/main.js",
-              "line": 377,
+              "line": 299,
               "selector": "uiAudio.pause("
             },
             {
               "file": "src/app/main.js",
-              "line": 143,
+              "line": 273,
               "selector": "new UiAudio((id,options)=>audio.sound(id,options))"
             }
           ]
@@ -6805,12 +7404,12 @@
           "callers": [
             {
               "file": "src/microevents/controller.js",
-              "line": 55,
+              "line": 63,
               "selector": "this.sound(a.def.sound)"
             },
             {
               "file": "src/app/main.js",
-              "line": 137,
+              "line": 266,
               "selector": "sound:id=>audio.sound(id,"
             }
           ]
@@ -6825,27 +7424,37 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 201,
+              "line": 223,
               "selector": "emit(s,'WallRemoved'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 562,
+              "line": 590,
               "selector": "emit(s,'WallRemoved'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 578,
+              "line": 606,
               "selector": "emit(s,'WallRemoved'"
+            },
+            {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
             },
             {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 234,
+              "line": 236,
               "selector": "const refund=eventRefundSound[event.type]"
             }
           ]
@@ -6858,7 +7467,7 @@
         },
         {
           "file": "src/microevents/controller.js",
-          "line": 55
+          "line": 63
         },
         {
           "file": "src/microevents/feedback.js",
@@ -6905,22 +7514,32 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 656,
+              "line": 705,
               "selector": "emit(s,'HiringConfirmed'"
             },
             {
               "file": "src/simulation/game.js",
-              "line": 678,
+              "line": 730,
               "selector": "emit(s,'HiringConfirmed'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 238,
+              "line": 240,
               "selector": "const spend=eventSpendSound[event.type]"
             }
           ]
@@ -6972,13 +7591,28 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1520,
+              "line": 1336,
               "selector": "emit(s,'CrateDelivered'"
             },
             {
+              "file": "src/simulation/game.js",
+              "line": 1892,
+              "selector": "emit(s,'CrateDelivered'"
+            },
+            {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -7033,13 +7667,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateFarmActors("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 291,
+              "line": 296,
               "selector": "this.farm.update(state,options);"
             }
           ]
@@ -7119,13 +7758,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 389,
+              "line": 476,
               "selector": "emit(s,wave?'RaidWaveSpawned':'RaidSpawned'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -7184,13 +7833,18 @@
           },
           "callers": [
             {
-              "file": "src/app/main.js",
-              "line": 628,
+              "file": "src/app/game-audio-update.js",
+              "line": 10,
               "selector": "audio.updateAnimals("
             },
             {
+              "file": "src/app/main.js",
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
               "file": "src/audio/audio.js",
-              "line": 295,
+              "line": 300,
               "selector": "this.raidArrival.update(state);"
             }
           ]
@@ -7203,7 +7857,7 @@
         },
         {
           "file": "src/audio/audio.js",
-          "line": 304
+          "line": 309
         },
         {
           "file": "src/audio/raid-arrival-audio.js",
@@ -7254,17 +7908,27 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 221,
+              "line": 223,
               "selector": "const alert=event.type==="
             }
           ]
@@ -7320,17 +7984,27 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 819,
+              "line": 2505,
               "selector": "emit(s,'StructureHit'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 221,
+              "line": 223,
               "selector": "const alert=event.type==="
             }
           ]
@@ -7386,17 +8060,27 @@
           "callers": [
             {
               "file": "src/simulation/encounters.js",
-              "line": 64,
+              "line": 100,
               "selector": "emit(state,'WorkerIncapacitated'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
-              "line": 221,
+              "line": 223,
               "selector": "const alert=event.type==="
             }
           ]
@@ -7413,7 +8097,7 @@
         },
         {
           "file": "src/audio/audio.js",
-          "line": 223
+          "line": 225
         }
       ],
       "byteDuplicates": [],
@@ -7456,13 +8140,23 @@
           "callers": [
             {
               "file": "src/simulation/raids.js",
-              "line": 1007,
+              "line": 2731,
               "selector": "emit(s,'RaidEnded'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -7522,13 +8216,23 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1605,
+              "line": 1998,
               "selector": "emit(s,'CampaignWon'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",
@@ -7588,18 +8292,28 @@
           "callers": [
             {
               "file": "src/simulation/game.js",
-              "line": 1604,
+              "line": 1997,
               "selector": "emit(s,'GameOver'"
             },
             {
               "file": "src/simulation/raids.js",
-              "line": 1008,
+              "line": 2733,
               "selector": "emit(s,'GameOver'"
             },
             {
+              "file": "src/app/game-audio-update.js",
+              "line": 5,
+              "selector": "audio.process(direct?emptyEvents:actorState.events,"
+            },
+            {
               "file": "src/app/main.js",
-              "line": 628,
-              "selector": "audio.process(state.events,"
+              "line": 1321,
+              "selector": "updateGameAudio("
+            },
+            {
+              "file": "src/app/main.js",
+              "line": 345,
+              "selector": "audio.process(events,"
             },
             {
               "file": "src/audio/audio.js",

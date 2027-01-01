@@ -248,7 +248,13 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
    try{
     const {operation,prepare,...options}=request,result=await (request.kind==='ruined-wall-repair'?restoreRuinedWall:planner[operation])({...options,getPublication:detached?null:getPublication,signal:transaction.controller.signal,
      prepareResources:detached?null:({resources:proposal,signal,deferredStart,nativeBarrierWallEntities,confirmCropMotion})=>{
-      let preparing=resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),...(confirmCropMotion?{confirmCropMotion}:{}),minSequence:transaction.minSequence,terrainManifest:manifest});
+      const permit=publication.pendingClock?.(proposal.worldBoundary?.effectiveTime,signal);
+      const send=()=>resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),...(confirmCropMotion?{confirmCropMotion}:{}),minSequence:transaction.minSequence,terrainManifest:manifest});
+      let preparing=permit?permit.then(()=>{
+       if(signal?.aborted||publication!==getPublication()||resources!==getResources())
+        throw new DOMException('Native resource proposal cancelled','AbortError');
+       return send();
+      }):send();
       if(confirmCropMotion)preparing=preparing.then(handle=>{
        if(typeof handle.commitAndWaitForSubmission!=='function')throw Error('Missing native motion submission confirmation');
        return Object.assign(Object.create(handle),{commitAndWaitForSubmission(data){

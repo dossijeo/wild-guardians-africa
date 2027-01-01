@@ -2,12 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {failedAuthorityRuntime} from '../src/app/authority-failure-presentation.js';
+import {createWorkerHostedRuntime} from '../src/simulation/worker-hosted-runtime.js';
 
 // Exercise the actual main error routing and Wild UI alert layout without a
 // renderer, DOM markup or a device. Sources are resolved after copying to tests/.
 const main=readFileSync(new URL('../src/app/main.js',import.meta.url),'utf8');
 const index=readFileSync(new URL('../src/ui/wild-ui/index.js',import.meta.url),'utf8');
 function between(source,start,end){const a=source.indexOf(start),b=source.indexOf(end,a);if(a<0||b<0)throw Error('Wild UI test anchor missing: '+start);return source.slice(a,b)}
+
+test('a concurrent garden failure preserves the first runtime error only for its own load',async()=>{
+ for(const voluntary of [false,true]){
+  const worker={postMessage(){},terminate(){}},shown=[],state={};
+  const ctx=vm.createContext({
+   failedAuthorityRuntime,queueMicrotask,state,screen:'loading',starting:true,loadingGeneration:1,
+   loadingProgress:{fail(){}},clearWorld(){ctx.world=null;},releasePreparedLoading(){},
+   menu(){ctx.screen='menu';},error(message){shown.push(message);}
+  });
+  vm.runInContext(between(main,'const loadingAuthorityFailures=',"window.addEventListener('keydown'")+
+    '\n'+between(main,'function reportAuthorityFailure(','function showAuthorityFailureDialog('),ctx);
+  const runtime=createWorkerHostedRuntime({
+   session:'loading-failure-test',workerFactory:()=>worker,clientOptions:{},
+   confirmedReceiver:{accept(){return {accepted:true};},acceptUnchanged(){return {accepted:true};},status(){return {sequence:0,lastElapsed:0};}},
+   onError:failure=>ctx.reportAuthorityFailure(ctx.world,state,failure)
+  });
+  try{
+   ctx.world={earlyNativeRuntime:{runtime}};
+   const rejected=assert.rejects(runtime.prepare(),/first worker failure/);
+   worker.onerror({message:'first worker failure'});
+   ctx.cancelLoading(voluntary?null:Error('garden'));
+   await rejected;
+   assert.deepEqual(shown,voluntary?[]:['first worker failure']);
+   ctx.world={};ctx.starting=true;ctx.screen='loading';
+   ctx.cancelLoading(Error('next garden'));
+   assert.deepEqual(shown,voluntary?['next garden']:['first worker failure','next garden']);
+  }finally{runtime.dispose();}
+ }
+});
 function fixture(locale='es-ES'){
  const calls=[];const ctx=vm.createContext({RESERVE_MESSAGE:'RESERVE',reserveWarningShown:false,budgetWarningUntil:0,performance:{now:()=>1},uiAudio:{error(){}},wildHud:null,state:null,screen:'menu',commandFeedback:'',refreshCommandFeedback(){},moneyLocale:()=>locale,menuError:'',wildView:{alert:value=>calls.push(value)}});
  vm.runInContext(between(main,'function error(message,','function safe(action)'),ctx);return {ctx,calls};

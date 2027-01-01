@@ -22,7 +22,7 @@ async function settle(f,promise){
  assert(settled);
  return promise;
 }
-for(const cut of ['normal','before READY','after GO','after submit'])test(`Terminal Shield expiry: ${cut}`,async()=>{
+for(const cut of ['normal','before READY','after GO','after submit'])test(`Terminal Shield expiry: ${cut}`,async t=>{
  const loseDraw=cut==='before READY';
  const initial=deserialize(input),manifest={epoch:'crop',chunks:chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
@@ -32,8 +32,40 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
  const loss={forLostDraw:true,lossHoldId:30};
  const expiry=(record)=>workdayShieldCompletedStrike(record.resources.preparedWorkdayShield);
  const routes=[],strikes=[];
+ // Resource proposals and the replacement's clock travel on separate ports.
+ // Hold the real control port back for the last advance. Keep FIFO order
+ // within that port while the independent resource port can run ahead.
+ let sent,preparing,delayControl=false,delayed=false;
+ function recoveryChannel(){
+  const channel=new MessageChannel(),port=channel.port1,post=port.postMessage.bind(port);
+  let queue;
+  port.postMessage=(message,...transfer)=>{
+   if(message.type==='IntentClock')sent=[message.clockSequence,message.committedThrough];
+   if(!queue&&delayControl&&message.type==='IntentClock'){
+    delayControl=false;delayed=true;queue=[];
+    const deliver=n=>setImmediate(()=>{
+     if(n)return deliver(n-1);
+     const pending=queue;queue=null;
+     for(const args of pending)post(...args);
+    });
+    deliver(8);
+   }
+   if(queue)queue.push([message,...transfer]);
+   else post(message,...transfer);
+  };
+  return channel;
+ }
+ function clocks(){
+  const clock=replacement.host.intentControlStatus()?.clock;
+  return {sent,applied:clock&&[clock.clockSequence,clock.committedThrough]};
+ }
  const f=await nativeProductionAuthority(initial,{chunkKeys,qualifyAnimalCrop:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
   async onPrepare(record){
+   if(attached&&record.kind==='animal-crop-route'){
+    const boundary=record.resources.worldBoundary;
+    preparing={ticket:boundary.ticket,time:boundary.effectiveTime,...clocks()};
+    assert(preparing.applied[1]>=boundary.effectiveTime,'Draw must receive the permit before route preparation');
+   }
    if(record.kind.startsWith('animal-crop-'))await rig.prepare(record.resources);
    else if(record.resources.nativeShieldCropStop||expiry(record)){
     const proof=expiry(record);
@@ -142,15 +174,20 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   assert.equal(state.raid.animals[0].hitsRemaining,1);
   assert.equal(state.raid.animals[0].reservation,before.raid.animals[0].reservation);
   assert.deepEqual(state.ledger,before.ledger);
+  delayControl=attached;
   const following=await step(crossed.centerMotionPublication.remainingSeconds);
   assert(!following.events.some(event=>event.attackId==='attack-'+proof.attackId));
   await untilProduction(f,()=>routes.length===3);
+  if(attached)assert(delayed);
   const successor=routes[2].reference;
   for(const k of ['bodyId','targetId','x','z','yaw','phase'])assert.equal(successor[k],proof[k],k);
   assert(successor.endTime>successor.worldBoundary.effectiveTime);
   const checkpoint=f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
   assert.deepEqual(checkpoint.nativeAuthorityCheckpoint.shieldOwners,[]);
   assert.deepEqual(f.faults,[]);
+ }catch(error){
+  if(preparing)t.diagnostic(JSON.stringify({cut,preparing,atFailure:clocks()}));
+  throw error;
  }finally{
   release?.();releaseRemoval?.();await f.close();stop?.abort();rig.close();
   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
@@ -174,7 +211,7 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   assert.deepEqual(route,{version:2,cropWave:current.raid.id,members:[]});
   await assert.rejects(f.authority.terminalWorkerRoute({...loss,lossHoldId:31}),/Exact retained Shield strike loss hold/);
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/has not submitted/);
-  const {port1,port2}=new MessageChannel();
+  const {port1,port2}=recoveryChannel();
   replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},
     {intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);
@@ -223,7 +260,7 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Interrupted advance still owns native production/);
   const route=await f.authority.terminalWorkerRoute(loss);
   assert.deepEqual(route,{kind:27,actorId:expected.actorId});
-  const {port1,port2}=new MessageChannel();
+  const {port1,port2}=recoveryChannel();
   replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},
     {intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
   const {recoveredWorkerRoute:member}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);

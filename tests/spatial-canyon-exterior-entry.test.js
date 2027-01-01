@@ -62,8 +62,8 @@ test('a full mixed Canyon wave keeps a physical bank entry beside a closed farm'
       [[x0,z0],[x1,z0],[x1,z1],[x0,z1],[x0,z0]],nav,
       {smooth:false,snap:false}),true);
     let planted=0;
-    for(let dz=-54;dz<=54&&planted<40;dz+=2)
-      for(let dx=-54;dx<=54&&planted<40;dx+=2){
+    for(let dz=-54;dz<=54&&planted<40;dz+=1.25)
+      for(let dx=-54;dx<=54&&planted<40;dx+=1.25){
         const x=cx+dx,z=cz+dz;
         if(x<=x0+2||x>=x1-2||z<=z0+2||z>=z1-2||
           !nav.placement(x,z,.4).valid)continue;

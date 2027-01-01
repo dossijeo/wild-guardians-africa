@@ -12,10 +12,30 @@ import {Navigation} from '../src/world/navigation.js';
 
 const source=readFileSync('references/extracted/Bioma_Lab_V4_1_10_3_Manglar_Barro_Humedo/script-28.js','utf8');
 const fragment=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b));
-const native=Function('const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;'+fragment('const smooth=','const BIOMES=')+fragment('function settlementBlend410(','function installSettlement(')+fragment('function canyonFrame(','function mm(')+fragment('function groundWear417(','function setGround417(')+'return {TerrainField,scatterWorld,buildGroundMask417};')();
+// The lab has square corners. For the current village pad, measure the distance
+// to the nearest point of its inset rectangle, then add a 3 m round border.
+function villageBlend(site,x,z){
+  const c=Math.cos(site.yaw),s=Math.sin(site.yaw),dx=x-site.x,dz=z-site.z;
+  const u=Math.abs(dx*c-dz*s),v=Math.abs(dx*s+dz*c);
+  const nearestX=Math.min(u,site.hx-3),nearestZ=Math.min(v,site.hz-3);
+  const edge=Math.hypot(u-nearestX,v-nearestZ)-3;
+  const t=Math.max(0,Math.min(1,edge/6));
+  return 1-t*t*(3-2*t);
+}
+const native=Function('settlementBlend410','const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;'+fragment('const smooth=','const BIOMES=')+fragment('function findSettlementSite(','function installSettlement(')+fragment('function canyonFrame(','function mm(')+fragment('function groundWear417(','function setGround417(')+'return {TerrainField,scatterWorld,buildGroundMask417};')(villageBlend);
 const ids=['savanna','grand_river','mangrove','volcanoes','canyons','desert'];
 
-test('actual native map, placement and RGBA context recipes match all six biomes with a saved village pad',()=>{
+test('a saved pad keeps the six metre shoulder on axis and rounds the corners',()=>{
+  const settlementSite={x:0,z:0,y:3,yaw:0,hx:14,hz:14};
+  const field=new TerrainField({seed:'712',biome:'savanna',relief:1,river:true,settlementSite});
+  assert.equal(field.height(14,0),3);
+  assert.equal(field.height(20,0),field.naturalHeight(20,0));
+  assert.equal(field.height(19,19),field.naturalHeight(19,19));
+  const corner=field.height(14,14),base=field.naturalHeight(14,14);
+  assert.ok(corner>Math.min(3,base)&&corner<Math.max(3,base));
+});
+
+test('map, placement and RGBA context match lab recipes with rounded village pads in all six biomes',()=>{
   for(const biome of ids){
     const profile=JSON.parse(readFileSync('public/content/biome-'+biome+'.json')).profile;
     const config={seed:'712',biome,relief:1,density:1,river:true,n:1,layers:Array(6).fill(true),settlementSite:{x:60,z:0,y:3,yaw:.35,hx:14,hz:14,clearRadius:19,softRadius:25,haloRadius:32}};

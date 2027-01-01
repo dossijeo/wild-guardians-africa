@@ -767,7 +767,7 @@ export class WorldScene {
           installSkinPicking(model);root.add(model);this.mixers.set(entity.id,rig);this.legacyActorRevision=(this.legacyActorRevision??0)+1;adopted=true;
           this.updateActor(entity,0,type);root.updateMatrixWorld(true);
           model.traverse(mesh=>{if(mesh.isSkinnedMesh&&!updateSkinEnvelopeSphere(mesh,prepared?.skinEnvelopes?.get(mesh)))mesh.computeBoundingSphere();});
-          const prepareLod=import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-character-lod-warm')?lod=>this.prepareCharacterLodCandidate(lod):null;
+          const prepareLod=import.meta.env?.DEV&&new URLSearchParams(location.search).has('qa-character-lod-warm')?lod=>this.prepareCharacterLodCandidate(lod):null;
           attachCharacterLod(this,rig,entity.profile??entity.species,{prepare:prepareLod}).catch(error=>this.onError?.(error));
         }catch(error){cleanup();throw error;}
       });

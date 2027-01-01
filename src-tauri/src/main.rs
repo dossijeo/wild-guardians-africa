@@ -37,6 +37,34 @@ fn main() {
                 if std::env::args().any(|arg| arg == "--smoke-visual") {
                     let _ = webview.eval("window.__desktopSmokeVisualCapture = true;");
                 }
+                if std::env::args().any(|arg| arg == "--smoke-menu-prefix") {
+                    let _ = webview.eval("window.__desktopSmokeMenuPrefix = true;");
+                    if std::env::args().any(|arg| arg == "--menu-empty") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'empty';");
+                    } else if std::env::args().any(|arg| arg == "--menu-texture") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'texture';");
+                    } else if std::env::args().any(|arg| arg == "--menu-canvas") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'canvas';");
+                    } else if std::env::args().any(|arg| arg == "--menu-reconfigure") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'reconfigure';");
+                    } else if std::env::args().any(|arg| arg == "--menu-attachment") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'attachment';");
+                    } else if std::env::args().any(|arg| arg == "--menu-acquire") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'acquire';");
+                    } else if std::env::args().any(|arg| arg == "--menu-paired") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'paired';");
+                    } else if std::env::args().any(|arg| arg == "--menu-detached") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'detached';");
+                    } else if std::env::args().any(|arg| arg == "--menu-opaque") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'opaque';");
+                    } else if std::env::args().any(|arg| arg == "--menu-alternate") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'alternate';");
+                    } else if std::env::args().any(|arg| arg == "--menu-clear") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'clear';");
+                    } else if std::env::args().any(|arg| arg == "--menu-background") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'background';");
+                    }
+                }
                 if std::env::args().any(|arg| arg == "--smoke-pthreads") {
                     let _ = webview.eval(include_str!("../pthread-smoke.js"));
                 } else {

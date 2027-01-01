@@ -7,6 +7,159 @@
   // original budget; always retain observed loading time independently.
   const worldTimeoutMs = window.__desktopSmokeWorldTimeoutMs === 420000 ? 420000 : 90000;
   report.checks.loadingBudget = {worldTimeoutMs, policy: worldTimeoutMs === 420000 ? 'ci-functional' : 'local-smoke'};
+  // This device already belongs to the menu and stays with the loading
+  // overlay. Correlate callbacks across realms without acquiring a device.
+  const at = () => Math.round(performance.timeOrigin + performance.now());
+  const uiDevices = [];
+  // Keep assets and layout unchanged. Limit every RAF in this separate
+  // process so a later submission cannot introduce the excluded layers.
+  const configuredLayers = ['reconfigure', 'attachment', 'detached', 'opaque', 'alternate'];
+  const directLayers = ['empty', 'texture', 'canvas', 'acquire', 'paired', ...configuredLayers];
+  const layer = ['clear', 'background', ...directLayers].includes(window.__desktopSmokeMenuLayer)
+    ? window.__desktopSmokeMenuLayer : 'foreground';
+  const prefix = window.__desktopSmokeMenuPrefix === true
+    ? (report.checks.menuPrefix = {layer, omitted: 0}) : null;
+  // Compare a single empty submission, an independent attachment and the
+  // configured surface on the menu's own device, without rendering a scene.
+  let detachedCanvas; // Keep the unmounted surface alive until the diagnostic finishes.
+  // Only after the paired diagnostic has recorded its result. WebGL identifies
+  // the local ANGLE path, not whether WebGPU can present a shared image.
+  function webglBackend() {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return 'unavailable';
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (!info) return 'masked';
+      const name = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+      if (/Basic Render Driver/i.test(name)) return 'basic-render-driver';
+      if (/SwiftShader/i.test(name)) return 'swiftshader';
+      if (/Direct3D11|D3D11/i.test(name)) return 'd3d11';
+      if (/Direct3D12|D3D12/i.test(name)) return 'd3d12';
+      if (/Vulkan/i.test(name)) return 'vulkan';
+      return 'other';
+    } catch { return 'unknown'; }
+  }
+  function submitControl(device, step) {
+    let target;
+    try {
+      const encoder = device.createCommandEncoder();
+      if (step !== 'empty') {
+        const canvas = document.querySelector('#wild-ui');
+        const {width, height} = canvas;
+        const paired = layer === 'paired';
+        const config = paired ? canvas.getContext('webgpu').getConfiguration?.() : null;
+        if (paired && config?.device !== device) throw Error('Menu device mismatch');
+        const format = config?.format ?? navigator.gpu.getPreferredCanvasFormat();
+        const usage = config?.usage ?? GPUTextureUsage.RENDER_ATTACHMENT;
+        if (paired && step === 'acquire') {
+          const previous = prefix.attachment;
+          if (width !== previous.width || height !== previous.height ||
+              format !== previous.format || usage !== previous.usage) {
+            throw Error('Menu surface changed after texture control');
+          }
+        } else {
+          prefix.attachment = {width, height, format};
+          if (paired) {
+            prefix.attachment.usage = usage;
+            const info = device.adapterInfo;
+            prefix.menuAdapter = info?.architecture === 'swiftshader' ? 'swiftshader' :
+              info?.isFallbackAdapter === true ? 'fallback' : info?.isFallbackAdapter === false ? 'primary' : 'unknown';
+          }
+        }
+        let texture;
+        if (step === 'texture') {
+          texture = target = device.createTexture({size: [width, height], format, usage});
+        } else {
+          let context = canvas.getContext('webgpu');
+          if (configuredLayers.includes(layer)) {
+            // Change one surface option at a time against the reconfigure control.
+            // Each diagnostic runs in its own process and stops before navigation.
+            const config = context.getConfiguration?.();
+            if (!config || config.device !== device) throw Error('Menu canvas configuration unavailable');
+            if (layer === 'detached') {
+              // Preserve the canvas dimensions and device without presenting through the menu element.
+              detachedCanvas = canvas.cloneNode(false);
+              context = detachedCanvas.getContext('webgpu');
+            }
+            const usage = layer === 'attachment' ? GPUTextureUsage.RENDER_ATTACHMENT : config.usage;
+            const alphaMode = layer === 'opaque' ? 'opaque' : config.alphaMode;
+            const surfaceFormat = layer !== 'alternate' ? config.format :
+              config.format === 'bgra8unorm' ? 'rgba8unorm' : 'bgra8unorm';
+            prefix.attachment = {width, height, originalFormat: config.format, format: surfaceFormat,
+              originalAlphaMode: config.alphaMode, alphaMode, originalUsage: config.usage, usage};
+            context.configure({...config, format: surfaceFormat, alphaMode, usage});
+          }
+          if (paired) prefix.acquireAt = at();
+          texture = context.getCurrentTexture();
+        }
+        // Pair acquisition alone with the empty command buffer and the full canvas clear.
+        if (step !== 'acquire') {
+          encoder.beginRenderPass({colorAttachments: [{view: texture.createView(),
+            loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0]}]}).end();
+        }
+      }
+      device.queue.submit([encoder.finish()]);
+      prefix.submission = 'sent';
+    } catch (error) {
+      prefix.submission = 'failed';
+      prefix.error = String(error).slice(0, 180);
+    } finally { target?.destroy(); }
+  }
+  window.__desktopSmokeWatchUI = (device, owner) => {
+    try {
+      if (uiDevices.length >= 8 || !device?.lost?.then) return;
+      const entry = {owner, generation: uiDevices.length + 1, observedAt: at()};
+      uiDevices.push(entry);
+      report.checks.uiDevices = uiDevices;
+      const lost = info => {
+        entry.lostAt = at();
+        entry.reason = info?.reason === 'destroyed' ? 'destroyed' : 'unknown';
+      };
+      device.lost.then(lost, lost);
+      const dispose = () => { entry.disposeAt ??= at(); };
+      // Observe the first menu frame only. Queue completion can accompany
+      // device loss and is not evidence that the image was presented.
+      dispose.firstFrame = (phase, work) => {
+        if (prefix && owner === 'menu' && phase === 'totem') {
+          prefix.omitted++;
+          return false;
+        }
+        entry[phase + 'At'] ??= at();
+        if (prefix && owner === 'menu' && phase === 'background') {
+          if (directLayers.includes(layer)) {
+            if (!prefix.submission) submitControl(device, layer === 'paired' ? 'texture' : layer);
+            return 'direct';
+          }
+          return prefix.layer;
+        }
+        if (phase !== 'submitted' || entry.queue) return;
+        const settled = status => { entry.queue = status; entry.queueAt = at(); };
+        try {
+          entry.queue = 'pending';
+          const first = work ?? device.queue.onSubmittedWorkDone();
+          if (prefix && layer === 'paired' && owner === 'menu' && prefix.submission === 'sent') {
+            // Stay on the same device. Do not acquire the surface on earlier RAFs
+            // or report success from the independent texture's fence alone.
+            prefix.textureQueue = 'pending';
+            first.then(() => {
+              prefix.textureQueue = 'resolved';
+              prefix.textureQueueAt = at();
+              if (entry.lostAt || prefix.status) return;
+              submitControl(device, 'acquire');
+              if (prefix.submission === 'failed') return settled('failed');
+              return device.queue.onSubmittedWorkDone().then(() => settled('resolved'));
+            }, () => {
+              prefix.textureQueue = 'rejected';
+              settled('rejected');
+            }).catch(() => settled('rejected'));
+          } else {
+            first.then(() => settled('resolved'), () => settled('rejected'));
+          }
+        } catch { entry.queue = 'unavailable'; }
+      };
+      return dispose;
+    } catch { /* Optional evidence cannot interrupt loading. */ }
+  };
   const consoleError = console.error;
   console.error = (...args) => {report.errors.push(args.map(String).join(' ')); consoleError.apply(console, args);};
   const fail = event => report.errors.push(event.message || String(event.reason));
@@ -36,6 +189,33 @@
     } finally {
       clearTimeout(timer);
     }
+  }
+  // Inspect what the installed WebView serves after a failure. A successful
+  // window fetch alone cannot prove that a nested Worker can load the script.
+  async function probeSkyAsset(parent) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const result = {parent};
+    try {
+      const read = async name => {
+        const url = new URL('assets/' + name, location.href);
+        const response = await fetch(url, {signal: controller.signal, redirect: 'error'});
+        return {status: response.status, type: response.headers.get('content-type'),
+          coep: response.headers.get('cross-origin-embedder-policy'), text: await response.text()};
+      };
+      const {text, ...metadata} = await read(parent);
+      result.parentResponse = metadata;
+      const child = text.match(/["'](sky-pixels-worker-[\w-]+\.js)["']/)?.[1];
+      if (!child) return {...result, error: 'Sky worker reference not found'};
+      const {text: script, ...response} = await read(child);
+      result.child = child;
+      result.childResponse = {...response, chars: script.length, html: /^\s*</.test(script)};
+    } catch (failure) {
+      result.error = String(failure);
+    } finally {
+      clearTimeout(timer);
+    }
+    return result;
   }
   async function finish(error) {
     if (finished) return;
@@ -70,10 +250,13 @@
       if (!error && (!visual || !visual.frames?.length)) report.errors.push('Requested loading visual evidence is missing');
       report.checks.loadingVisualRunScope = 'Opt-in PNG readback/encoding overhead; not a loading-time or GPU benchmark. Frames are existing diorama canvas, not a composited HUD screenshot.';
     }
-    if (error && worldStartedAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
+    if (error && worldReadyAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
       report.checks.menuAdapterProbe = await probeMenuAdapter();
     }
-    report.ok = !error && report.errors.length === 0;
+    const sky = report.errors.join('\n').match(/Sky worker failed \[parent=((?:webgpu-world-worker|worker-loading-diorama-render)-[\w-]+\.js) panorama=/);
+    if (error && sky) report.checks.skyAssetProbe = await probeSkyAsset(sky[1]);
+    // A diagnostic cannot certify a playable world.
+    report.ok = !report.checks.menuPrefix && !error && report.errors.length === 0;
     await window.__TAURI_INTERNALS__.invoke('desktop_smoke_report', {report});
   }
   // In worker mode #world receives gestures. The picture comes from a
@@ -163,9 +346,6 @@
       if (new DataView(decoded).getUint32(0, true) !== 0x46546c67) throw Error('Invalid decoded GLB');
       report.checks.models.push(model.runtime);
     }
-    const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2');
-    if (!gl) throw Error('WebGL 2 unavailable');
-    report.checks.webgl2 = true; gl.getExtension('WEBGL_lose_context')?.loseContext();
     const blob = URL.createObjectURL(new Blob(['postMessage(42)'], {type: 'text/javascript'}));
     const worker = new Worker(blob);
     await new Promise((resolve, reject) => {worker.onmessage = event => event.data === 42 ? resolve() : reject(Error('Worker reply')); worker.onerror = reject;});
@@ -182,15 +362,38 @@
     if (localStorage.getItem('wild-guardians:desktop-smoke') !== 'roundtrip') throw Error('Storage failed');
     localStorage.removeItem('wild-guardians:desktop-smoke'); report.checks.storage = true;
     const navigation = await window.desktopMenuQa();
+    const entryTiming = report.checks.entryTiming = {menuReadyAt: at()};
     report.checks.menu = navigation.menu.src || navigation.menu.id;
+    if (prefix) {
+      const menu = uiDevices.find(entry => entry.owner === 'menu');
+      const deadline = performance.now() + 10000;
+      while (menu && !menu.lostAt && (!menu.queue || menu.queue === 'pending') && performance.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      if (!menu) prefix.status = 'unobserved';
+      else if (menu.lostAt) prefix.status = 'lost';
+      else if (prefix.submission === 'failed') prefix.status = 'failed';
+      else if (!menu.queue || menu.queue === 'pending') prefix.status = 'timeout';
+      else prefix.status = menu.queue;
+      if (prefix.layer === 'paired' && prefix.acquireAt != null && prefix.status !== 'timeout') {
+        prefix.webglBackend = webglBackend();
+      }
+      return finish();
+    }
     const fixture = await window.__TAURI_INTERNALS__.invoke('desktop_smoke_fixture');
     if (fixture) localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);
+    entryTiming.startRequestedAt = at();
     await navigation.start(fixture);
     worldStartedAt = performance.now();
+    entryTiming.startReturnedAt = Math.round(performance.timeOrigin + worldStartedAt);
     const worldEnd = worldStartedAt + worldTimeoutMs;
     while (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false' && performance.now() < worldEnd) {
       const failure = document.querySelector('#wild-ui[data-focus="dismiss-error"]');
       if (failure) throw Error(`Production loading failed: ${failure.getAttribute('aria-label')}`);
+      // Returning to a failed menu leaves no alert canvas or running world.
+      if (report.errors.some(message => message.startsWith('Wild UI initialization '))) {
+        throw Error('Production loading failed and the menu could not reopen');
+      }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false') throw Error('Production world did not finish loading');
@@ -207,6 +410,11 @@
     report.worldPng = world.toDataURL('image/png');
     if (fixture) report.checks.visibility = await checkVisibility(fixture);
     report.checks.saveKeys = Object.keys(localStorage).filter(key => key.startsWith('wild-guardians:'));
+    // Keep the smoke-only WebGL context out of WebGPU startup and visibility
+    // measurements. Reporting exits the process, so no forced loss is needed.
+    entryTiming.webglProbeAt = at();
+    if (!document.createElement('canvas').getContext('webgl2')) throw Error('WebGL 2 unavailable');
+    report.checks.webgl2 = true;
     await finish();
   } catch (error) { await finish(error); }
 })();

@@ -12,7 +12,7 @@ const clear={placement:()=>({valid:true,suppress:[]}),setState:()=>{},path:(_a,b
 function state(){
   const s=Game.newGame({seed:712,slotId:'center-logistics'});Game.resume(s,'intro');
   s.ledger.balance=rational(10000);s.postgame=true;s.day=101;s.completedNights=100;s.initialPreparation=false;s.tutorial.step='done';
-  s.villages[0].x=14;s.villages.push({id:'village-2',culture:'suajili',x:30,z:0,buildings:[]});return s;
+  s.villages[0].x=14;s.villages.push({id:`village-${s.nextId++}`,culture:'suajili',x:30,z:0,buildings:[]});return s;
 }
 test('A new center chooses a reachable village by complete path distance rather than straight-line proximity',()=>{
   for(const kind of ['detour','blocked']){

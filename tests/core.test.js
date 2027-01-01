@@ -18,6 +18,8 @@ test('Generated balance preserves canonical values apart from approved player re
  Object.assign(original.workers,revisions.workers);
  original.raids.crop_hit_points=revisions.crop_hit_points;
  for(const spell of original.spells)Object.assign(spell,revisions.agricultural_magic[spell.id]??{});
+ const attack=original.spells.find(spell=>spell.id==='attack');
+ attack.cooldown_seconds=revisions.attack_magic.cooldown_seconds;
  const variant=revisions.additional_village_cost.variant,ratio={moderate:'1.4',proposed:'1.6',demanding:'1.8'}[variant];
  original.postgame.additional_village_cost={formula:`round1000(50000 * ${ratio}^(n-2))`,min_n:2,
   initial_village_ordinal:1,variant,rounding:'nearest thousand, half upward, exact integer fractions'};

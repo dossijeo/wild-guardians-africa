@@ -22,6 +22,13 @@ test('preparation annotations match the actual Host and reject changed seams',()
  const annotated=rewritePreparationCosts(source);
  assert.match(annotated,/qaStage\('initialize-uploads'\)/);
  assert.match(annotated,/qaStage\('first-use-wait'\)/);
+ const wait=annotated.indexOf("qaStage('dependencies-wait')");
+ const race=annotated.indexOf('await Promise.race([readiness,cancelled]);');
+ const ready=annotated.indexOf("qaStage('dependencies-ready')");
+ assert(wait>=0 && wait<race && race<ready);
+ assert.match(annotated,/qaStage\('classify-ownership'\);\s*classifyResourceOwnership\(packet\);/);
+ assert.match(annotated,/qaStage\('pin-and-publish-pending'\);\s*pinSnapshot\(packet.resourceSnapshot, true\);/);
+ assert.throws(()=>rewritePreparationCosts(source.replace('pinSnapshot(packet.resourceSnapshot, true);','changed();')),/seam changed/);
  assert.throws(()=>rewritePreparationCosts(source.replace('initializePreparedWorldFrame(packet,checkpoint);','changed(packet);')),/seam changed/);
  assert.throws(()=>rewritePreparationCosts(source+source),/seam changed/);
 });

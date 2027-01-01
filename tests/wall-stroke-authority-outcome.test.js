@@ -35,8 +35,14 @@ test('a save failure does not reject an already confirmed crop',async()=>{
  assert.ok(start>=0&&end>start);
  const calls=[],state={},tool={kind:'plant',species:'mijo'},client={beginProvisionalCrop:()=>true,confirmProvisionalCrop:(...args)=>calls.push(['confirm',...args]),rejectProvisionalCrop:id=>calls.push(['reject',id])};
  const owner={workerGpuOnly:true,workerRuntime:{submit:async()=>({value:true,events:[{type:'CropPlaced',commandId:'command',targetId:'crop'}]})},webGpuWorld:{client},provisionalCrops:{confirm(){},reject:id=>calls.push(['local-reject',id])},structureInputFeedback:{remove:id=>calls.push(['remove',id])},syncResidentProps(){},workerSave:async()=>{throw Error('save unavailable');}};
- let pending;const context={world:owner,state,tool,screen:'game',nav:{},safe:fn=>{pending=fn();},confirmedUiState:()=>({pauses:[],plants:[],structures:[],day:1,time:0}),guidedPlacementKind:()=>null,ensureWorkerSave(){},commandId:()=> 'command',confirmedCropId:()=> 'crop',uiAudio:{guidedPlacement(){}},toolSession:{used(){}},performance,updateUI(){}};
+ let pending;const context={world:owner,state,tool,screen:'game',surfaces:{active:null},wildHud:null,nav:{},safe:fn=>{pending=fn();},confirmedUiState:()=>({pauses:[],plants:[],structures:[],day:1,time:0}),guidedPlacementKind:()=>null,ensureWorkerSave(){},commandId:()=> 'command',confirmedCropId:()=> 'crop',uiAudio:{guidedPlacement(){}},toolSession:{used(){}},performance,updateUI(){}};
  vm.runInNewContext(source.slice(start,end).replaceAll('import.meta.env.DEV','false')+'\nglobalThis.invoke=onPick;',context);
+ for(const active of ['modal','result']){
+  context.surfaces.active=active;
+  context.invoke({entityId:null,point:{x:1,y:0,z:2}});
+  assert.equal(pending,undefined);
+ }
+ context.surfaces.active=null;
  context.invoke({entityId:null,point:{x:1,y:0,z:2}});
  await assert.rejects(pending,/save unavailable/);
  assert.deepEqual(calls,[['confirm','command','crop']]);

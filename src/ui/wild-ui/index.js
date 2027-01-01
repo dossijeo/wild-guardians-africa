@@ -27,6 +27,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  try{storage=window.localStorage;}catch{}
  let viewer,background,totem,menu,view,items=[],frame=0,last=0,entered=0,dirty=true,suspended=false,pointer=null,musicOn=true;
  const journey=createJourney();
+ let markDispose,firstFrame,softwareQueue,pendingFrame,transitioning=false;
  let needsLayout=true,alert='';
  function dismiss(){alert='';refresh();}
  const input=controls({change:()=>{dirty=true;},back:()=>alert?dismiss():menu.back()});
@@ -45,7 +46,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  let disposed=false;
  function dispose(){
   if(disposed)return;
-  disposed=true;releaseMenu();ui.dispose();disposeWildRenderer(renderer);canvas.remove();
+  disposed=true;markDispose?.();releaseMenu();ui.dispose();disposeWildRenderer(renderer);canvas.remove();
  }
  function picture(src){
   if(images.has(src)||pending.has(src))return;
@@ -90,9 +91,12 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  function draw(now){
   if(stopped()||suspended||document.hidden||!view)return;
   const moving=!menu.style.reduced;
-  if(dirty||moving&&now-last>=1000/32){
+  // On a software adapter, skip cosmetic ticks while the previous frame is
+  // draining. Input, layout and the final frame of a journey take priority.
+  if(dirty||moving&&now-last>=1000/32&&(!pendingFrame||transitioning)){
    last=now;dirty=false;
    const trip=journey.sample(now);
+   transitioning=trip.moving;
    // Keep the outgoing sprites just for their dissolve. Swap layouts while
    // the scenery is unobstructed, including after an early reversal.
    if(needsLayout&&!trip.departing){
@@ -107,11 +111,31 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
    const name=[current?.aria??current?.label??'Wild Guardians',current?.detail,current?.adjust?Math.round(current.value*100)+' %':null].filter(Boolean).join(', ');
    if(canvas.getAttribute('aria-label')!==name)canvas.setAttribute('aria-label',name);
    background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style,trip);
-   renderer.render(background.scene,background.camera);
-   totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
-   renderer.autoClear=false;
-   try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
-   if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
+   const probe=firstFrame?.('background');
+   if(probe==='clear')renderer.clear();
+   else if(probe!=='direct')renderer.render(background.scene,background.camera);
+   const omitTotem=firstFrame?.('totem')===false;
+   if(!omitTotem){
+    totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
+    firstFrame?.('totemReturned');
+   }
+   if(probe!=='clear'&&probe!=='background'&&probe!=='direct'){
+    renderer.autoClear=false;
+    try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
+    if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
+   }
+   if(softwareQueue){
+    try{
+     const work=pendingFrame=softwareQueue.onSubmittedWorkDone();
+     const release=()=>{if(pendingFrame===work)pendingFrame=null;};
+     work.then(release,release);
+    }catch{
+     // Pacing is optional. Leave error reporting to the renderer.
+     softwareQueue=pendingFrame=null;
+    }
+   }
+   firstFrame?.('submitted',pendingFrame);
+   if(!omitTotem)firstFrame=null;
   }
   frame=requestAnimationFrame(draw);
  }
@@ -170,6 +194,10 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   signal.throwIfAborted();
   await renderer.init();
   if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  markDispose=window.__desktopSmokeWatchUI?.(renderer.backend.device,'menu');
+  firstFrame=markDispose?.firstFrame;
+  const device=renderer.backend.device;
+  if(device.adapterInfo?.isFallbackAdapter===true&&device.queue?.onSubmittedWorkDone)softwareQueue=device.queue;
   installWebGpuTextureBindingInitialization(renderer);
   renderer.shadowMap.enabled=true;
   signal.throwIfAborted();
@@ -179,12 +207,14 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
     license(id){window.open(new URL('./licenses/'+id+'.txt',location.href),'_blank','noopener');}}});
   const fonts=Promise.allSettled([document.fonts.load('30px "Ga Maamli"'),document.fonts.load('700 23px Banga')]);
   const data=await fetch(assetUrl('/content/menu.json'),{signal}).then(r=>r.json());
+  firstFrame?.('assets');
   const tasks=[
    createSanctuary({renderer,assetUrl,signal}),
    createTotem(assetUrl(data.totem),signal),
    ...[data.logo,'/menu/art/sanctuary-ground-v1.webp'].map(url=>fetch(assetUrl(url),{signal}).then(r=>r.blob()).then(blob=>createImageBitmap(blob)))
   ];
   const [scene,model,logo,ground]=await Promise.allSettled(tasks);
+  firstFrame?.('assetsReady');
   if(stopped()){
    scene.value?.dispose();model.value?.dispose();logo.value?.close();ground.value?.close();signal.throwIfAborted();
   }
@@ -202,6 +232,8 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   canvas.focus({preventScroll:true});
   if(data.music){music.src=assetUrl(data.music);audio();}
   return {dispose,cinema:WildCinema,alert(message){alert=message;refresh('dismiss-error');},newGame(){menu.open('new');},loading(options){
+   // WebView2 can install the smoke observer after renderer.init().
+   markDispose??=window.__desktopSmokeWatchUI?.(renderer.backend.device,'menu');
    releaseMenu();
    return loadingStrip({canvas,renderer,ui,dispose},options);
   }};
@@ -213,10 +245,12 @@ export async function createLoadingView(){
  const canvas=document.createElement('canvas'),renderer=new WebGPURenderer({canvas,antialias:false,alpha:true});
  const ui=createWildRenderer();
  canvas.tabIndex=0;
- const dispose=()=>{ui.dispose();disposeWildRenderer(renderer);canvas.remove();};
+ let markDispose;
+ const dispose=()=>{markDispose?.();ui.dispose();disposeWildRenderer(renderer);canvas.remove();};
  try{
   await renderer.init();
   if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  markDispose=window.__desktopSmokeWatchUI?.(renderer.backend.device,'checkpoint');
   installWebGpuTextureBindingInitialization(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   return {dispose,cinema:WildCinema,loading:options=>loadingStrip({canvas,renderer,ui,dispose},options)};

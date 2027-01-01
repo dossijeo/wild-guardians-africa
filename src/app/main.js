@@ -1,6 +1,7 @@
 import {HISTORICAL_EVENT_CONTINUATION_LOST,isPreparedFrameInvalidation} from '../rendering/webgpu-frame-recovery.js';
 import {RECOVERY_REQUEST_MS} from '../simulation/recovery-progress-watchdog.js';
 import {webGpuInfrastructureProfile} from './webgpu-infrastructure-profile.js';
+import {menuStartupFailure} from './menu-startup-failure.js';
 import {publishResolvedVillagePreview} from './village-preview-handoff.js';
 import {selectToolWithPreparation} from './select-tool-with-preparation.js';
 import {confirmedUiState as resolveConfirmedUiState} from './confirmed-ui-state.js';
@@ -238,7 +239,14 @@ async function prepareLoadingScene(){
 function releasePreparedLoading(){loadingPreparationGeneration++;const pending=preparedLoading;preparedLoading=null;if(pending){progressQa?.close(null,pending.transfers,{cancelled:true});pending.transfers.dispose();pending.diorama.dispose();pending.world.dispose();pending.canvas.remove();}}
 function clearLoadingPresentation(){const qaProgress=loadingProgress,qaTransfers=loadingTransfers;loadingTransfers?.dispose();loadingTransfers=null;loadingOverlay?.dispose();loadingOverlay=null;loadingAudio?.dispose();loadingAudio=null;clearInterval(loadingDiagnostic);loadingDiagnostic=null;if(loadingCinema)progressQa?.cameraPose('cancel-current',world);loadingCinema?.cancel();if(loadingCinema)progressQa?.cameraPose('cancel-restored',world);progressQa?.close(qaProgress,qaTransfers,{cancelled:!!loadingCinema||!qaProgress?.ready});loadingCinema=null;loadingMature?.reject(new Error('Loading cancelled'));loadingMature=null;loadingDiorama?.dispose();loadingDiorama=null;loadingProgress=null;}
 function refreshLoadingOverlay(){progressQa?.update(loadingProgress);if(loadingOverlay&&loadingProgress&&loadingDiorama)loadingOverlay.render(loadingProgress.snapshot(),loadingDiorama.plants.progress,{night:loadingDiorama.night??0,accepting:loadingDiorama.interactive,plantingBlocked:loadingDiorama.plantingBlocked??false,pointer:loadingDiorama.pointerType??loadingOverlay.pointer});}
-function cancelLoading(failure=null){if(!starting){releasePreparedLoading();return;}loadingGeneration++;starting=false;state=null;clearWorld();releasePreparedLoading();menu();if(failure)error(failure.message,{loadingFailure:true});}
+const loadingAuthorityFailures=new WeakMap();
+function cancelLoading(failure=null){
+  if(!starting){releasePreparedLoading();return;}
+  // An explicit cancel stays silent, even with a pending authority failure.
+  if(failure)failure=loadingAuthorityFailures.get(world)??failure;
+  loadingGeneration++;starting=false;state=null;clearWorld();releasePreparedLoading();menu();
+  if(failure)error(failure.message,{loadingFailure:true});
+}
 window.addEventListener('keydown',event=>{if(event.key==='Escape'&&screen==='loading'){event.preventDefault();cancelLoading();}});
 for(const [family,file,weight,style] of [
  ['Ga Maamli','68466b07730b44635898ee56c5bac8d89903b62df2d93ef16e7d4120a00a6638','400','normal'],
@@ -551,6 +559,8 @@ function reportAuthorityFailure(owner,ownerState,failure){
   const failedRuntime=failedAuthorityRuntime(owner);
   if(failedRuntime){
     if(screen==='loading'){
+      // Teardown is deferred. Another error can end this load in the meantime.
+      if(failure?.name!=='AbortError'&&!loadingAuthorityFailures.has(owner))loadingAuthorityFailures.set(owner,failure);
       queueMicrotask(()=>{
         if(owner!==world||ownerState!==state||screen!=='loading')return;
         loadingProgress?.fail(failure);
@@ -619,8 +629,10 @@ async function menu({failedRuntime=null,newGame=false}={}) {
     return;
    }catch(failure){
     if(controller.signal.aborted)return;
+    // The failed menu cannot present the error that brought us back here.
+    if(menuError)console.error('Pending Wild UI alert',menuError);
     console.error('Wild UI initialization',failure);disposeWildMenu();
-    app.textContent='Wild UI · '+failure.message;
+    app.textContent=menuStartupFailure(failure,moneyLocale(),menuError);
    }
   }finally{leaving=false;}
 }
@@ -767,7 +779,13 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false,
     loadingCinema.start();await loadingCinema.finished;assertLoading();progressQa?.cameraPose('cinematic-completed',world);loadingCinema=null;loadingDiorama.dispose();loadingDiorama=null;loadingAudio?.dispose();loadingAudio=null;world.loadingActorQueue?.dispose();progressQa?.lifecycle('app-cinematic-restored-before-controls');progressQa?.close(loadingProgress,loadingTransfers);loadingTransfers.dispose();loadingTransfers=null;world.onLoadingSpan=null;world.onLoadingActorQueue=null;world.onLoadingGpuDraw=null;world.controls.enabled=true;clearInterval(loadingDiagnostic);loadingDiagnostic=null;
 
     world.render(0);world.retainStreamingPrograms();revealWorkerHud();document.querySelector('#stage').classList.remove('world-loading');document.querySelector('#stage').setAttribute('aria-busy','false');tutorial=new TutorialController(state,tutorialProfile,{onError:e=>error('No se ha podido guardar la memoria del tutorial: '+e.message),isNarrating:id=>guardian?.voice?.active&&guardian?.key?.startsWith(id+':')});if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-game')){await installWorkerGame(world,state,nav);assertLoading();}screen='game';juice=new GameJuice(document.querySelector('#stage'),state,world,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!state?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden});screenWakeLock.setActive(true);lastFrame=performance.now();ensureWorkerTutorial();updateUI(true);save();if(!campaignCinema?.active)audio.gameplay(state.day).catch(()=>{});installMicroevents();
-  } catch(e){if(loadingToken===loadingGeneration){loadingProgress?.fail(e);state=null;clearWorld();releasePreparedLoading();menu();error(e.message,{loadingFailure:true});}}finally{if(loadingToken===loadingGeneration){starting=false;const stats=document.querySelector('#stats');if(stats)stats.textContent='';}}
+  } catch(e){
+    if(loadingToken===loadingGeneration){
+      const failure=loadingAuthorityFailures.get(world)??e;
+      loadingProgress?.fail(failure);state=null;clearWorld();releasePreparedLoading();menu();
+      error(failure.message,{loadingFailure:true});
+    }
+  }finally{if(loadingToken===loadingGeneration){starting=false;const stats=document.querySelector('#stats');if(stats)stats.textContent='';}}
 }
 function guidedHudAction(action,open){
   const guided=!!hudHand&&hudHand.visible&&hudHand.target===action;

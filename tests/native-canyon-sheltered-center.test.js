@@ -6,7 +6,12 @@ import {canyonOpening} from './helpers/native-canyon-opening.js';
 
 const pose=actor=>[actor.x,actor.z,actor.heading,actor.runPhase,actor.walkPhase,actor.carryPhase,actor.runRemaining];
 
-test('the first Canyon raid admits the center selected around two living paid crops',{timeout:90000},async t=>{
+// Keep both layouts. The exposed eastern plot is reachable before the center,
+// while the two western plots leave the center as the first target.
+for(const [title,offsets,cropFirst] of [
+ ['the first Canyon raid admits the center selected around two living paid crops',[[-6,-7],[-7,-5]],false],
+ ['the first Canyon raid exhausts its crop quota then strikes the center',[[6,4],[-6,-7]],true]
+])test(title,{timeout:90000},async t=>{
  const opening=await canyonOpening('native-first-night-paid-crops');
  const {state:initial,center,chunkKeys,navigationView}=opening;
  let ready,release;
@@ -17,7 +22,7 @@ test('the first Canyon raid admits the center selected around two living paid cr
   }});
  try{
   const plots=[];
-  for(const [dx,dz] of [[6,4],[-6,-7]]){
+  for(const [dx,dz] of offsets){
    const purchase=await f.command({kind:'plant',id:`initial-platano-${dx}-${dz}`,species:'platano',x:center.x+dx,z:center.z+dz});
    assert.equal(purchase.value,true,purchase.rejection);
    plots.push(purchase.events.find(event=>event.type==='CropPlaced').targetId);
@@ -34,11 +39,11 @@ test('the first Canyon raid admits the center selected around two living paid cr
     state=f.snapshot();
     const [animal]=state.raid.animals,[worker]=state.workers,site=state.structures[0];
     assert.equal(worker.status,'home');
-    assert.equal(animal.targetId,center.id);
+    assert.equal(animal.targetId,cropFirst?plots[0]:center.id);
     assert(state.plants.every(plant=>plant.alive));
     assert.equal(state.raid.introCropLimit,1);
     assert.equal(nativeCenterAttackCohort(state),false);
-    assert.equal(nativeShelteredCenterActor(state,animal),true);
+    assert.equal(nativeShelteredCenterActor(state,animal),!cropFirst);
     assert.equal(nativeShelteredNightCenterTarget(state,animal,state.plants[0]),false);
     assert.equal(nativeShelteredNightCenterTarget({...state,workers:[{...worker,status:'returning'}]},animal,site),false);
     const before=pose(animal);
@@ -59,14 +64,19 @@ test('the first Canyon raid admits the center selected around two living paid cr
   }
   assert(checkedBirth);
   const hits=events.filter(event=>event.type==='AnimalLogicalHit');
-  assert.deepEqual(hits.map(event=>event.targetId),[center.id,center.id]);
+  assert.deepEqual(hits.map(event=>event.targetId),[cropFirst?plots[0]:center.id,center.id]);
   assert.equal(new Set(hits.map(event=>event.attackId)).size,2);
   assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
-  assert.deepEqual(state.plants.filter(plant=>plant.alive).map(plant=>plant.id),plots);
-  assert.equal(state.structures[0].hp,560);
+  assert.deepEqual(state.plants.filter(plant=>plant.alive).map(plant=>plant.id),cropFirst?[plots[1]]:plots);
+  assert.equal(state.structures[0].hp,cropFirst?580:560);
   assert.deepEqual(state.ledger,paid);
   const acquisitions=[...drawn.values()];
-  assert.deepEqual(acquisitions.map(row=>row.nativeAnimalCrop.purpose),['center','center','center','center','retreat']);
+  const first=cropFirst?undefined:'center';
+  assert.deepEqual(acquisitions.map(row=>row.nativeAnimalCrop.purpose),[first,first,'center','center','retreat']);
+  if(cropFirst){
+   assert.deepEqual(acquisitions.slice(0,2).map(row=>row.nativeAnimalCrop.kind),[26,27]);
+   assert(acquisitions.slice(0,2).every(row=>'plant-'+row.nativeAnimalCrop.targetId===plots[0]));
+  }
   assert(acquisitions.every(row=>row.nativeAnimalCrop.bodyId===acquisitions[0].nativeAnimalCrop.bodyId&&row.relativeTime===0));
   assert.deepEqual(f.host.inspect().errors,[]);
   t.diagnostic(JSON.stringify({plots,hits:hits.map(event=>[event.targetId,event.simulationTime]),tickets:[...drawn.keys()]}));
