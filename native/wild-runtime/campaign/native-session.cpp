@@ -169,6 +169,23 @@ struct NativeSession::State {
             auto &pauses=snapshot.at("pauses");
             pauses.erase(std::remove(pauses.begin(),pauses.end(),"hiring"),pauses.end());
         }
+        // Restoring immediately before the alarm bypasses the normal
+        // per-advance draft. Stage the same immutable navigation inputs
+        // under the loading screen, without publishing any reservations.
+        const auto& night=snapshot.at("nightPlan");
+        if (!active && night.is_object() && night.at("done")==false &&
+            night.contains("group") && night.at("group").is_array() &&
+            simtime::ticks(night.at("at"))<=simtime::ticks(snapshot.at("time"))+150000 &&
+            activeCenter(snapshot)) {
+            placement.prepareMotion(snapshot);
+            for (const auto& kind:raids::recipe::animals) {
+                const auto& group=night.at("group");
+                if (std::find(group.begin(),group.end(),kind.id)==group.end()) continue;
+                const int chunks=spatial_pending_nav_chunks(kind.context,float(kind.body),0);
+                for (int i=0;i<chunks;++i)
+                    if (!spatial_prepare_nav_chunk(kind.context,float(kind.body),0,1)) break;
+            }
+        }
         game.swap(snapshot);
     }
 

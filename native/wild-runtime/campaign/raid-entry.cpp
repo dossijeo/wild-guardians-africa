@@ -45,6 +45,15 @@ struct Formation {
     std::vector<Point> civilians;
     std::vector<walls::Defense> defenses;
     const Json *barrier=nullptr;
+    // The clearance kernel is identical to the polygon form. Reuse its
+    // two vertices for the lifetime of the trial instead of allocating
+    // a temporary vector for every rejected bearing.
+    spatial::Polygon segment{Point{},Point{}};
+    double clearance(Point a,Point b,Point p) {
+        segment[0]=a;
+        segment[1]=b;
+        return spatial::clearance(segment,p);
+    }
     ~Formation() {
         for (auto id:bodies) spatial_body_remove(double(id));
     }
@@ -53,10 +62,16 @@ struct Formation {
         const double x=std::sin(direction),z=std::cos(direction);
         const Point start{focus[0]+x*distance,focus[1]+z*distance};
         const Point exit{start[0]+x*3,start[1]+z*3};
-        if (barrier && shield::distance(*barrier,start[0],start[1])<
-            barrier->at("radius").get<double>()+a.body) return false;
-        for (const auto &other:sites)
-            if (std::hypot(start[0]-other.entry[0],start[1]-other.entry[1])<=a.body+other.species.body+1) return false;
+        // All bends at this bearing keep the same entry and escape segment.
+        if (!exitClear) {
+            if (barrier && shield::distance(*barrier,start[0],start[1])<
+                barrier->at("radius").get<double>()+a.body) { exitClear=-1; return false; }
+            for (const auto &other:sites)
+                if (std::hypot(start[0]-other.entry[0],start[1]-other.entry[1])<=a.body+other.species.body+1 ||
+                    clearance(other.service,other.entry,start)<=a.body+other.species.body+spatial::attackSiteMargin) { exitClear=-1; return false; }
+            for (const auto &p:civilians)
+                if (clearance(start,exit,p)<=a.body+1.1) { exitClear=-1; return false; }
+        }
 
         // A visible patch of land can be on the wrong side of a river.
         // Require a swept path to the perimeter AND the authored escape
@@ -73,17 +88,15 @@ struct Formation {
         // Until the first flight reservation each civilian owns the disc
         // at the alarm position. Pick a clear bearing now, never a later time.
         for (const auto &p:civilians)
-            if (spatial::clearance({service,start},p)<=a.body+1.1 ||
-                spatial::clearance({start,exit},p)<=a.body+1.1) return false;
+            if (clearance(service,start,p)<=a.body+1.1) return false;
         for (const auto &other:sites) {
             // A wall segment has one attack lease even when two bodies fit along it.
             if (wall.id && wall.id==other.wall.id) return false;
             const double gap=a.body+other.species.body+spatial::attackSiteMargin;
             if (spatial::distance(other.service,service)<=gap ||
-                spatial::clearance({other.service,other.entry},service)<=gap ||
-                spatial::clearance({service,start},other.service)<=gap ||
-                spatial::clearance({other.service,other.entry},start)<=gap ||
-                spatial::clearance({service,start},other.entry)<=gap) return false;
+                clearance(other.service,other.entry,service)<=gap ||
+                clearance(service,start,other.service)<=gap ||
+                clearance(service,start,other.entry)<=gap) return false;
         }
         // The bend changes only the service point. Reuse the exit sweep
         // while this body, start, radius and all reservations are unchanged.

@@ -39,27 +39,60 @@ bool executionLattice(int x,int z,double& value){
   if(ix<0||iz<0||ix>=latticeSpan||iz>=latticeSpan)return false;
   value=sample->lattice[size_t(iz)*latticeSpan+ix];return std::isfinite(value);
 }
+static bool interpolateExecutionHeight(double x,double z,int ix,int iz,
+    double a,double b,double c,double d,double& value){
+  const double fx=x-ix,fz=z-iz;
+  value=fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
+  return std::isfinite(value);
+}
 bool executionSurface(double x,double z,double& value){
   const int ix=int(std::floor(x)),iz=int(std::floor(z));
   double a,b,c,d;
   if(!executionLattice(ix,iz,a)||!executionLattice(ix+1,iz,b)||
      !executionLattice(ix,iz+1,c)||!executionLattice(ix+1,iz+1,d))return false;
-  const double fx=x-ix,fz=z-iz;
-  value=fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
-  return std::isfinite(value);
+  return interpolateExecutionHeight(x,z,ix,iz,a,b,c,d,value);
 }
+
+// One subsegment (at most one metre) already needs every lattice vertex
+// in its gradient rectangle. Reuse those exact samples for the shifted
+// probes. This storage never spans two sweeps or two resident revisions.
+struct ExecutionPatch {
+  static constexpr int span=10;
+  double h[span][span];
+  int x0,z0,x1,z1;
+  bool load(int left,int bottom,int right,int top){
+    x0=left; z0=bottom; x1=right; z1=top;
+    if(right-left>=span||top-bottom>=span){x1=x0;return true;}
+    for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++)
+      if(!executionLattice(x,z,h[z-z0][x-x0]))return false;
+    return true;
+  }
+  bool cell(int x,int z,double& a,double& b,double& c,double& d)const{
+    if(x<x0||x>=x1||z<z0||z>=z1)
+      return executionLattice(x,z,a)&&executionLattice(x+1,z,b)&&
+             executionLattice(x,z+1,c)&&executionLattice(x+1,z+1,d);
+    int i=x-x0,j=z-z0;
+    a=h[j][i]; b=h[j][i+1]; c=h[j+1][i]; d=h[j+1][i+1];
+    return true;
+  }
+  bool surface(double x,double z,double& value)const{
+    const int ix=int(std::floor(x)),iz=int(std::floor(z));
+    double a,b,c,d;
+    return cell(ix,iz,a,b,c,d)&&interpolateExecutionHeight(x,z,ix,iz,a,b,c,d,value);
+  }
+};
 // The maximum gradient of the actual resident triangles bounds input rounding.
 bool executionGradient(ExecutionPoint a,ExecutionPoint b,double radius,
-                       double& gradient,double& height){
+                       double& gradient,double& height,ExecutionPatch& patch){
   const int minX=int(std::floor(std::min(a.x,b.x)-radius-.81)),
     maxX=int(std::ceil(std::max(a.x,b.x)+radius+.81)),
     minZ=int(std::floor(std::min(a.z,b.z)-radius-.81)),
     maxZ=int(std::ceil(std::max(a.z,b.z)+radius+.81));
+  if(!patch.load(minX,minZ,maxX,maxZ))return false;
   gradient=0;height=1;
   for(int z=minZ;z<maxZ;z++)for(int x=minX;x<maxX;x++){
     double h00,h10,h01,h11;
-    if(!executionLattice(x,z,h00)||!executionLattice(x+1,z,h10)||
-       !executionLattice(x,z+1,h01)||!executionLattice(x+1,z+1,h11))return false;
+    if(!patch.cell(x,z,h00,h10,h01,h11))return false;
     gradient=std::max({gradient,std::hypot(h10-h00,h01-h00),
       std::hypot(h11-h01,h11-h10)});
     height=std::max({height,std::abs(h00),std::abs(h10),std::abs(h01),std::abs(h11)});
@@ -74,7 +107,7 @@ void executionCrossings(std::vector<double>& knots,double start,double end){
     const double t=(cell-start)/delta;if(t>0&&t<1)knots.push_back(t);
   }
 }
-bool executionTerrainKnots(std::vector<double>& knots,ExecutionPoint a,ExecutionPoint b,double ox,double oz,double floor){
+bool executionTerrainKnots(const ExecutionPatch& patch,std::vector<double>& knots,ExecutionPoint a,ExecutionPoint b,double ox,double oz,double floor){
   auto crossings=[&](std::vector<double>& cuts){
     executionCrossings(cuts,a.x+ox,b.x+ox);executionCrossings(cuts,a.z+oz,b.z+oz);
     executionCrossings(cuts,a.x+a.z+ox+oz,b.x+b.z+ox+oz);
@@ -85,10 +118,10 @@ bool executionTerrainKnots(std::vector<double>& knots,ExecutionPoint a,Execution
   // Clamping to the travel floor is affine on either side of its intersection
   // with each triangle. Retain those extra knots before bounding the slope.
   double prior=0,priorHeight=0;
-  if(!executionSurface(a.x+ox,a.z+oz,priorHeight))return false;
+  if(!patch.surface(a.x+ox,a.z+oz,priorHeight))return false;
   for(size_t i=1;i<cuts.size();i++){
     const double t=cuts[i];double height=0;
-    if(!executionSurface(a.x+(b.x-a.x)*t+ox,a.z+(b.z-a.z)*t+oz,height))return false;
+    if(!patch.surface(a.x+(b.x-a.x)*t+ox,a.z+(b.z-a.z)*t+oz,height))return false;
     if((priorHeight<floor&&height>floor)||(height<floor&&priorHeight>floor))
       knots.push_back(prior+(t-prior)*(floor-priorHeight)/(height-priorHeight));
     if(t<1)knots.push_back(t);
@@ -104,7 +137,8 @@ bool executionOutsideCanyonRiver(double x,double z,double nx,double nz,double er
 }
 int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coordinateError,double floor,bool canyonDry){
   double gradient=0,maxHeight=0;
-  if(!executionGradient(a,b,radius+coordinateError*2,gradient,maxHeight))return -1;
+  ExecutionPatch patch;
+  if(!executionGradient(a,b,radius+coordinateError*2,gradient,maxHeight,patch))return -1;
   if(std::isfinite(floor))maxHeight=std::max(maxHeight,std::abs(floor));
   const float height32=float(maxHeight);
   if(!std::isfinite(height32))return -2;
@@ -119,10 +153,10 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
   const double sx[5]={0,.8,-.8,0,0},sz[5]={0,0,0,.8,-.8};
   for(int foot=0;foot<5;foot++)for(int sample=0;sample<5;sample++){
     const double ox=footX[foot]+sx[sample],oz=footZ[foot]+sz[sample];
-    if(!executionTerrainKnots(knots,a,b,ox,oz,floor))return -1;
+    if(!executionTerrainKnots(patch,knots,a,b,ox,oz,floor))return -1;
   }
   if(canyonDry)for(int foot=0;foot<5;foot++){
-    if(!executionTerrainKnots(knots,a,b,footX[foot],footZ[foot],canyonDryHeight))return -1;
+    if(!executionTerrainKnots(patch,knots,a,b,footX[foot],footZ[foot],canyonDryHeight))return -1;
   }
   std::sort(knots.begin(),knots.end());knots.erase(std::unique(knots.begin(),knots.end()),knots.end());
   // Between successive knots all four shifted surface samples are affine.
@@ -133,15 +167,15 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
     const double t=knots[i];
     const double x=a.x+(b.x-a.x)*t+footX[foot],z=a.z+(b.z-a.z)*t+footZ[foot];
     double east,west,north,south;executionSlopeSamples++;
-    if(!executionSurface(x+.8,z,east)||!executionSurface(x-.8,z,west)||
-       !executionSurface(x,z+.8,north)||!executionSurface(x,z-.8,south))return -1;
+    if(!patch.surface(x+.8,z,east)||!patch.surface(x-.8,z,west)||
+       !patch.surface(x,z+.8,north)||!patch.surface(x,z-.8,south))return -1;
     if(std::hypot(std::max(east,floor)-std::max(west,floor),
                   std::max(north,floor)-std::max(south,floor))/1.6+slopeError>.5)return 0;
     if(canyonDry){
       // The same five terrain probes as navigation. Between triangle cuts
       // height is affine. Low spans must be outside the continuous river.
       double ground;
-      if(!executionSurface(x,z,ground))return -1;
+      if(!patch.surface(x,z,ground))return -1;
       if(i&&std::min(previousHeight[foot],ground)<canyonDryHeight){
         const double previous=knots[i-1];
         if(!executionOutsideCanyonRiver(a.x+(b.x-a.x)*previous+footX[foot],
@@ -181,13 +215,24 @@ int executionSolids(ExecutionPoint a,ExecutionPoint b,double radius,bool gateCan
     maxCx=int(std::floor((std::max(a.x,b.x)+radius+24)/side)),
     minCz=int(std::floor((std::min(a.z,b.z)-radius+24)/side)),
     maxCz=int(std::floor((std::max(a.z,b.z)+radius+24)/side));
-  std::unordered_set<PropKey,PropKeyHash> seen;
+  // Most swept pieces do not touch a prop. Look for an earlier copy
+  // only on contact, keeping the original first occurrence at chunk seams.
+  auto firstCopy=[&](const Prop& target){
+    for(int cz=minCz;cz<=maxCz;cz++)for(int cx=minCx;cx<=maxCx;cx++){
+      // Every chunk through target was checked resident by the outer loop.
+      for(const auto& prop:residentSolidProps().at(chunkKey(cx,cz))){
+        if(&prop==&target)return true;
+        if(prop.group==target.group&&prop.gx==target.gx&&prop.gz==target.gz)return false;
+      }
+    }
+    return false;
+  };
   for(int cz=minCz;cz<=maxCz;cz++)for(int cx=minCx;cx<=maxCx;cx++){
     const auto found=residentSolidProps().find(chunkKey(cx,cz));
     if(found==residentSolidProps().end())return -1;
     for(const auto& prop:found->second){
-      if(!seen.insert({prop.group,prop.gx,prop.gz}).second)continue;
-      if(executionPointDistance({prop.x,prop.z},a,b)<prop.radius+radius)return 0;
+      const double reach=prop.radius+radius;
+      if(executionPointDistance({prop.x,prop.z},a,b)<reach&&firstCopy(prop))return 0;
     }
   }
   if(!wallSegmentClear(a.x,a.z,b.x,b.z,nullptr,0,radius))return 0;
