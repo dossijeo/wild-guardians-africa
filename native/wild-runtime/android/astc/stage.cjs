@@ -75,7 +75,7 @@ function repack(name) {
 }
 async function stage() {
   fs.mkdirSync(dest);
-  for (const dir of ['licenses','media','ambient','defense','engine','tutorial','gameplay-music','motion-packs','loading','world']) {
+  for (const dir of ['licenses','media','ambient','defense','tutorial','gameplay-music','motion-packs','loading','world']) {
     const source = path.join(root, dir);
     for (const name of fs.readdirSync(source, {recursive: true})) {
       const file = path.join(source, name), target = path.join(dest, dir, name);

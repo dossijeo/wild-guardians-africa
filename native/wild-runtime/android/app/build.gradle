@@ -7,7 +7,9 @@ def nativePath = { key ->
 }
 def nativeOptions = ['-DBUILD_TESTING=OFF',
     '-DWILD_ENGINE_DATA=' + nativePath('wildEngineData'),
-    '-DWILD_SHADERCROSS=' + nativePath('wildShadercross')]
+    providers.gradleProperty('wildDxc').isPresent()
+        ? '-DWILD_SPIRV_DXC=' + nativePath('wildDxc')
+        : '-DWILD_SHADERCROSS=' + nativePath('wildShadercross')]
 nativeOptions.add('-DWILD_ASTC=' + nativePath('wildAstc'))
 if (providers.gradleProperty('wildJson').isPresent()) {
     nativeOptions.add('-DWILD_JSON_DIR=' + nativePath('wildJson'))

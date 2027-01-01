@@ -1,0 +1,132 @@
+name: Beta packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/beta-20270101]
+    paths:
+      - '.github/workflows/beta.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    uses: ./.github/workflows/native-beta.yml
+
+  android:
+    runs-on: windows-2025
+    needs: packages
+    timeout-minutes: 180
+    outputs:
+      unsigned: ${{ steps.bundle.outputs.artifact-id }}
+      digest: ${{ steps.checksum.outputs.sha }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            content/balance
+            content/manifests
+            licenses
+            native
+            public
+            src
+            tests/fixtures
+            tools
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13.3'
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.packages.outputs.windows }}
+          merge-multiple: true
+          skip-decompress: true
+          path: ${{ runner.temp }}/input
+      - name: Install Android SDK and build the unsigned bundle
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $files = @(Get-ChildItem "$env:RUNNER_TEMP/input" -Recurse -File)
+          if ($files.Count -ne 1) { throw 'Expected one desktop archive' }
+          $platforms = 'platforms;android-37.2','build-tools;37.0.0','ndk;29.0.14206865','cmake;3.31.6'
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" @platforms
+          ./tools/beta/android-from-zip.ps1 -Work "$env:RUNNER_TEMP/wga" -Zip $files[0].FullName
+      - id: checksum
+        run: |
+          $digest = (Get-FileHash "$env:RUNNER_TEMP/wga/build/unsigned.aab").Hash.ToLowerInvariant()
+          "sha=$digest" >> $env:GITHUB_OUTPUT
+      - id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-android
+          path: ${{ runner.temp }}/wga/build/unsigned.aab
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  sign:
+    # No pull requests, tags, reusable calls, deployment or build scripts.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'dossijeo/wild-guardians-africa'
+    environment: android-upload
+    runs-on: ubuntu-24.04
+    needs: android
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.android.outputs.unsigned }}
+          merge-multiple: true
+          path: input
+      - name: Check unsigned input
+        shell: bash
+        env:
+          SHA: ${{ needs.android.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test -f input/unsigned.aab && test ! -L input/unsigned.aab
+          printf '%s  input/unsigned.aab\n' "$SHA" | sha256sum --check
+          unzip -Z1 input/unsigned.aab > "$RUNNER_TEMP/entries"
+          if grep -Ei '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$' "$RUNNER_TEMP/entries"; then exit 1; fi
+      - name: Sign with the Android upload certificate
+        shell: bash
+        env:
+          KEY_DATA: ${{ secrets.ANDROID_UPLOAD_P12_BASE64 }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d "$RUNNER_TEMP/sign.XXXXXXXX")"
+          key="$dir/upload.p12"
+          trap 'rm -f -- "$key"; rmdir -- "$dir"' EXIT
+          printf '%s' "$KEY_DATA" | base64 --decode > "$key"
+          unset KEY_DATA
+          alias=wild-guardians-upload
+          store=(-keystore "$key" -storetype PKCS12 -storepass:env KEY_PASS)
+          expected=556f7aee128a15e461e7be212f0c87e01b61d3829190402c5a4c0c71c9625067
+          actual="$("$JAVA_HOME_21_X64/bin/keytool" -exportcert "${store[@]}" -alias "$alias" | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected"
+          out=Wild-Guardians-Africa-0.2.0-3.aab
+          "$JAVA_HOME_21_X64/bin/jarsigner" "${store[@]}" -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$out" input/unsigned.aab "$alias"
+          "$JAVA_HOME_21_X64/bin/jarsigner" -verify -strict "${store[@]}" "$out" "$alias"
+          unset KEY_PASS
+          sha256sum "$out" >> "$GITHUB_STEP_SUMMARY"
+          printf '\nCommit %s\n\nCertificate SHA-256 %s\n' "$GITHUB_SHA" "$actual" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: Wild-Guardians-Africa-0.2.0-3.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
