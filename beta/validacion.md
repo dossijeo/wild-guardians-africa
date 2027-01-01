@@ -4,7 +4,22 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
-## Candidata v0.2.0-beta.4
+## Candidata v0.2.0-beta.5
+
+[Windows y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53157371544) desde [`dfbd6216d`](https://github.com/dossijeo/wild-guardians-africa/commit/dfbd6216da57dfea902107c492cd37379ea5fbd2). Android usa el código de versión 7. [WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53158825079) se regeneró desde [`cfdc3b877`](https://github.com/dossijeo/wild-guardians-africa/commit/cfdc3b877a5ea25e36f501d30b30a036439ab87b) para incluir el arranque ilustrado.
+
+### Pruebas locales
+
+- En Edge con pantalla táctil emulada de 844 × 390 y densidad 2, el selector de partida nueva mostró la espera durante una descarga ralentizada tras salir de Continuar. Con el arranque del motor retrasado cinco segundos se vio la portada en horizontal y vertical. En el ZIP descargado se verificó que la primera petición de voz del tutorial ocurre después de retirar el vídeo y solicitar la primera lección. Se comprobó la colocación de maíz en ambos lados del jardín, la transición de la bruma y la cancelación. Para la captura nocturna se fijó la hora del jardín en una prueba local.
+- Antes de entrar al campo se completaron las descargas del guardián, su cara, las pistas de voz, los cuatro perfiles de granjero y las dos páginas de cultivos. Se comprobó el desplazamiento de la cámara durante la primera lectura y el retorno al centro de trabajo por botón y teclado.
+- El trazo rojo pudo corregirse al retroceder. Una compra irregular válida dejó 17 tramos, incluida una puerta, y el saldo pasó de 624 a 454. La prueba C++ de campaña compró un tramo empotrado en un centro y comprobó que la punta deja de ser válida si pasa a ser un vértice interior.
+- Pasaron 129 pruebas de JavaScript y seis pruebas nativas de jardín, controles, escena y sesión. La emulación táctil de escritorio no mide la velocidad de carga en un teléfono físico.
+
+### Paquetes de GitHub
+
+Se cotejaron las huellas SHA-256 de los cuatro paquetes con GitHub Actions. Se verificaron la apertura y la reanudación del ZIP web en Edge, el portátil de Windows con D3D12 y la firma de subida y estructura del AAB de Android. El instalador de Windows carece de firma Authenticode. Queda pendiente el contraste de esta revisión en un móvil físico.
+
+## Historial de v0.2.0-beta.4
 
 [GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53145376218) generó los cuatro paquetes de juego desde [`065dec593`](https://github.com/dossijeo/wild-guardians-africa/commit/065dec593a4a2a6294fd56471896f56ca4cd8532). Se verificaron los cuatro archivos descargados contra las huellas SHA-256 de Actions.
 

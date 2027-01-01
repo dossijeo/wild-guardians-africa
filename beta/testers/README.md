@@ -19,7 +19,10 @@ Sustituye los dos campos entre corchetes antes de enviarlo. La lista de correos 
 | Recorrido | Qué observar |
 |---|---|
 | Antes de la primera siembra | Escucha al guardián, coloca el centro y tómate tiempo antes de contratar. Comprueba que el día no se agota mientras sigues las instrucciones iniciales. |
-| El jardín de carga | Toca la tierra, espera a que crezca el maíz y prueba a cancelar. Vuelve a entrar y comprueba la barra de progreso. |
+| El jardín de carga | Prueba el centro y ambos bordes de la tierra. Comprueba el punto de siembra y el efecto de la bruma. Cancela. Vuelve a entrar y comprueba la barra de progreso. |
+| Cámara | Mueve la cámara durante la primera locución. Tras construir, aleja la cámara y usa **Al centro** para volver al edificio. |
+| Herramientas y magias | Prueba dos objetivos seguidos, el botón de cancelar y la salida tras diez segundos. |
+| Cierre con un edificio | Dibuja hasta el borde de un edificio. Retrocede ligeramente desviado de tu línea, corrige el trazo y comprueba el importe cobrado al soltar. |
 | Primer centro | Al confirmar la construcción, observa si la cámara se mantiene donde la dejaste. |
 | Cultivar | Elige una semilla distinta de la primera y planta dos brotes seguidos. Prueba **Cancelar** y, en otra ocasión, deja pasar diez segundos. |
 | Contratación | Comprueba si puedes seguir oyendo la voz del guía mientras eliges al equipo. |
