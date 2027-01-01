@@ -2,10 +2,6 @@ name: Native beta for Windows and WebGPU
 
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/beta-20270101]
-    paths:
-      - '.github/workflows/native-beta.yml'
   workflow_call:
     outputs:
       windows:

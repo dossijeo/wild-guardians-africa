@@ -87,7 +87,11 @@ if ($Meshoptimizer) {
     "-DWILD_RULES_DIR=$NativeBuild/generated" "-DWILD_ACTIONS_DIR=$NativeBuild" "-DWILD_SDL_INCLUDE=$SdlInclude" `
     "-DWILD_WGSL_DIR=$work/shaders/generated" "-DWILD_UI_ATLAS=$Runtime/wild-ui.wgu"
 & $cmake --build "$work/graphics" --parallel $Jobs --target wild-webgpu
-& $node --test --test-concurrency=1 "$PSScriptRoot/web-test.cjs" "$src/webgpu/stage-play-test.cjs" "$src/webgpu/prop-stream-test.mjs" "$src/webgpu/actor-stream-test.mjs"
 & $py -I "$PSScriptRoot/web-zip-test.py"
 & $node "$PSScriptRoot/web-pack.cjs" "$work/graphics" "$Runtime" "$work/rules/native-worker" "$work/site"
+$env:WILD_GRAPHICS_DIR = "$work/graphics"
+$env:WILD_WEB_MUSIC_DIR = "$work/site/score"
+$env:WILD_TUTORIAL_DIR = "$work/site/tutorial"
+$tests = Get-ChildItem -LiteralPath "$src/webgpu" -Filter '*-test.mjs' -File | Sort-Object Name | Select-Object -ExpandProperty FullName
+& $node --test --test-concurrency=1 "$PSScriptRoot/web-test.cjs" "$src/webgpu/stage-play-test.cjs" @tests
 & $py -I "$PSScriptRoot/web-zip.py" $Output

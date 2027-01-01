@@ -17,6 +17,8 @@ El script genera WGSL a partir del HLSL del checkout y compila tanto la presenta
 
 El archivo para itch.io es **Wild-Guardians-Africa-WebGPU.zip**. Lleva index.html en la raíz y rutas relativas. El proceso comprueba los CRC, los [límites de itch.io](https://itch.io/docs/creators/html5) y la presencia de las 60 combinaciones de inicio. Deja el resumen en web.json y la suma SHA-256 junto al ZIP. Los tiempos y el orden del ZIP están fijados para que los mismos bytes de entrada den el mismo archivo. El subdirectorio work contiene las compilaciones intermedias y queda fuera del ZIP. Este paso solo produce archivos locales.
 
+El proceso de empaquetado ejecuta los controles de sesión y de presentación de WebGPU con los datos que acaba de generar. Se comprueban también la carga del tutorial, los puntos de inicio, los intervalos de audio y la carga de los recursos del juego. Un fallo detiene la creación del ZIP.
+
 ## Comprobación local
 
 Con Edge, WebGPU y la ruta al módulo playwright-core disponible en la variable PLAYWRIGHT_CORE, ejecuta desde la raíz del checkout la prueba de partida y reanudación. Usa un servidor temporal en loopback con soporte de rangos HTTP para el vídeo y la música. También se puede extraer el ZIP en una carpeta vacía y pasar esa ruta como primer argumento.

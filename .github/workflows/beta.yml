@@ -2,10 +2,6 @@ name: Beta packages
 
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/beta-20270101]
-    paths:
-      - '.github/workflows/beta.yml'
 
 permissions:
   contents: read

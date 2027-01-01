@@ -17,6 +17,8 @@ Conservamos en [una rama de referencia](https://github.com/dossijeo/wild-guardia
 - **1044aca4c.** [El instalador de GitHub](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882) se comprobó con la carga completa del ZIP en una carpeta y una clave de registro temporales. La prueba cubre los iconos, accesos directos, reinstalación, reparación y desinstalación. Comprueba que se conserven archivos ajenos y una partida simulada. El ejecutable de escritorio se abre sin ventana de consola. No se ha firmado con Authenticode.
 - **Incorporación de las bestias.** Comparación de tres variantes en cinco especies y dos vistas de D3D12. La variante elegida enlaza la caída con la postura recogida. Sigue habiendo algo de arrastre al volver a la posición reservada. Una corrección posterior desplaza también la sombra de contacto con la cadera y toma la altura del terreno bajo ella.
 
+La descarga de Windows de `1044aca4c` superó los seis recorridos de arranque, controles y reanudación en Direct3D 12. Para WebGPU se verificaron los 557 archivos del ZIP descargado, de 492.108.049 bytes al extraerlo. La repetición de la misma incursión en Edge conservó los 525 estados y tiempos observados de la hiena. A los 2,50 segundos del impacto su sombra de contacto estaba a 2,056 m de la posición reservada y regresó al origen al reanudar el ataque.
+
 ## Pixel 10a
 
 ### Resolución y rendimiento
