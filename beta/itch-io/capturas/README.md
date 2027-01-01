@@ -1,6 +1,6 @@
 # Galería web para itch.io
 
-[Preparar la ficha](../README.md) · [Huella de cada PNG](SHA256SUMS)
+[Preparar la ficha](../README.md) · [Galería en español](es/README.md) · [Huella de cada PNG](SHA256SUMS)
 
 Las nueve imágenes proceden del [ZIP WebGPU de la revisión 1044aca4c](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882). Se tomaron en Edge, con la interfaz en inglés, a 1920 × 1080. Se usaron partidas guardadas para escoger las escenas. Cada miniatura abre el PNG original. En GitHub, pulsa **Download raw file** para guardarlo.
 

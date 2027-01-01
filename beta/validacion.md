@@ -78,3 +78,7 @@ En la noche 97, el mayor intervalo entre avisos de animación del navegador al e
 La apertura en frío de la noche 97 pasó de unos 2,7 a 4,0 segundos en el servidor local. Quedan pausas visibles, especialmente al entrar en combate o girar la cámara a ×5. Los avisos de animación, los envíos a la cola gráfica y las imágenes efectivamente presentadas son medidas diferentes. Las pruebas web no predicen el tiempo de carga por internet.
 
 Las 124 pruebas del navegador ejecutadas en Node incluyen la pausa, el cierre y un fallo de la GPU durante la reanudación, además del orden de carga con y sin sonido y la retirada de las solicitudes de modelos tras la primera imagen.
+
+En una medición separada, el intervalo entre el primer envío de imagen y el segundo al reanudar las noches 97 y 52 fue de 499 y 343 ms respectivamente. Incluye la primera espera de la GPU y del motor. El máximo de 100 ms indicado antes mide los avisos del navegador y no garantiza que la escena cambie cada 100 ms. Al lanzar Ataque, el mayor intervalo entre envíos pasó de 112,54 a 49,68 ms al preparar al guardián.
+
+El giro controlado de la cámara a ×5 consumió 352 de 360 movimientos de ratón en los dos recorridos. La tasa pasó de 59,16 a 59,33 envíos por segundo y el p95 de 22,11 a 22,75 ms. El resultado respalda la mejora en la primera aparición de modelos. La tasa sostenida apenas varió.
