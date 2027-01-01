@@ -4,21 +4,33 @@
 
 ## Descargas de la beta
 
-**[v0.2.0-beta.7](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.7)** · [Compilación de las tres plataformas](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202) · [Huellas SHA-256](SHA256SUMS)
+**[v0.2.0-beta.8](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.8)** · [Compilación en Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722) · [Huellas SHA-256](SHA256SUMS)
 
 Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions caducan el **31 de enero de 2027**. Las guías, los textos y las imágenes se conservan aquí en el repositorio.
 
 | Descarga | Tamaño | Archivo |
 |---|---:|---|
-| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18419297291) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
-| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18419630466) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
-| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18419426080) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
-| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18420351315) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-9.aab` |
-| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53186655848/artifacts/18420019625) | 85,0 MB | `Wild-Guardians-Africa-Fichas.zip` |
+| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429006508) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
+| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429076979) | 733,1 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
+| [**Juego web para itch.io · Beta 8**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53206674722/artifacts/18429132807) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play · Beta 7**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53181893202/artifacts/18420351315) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-9.aab` |
+| [**Fichas, capturas e invitaciones · Beta 7**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53186655848/artifacts/18420019625) | 85,0 MB | `Wild-Guardians-Africa-Fichas.zip` |
 
-Las tres plataformas se compilaron desde [`f33aab46f`](https://github.com/dossijeo/wild-guardians-africa/commit/f33aab46f8901ee67eac3fe367a2f9bd10175cf5). Para Google Play usa el **AAB firmado** con código de versión 9. Para itch.io sube el ZIP de WebGPU intacto.
+Windows y WebGPU corresponden a la [beta 8](https://github.com/dossijeo/wild-guardians-africa/commit/a7fcb80810838bf91bea0840707a87bb35300f0e). Android y las fichas siguen en la beta 7 mientras se verifica la nueva entrega.
 
-## Novedad de la beta 7
+Para itch.io, sube `Wild-Guardians-Africa-WebGPU.zip` intacto. Comprueba en la vista previa que el guardián señala **Construir** y **Cultivar** al escuchar las instrucciones de una partida nueva.
+
+## Novedades de la beta 8
+
+- El guardián aparece con el efecto de las magias, vuela hacia los botones del tutorial y después baja al terreno.
+- Los extremos del muro se ajustan a la fachada. Si un quiebro bloquea la entrega, el aviso se mantiene al prolongar el trazo. La ruta completa se comprueba al soltar. [Pruebas de construcción](seguimiento-juego.md).
+- En web, la introducción aprovecha los intervalos en que hay suficiente vídeo almacenado para adelantar la carga. Si se termina de preparar la partida, se pasa directamente al campo. En el jardín se puede seguir plantando mientras quede tierra libre con suficiente separación.
+
+| Construir | Cultivar |
+|---|---|
+| ![El guardián señala Construir](recorrido/guia-construir.png) | ![El guardián señala Cultivar](recorrido/guia-cultivar.png) |
+
+## Carga desde el menú
 
 El juego aprovecha el tiempo que pasas en el menú para preparar la partida. Puedes pulsar **Nueva partida** o **Continuar** en cuanto aparezca el tótem.
 
