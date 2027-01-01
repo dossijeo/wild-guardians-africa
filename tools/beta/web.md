@@ -1,0 +1,28 @@
+# Beta jugable en WebGPU
+
+La compilación usa PowerShell 7.3 o posterior en Windows x64, las herramientas de Windows del mismo flujo y los recursos creados por su objetivo de CMake `wild-campaign-package`. Mantén las dependencias de Node instaladas con el fichero de bloqueo de la raíz, incluida sharp. Hace falta Python para iniciar la instalación del [SDK de Emscripten](https://emscripten.org/docs/getting_started/downloads.html). El empaquetador usa después el Python del SDK.
+
+Desde la raíz del checkout, con Node, Python, CMake y Ninja en PATH, usa las rutas de la compilación Windows recién generada. En este ejemplo el directorio de compilación se llama build y el SDK de SDL se ha extraído bajo sdk.
+
+```powershell
+./tools/beta/build-web.ps1 `
+    -NativeBuild ./build -Runtime ./build/bin/Release -JsonDir ./build/vendor `
+    -SdlInclude ./sdk/SDL3-3.4.22/x86_64-w64-mingw32/include `
+    -Tools ./sdk/web -Output ./out/web -Jobs 2
+```
+
+`-Output` debe ser nuevo y estar fuera del árbol de recursos. Si no existe `-Tools`, el script instala DXC, Tint y Emscripten 3.1.64 en un directorio dedicado. Para reutilizar un SDK de Windows activado con la misma revisión de emsdk se puede indicar `-Emsdk <ruta>`. El parámetro opcional `-Meshoptimizer <ruta>` apunta al código fuente de meshoptimizer 1.3 utilizado por la compilación nativa.
+
+El script genera WGSL a partir del HLSL del checkout y compila tanto la presentación como el worker de campaña. Aplica la lista de distribución que valida `stage-play.cjs`. Las texturas sin empaquetar y los bancos y mallas se comprimen con Deflate y se comprueba la recuperación byte a byte. El navegador los lee por flujo. Las capas cinematográficas se convierten a WebP de calidad 81 con sus dimensiones originales. Las máscaras del efecto de dibujo se convierten a WebP de calidad 95 y al tamaño del lienzo que las consume, 512 × 288. Las pistas y el vídeo de apertura se copian sin recodificar. Los módulos usan la extensión .js en el ZIP para que el servidor entregue un tipo MIME de JavaScript.
+
+El archivo para itch.io es **Wild-Guardians-Africa-WebGPU.zip**. Lleva index.html en la raíz y rutas relativas. El proceso comprueba los CRC, los [límites de itch.io](https://itch.io/docs/creators/html5) y la presencia de las 60 combinaciones de inicio. Deja el resumen en web.json y la suma SHA-256 junto al ZIP. Los tiempos y el orden del ZIP están fijados para que los mismos bytes de entrada den el mismo archivo. El subdirectorio work contiene las compilaciones intermedias y queda fuera del ZIP. Este paso solo produce archivos locales.
+
+## Comprobación local
+
+Con Edge, WebGPU y la ruta al módulo playwright-core disponible en la variable PLAYWRIGHT_CORE, ejecuta desde la raíz del checkout la prueba de partida y reanudación. Usa un servidor temporal en loopback con soporte de rangos HTTP para el vídeo y la música. También se puede extraer el ZIP en una carpeta vacía y pasar esa ruta como primer argumento.
+
+```powershell
+node ./native/wild-runtime/webgpu/play-test.cjs ./out/web/work/site "$env:PLAYWRIGHT_CORE"
+```
+
+El navegador necesita WebGPU, Web Crypto, WebAssembly SIMD, DecompressionStream y un contexto seguro. Al servir el juego en un directorio distinto, comprueba los tipos MIME de JavaScript y WASM, las respuestas HTTP 206 de los bancos de música, la reproducción del vídeo de apertura y los permisos de guardado de la página embebida.

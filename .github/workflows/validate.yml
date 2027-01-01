@@ -1,9 +1,6 @@
-name: Validate game
+name: Legacy - Validate game
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

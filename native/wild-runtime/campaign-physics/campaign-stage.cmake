@@ -44,6 +44,10 @@ function(wild_campaign_executable target directory authority)
 endfunction()
 
 wild_campaign_executable(wild-campaign-cpp campaign-cpp native)
+option(WILD_WINDOWS_BETA "Use the SDL preference directory for the standalone Windows campaign" OFF)
+if(WILD_WINDOWS_BETA)
+  target_compile_definitions(wild-campaign-cpp PRIVATE WILD_WINDOWS_BETA=1)
+endif()
 
 # The shipping path never depends on a staged comparison engine, even when
 # the same build tree has an opt-in validation host.

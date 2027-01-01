@@ -5,10 +5,18 @@ endif()
 
 if(WILD_VULKAN_RUNTIME)
   set(WILD_SHADER_FORMATS SPIRV)
-  find_program(WILD_SHADERCROSS NAMES shadercross REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+  if(NOT WILD_SPIRV_DXC)
+    find_program(WILD_SHADERCROSS NAMES shadercross REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+  endif()
 elseif(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR OR WILD_OFFLINE_SHADERS)
   set(WILD_SHADER_FORMATS "DXBC;DXIL;SPIRV;MSL;WGSL" CACHE STRING "Offline Wild Renderer targets")
-  find_program(WILD_SHADERCROSS NAMES shadercross REQUIRED)
+  if(WILD_WGSL_DXC AND WILD_SHADER_FORMATS STREQUAL "WGSL")
+    # The standalone web build pins the same DXC as shadercross. No
+    # dependency on an expiring nightly Windows shadercross artifact.
+    set(wgsl_dxc "${WILD_WGSL_DXC}")
+  else()
+    find_program(WILD_SHADERCROSS NAMES shadercross REQUIRED)
+  endif()
   if("WGSL" IN_LIST WILD_SHADER_FORMATS)
     find_program(WILD_TINT NAMES tint REQUIRED)
   endif()
@@ -64,17 +72,34 @@ function(wild_module module source)
       set_property(DIRECTORY APPEND PROPERTY WILD_DXBC_FILES "${blob}")
     endif()
     foreach(format IN LISTS WILD_SHADER_FORMATS)
+      if((wgsl_dxc AND format STREQUAL WGSL) OR (WILD_SPIRV_DXC AND format STREQUAL SPIRV))
+        if(stage STREQUAL vertex)
+          set(profile vs_6_0)
+        elseif(stage STREQUAL compute)
+          set(profile cs_6_0)
+        else()
+          set(profile ps_6_0)
+        endif()
+        set(spirv_args -spirv -fspv-flatten-resource-arrays -fspv-preserve-interface
+                 -T "${profile}" -E "${entry}")
+      endif()
       if(format STREQUAL WGSL)
         # Tint needs only the statically used resources. Keeping unused SDL
         # registers here can alias sampler and texture bindings in WGSL.
+        if(wgsl_dxc)
+          set(compiler "${wgsl_dxc}")
+          set(args ${spirv_args} -Fo "${stem}.web.spv")
+        else()
+          set(compiler "${WILD_SHADERCROSS}")
+          set(args -s HLSL -d SPIRV -c -t "${stage}" -e "${entry}" -o "${stem}.web.spv")
+        endif()
         add_custom_command(OUTPUT "${stem}.wgsl"
           BYPRODUCTS "${stem}.web.spv"
-          COMMAND "${WILD_SHADERCROSS}" "${input}" -s HLSL -d SPIRV -c -t "${stage}"
-                  -e "${entry}" -o "${stem}.web.spv"
+          COMMAND "${compiler}" "${input}" ${args}
           COMMAND "${WILD_TINT}" -f wgsl -o "${stem}.wgsl" "${stem}.web.spv"
           COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${stem}.wgsl" "-DSTAGE=${stage}"
                   -P "${CMAKE_CURRENT_SOURCE_DIR}/check-wgsl.cmake"
-          DEPENDS "${input}" "${WILD_SHADERCROSS}" "${WILD_TINT}"
+          DEPENDS "${input}" "${compiler}" "${WILD_TINT}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/check-wgsl.cmake" VERBATIM)
         list(APPEND products "${stem}.wgsl")
       else()
@@ -83,11 +108,17 @@ function(wild_module module source)
           set(suffix spv)
           set_property(DIRECTORY APPEND PROPERTY WILD_SPIRV_FILES "${stem}.spv")
         endif()
+        if(WILD_SPIRV_DXC AND format STREQUAL SPIRV)
+          # The Vulkan pipelines require the complete SDL binding layout.
+          set(compiler "${WILD_SPIRV_DXC}")
+          set(args ${spirv_args} -fspv-preserve-bindings -Fo "${stem}.spv")
+        else()
+          set(compiler "${WILD_SHADERCROSS}")
+          set(args -s HLSL -d "${format}" -t "${stage}" -e "${entry}" -o "${stem}.${suffix}")
+        endif()
         add_custom_command(OUTPUT "${stem}.${suffix}"
-          COMMAND "${WILD_SHADERCROSS}" "${input}" -s HLSL -d "${format}"
-                  -t "${stage}" -e "${entry}" -o "${stem}.${suffix}"
-          DEPENDS "${input}" "${WILD_SHADERCROSS}" VERBATIM)
-        list(APPEND products "${stem}.${suffix}")
+          COMMAND "${compiler}" "${input}" ${args}
+          DEPENDS "${input}" "${compiler}" VERBATIM)
       endif()
     endforeach()
   endforeach()

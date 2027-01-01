@@ -121,12 +121,12 @@ function addChapterFiles(add, media, parseTimeline) {
 }
 // Keep the synchronous file-list harness independent of ESM on Node 20.
 // The release entry point checks the worker and guardian banks before copying.
-async function stageRelease(graphics, engine, dest, resources, env = process.env) {
+async function stageRelease(graphics, engine, dest, resources, env = process.env, emit) {
   const {verifyReleaseBanks} = await import('../actors/verify-release-banks.mjs');
   const {parseTimeline} = await import('./campaign-cinematic.mjs');
-  return stage(graphics, engine, dest, resources, env, verifyReleaseBanks, parseTimeline);
+  return stage(graphics, engine, dest, resources, env, verifyReleaseBanks, parseTimeline, emit);
 }
-function stage(graphics, engine, dest, resources, env = process.env, verifyReleaseBanks, parseTimeline) {
+function stage(graphics, engine, dest, resources, env = process.env, verifyReleaseBanks, parseTimeline, emit) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
   const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
         worker = fs.realpathSync(env.WILD_NATIVE_WORKER || e),
@@ -172,6 +172,8 @@ function stage(graphics, engine, dest, resources, env = process.env, verifyRelea
     throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
   verifyReleaseBanks?.(id => fs.readFileSync(files.get('actors/' + id + '.wga')));
   fs.mkdirSync(out);
+  // The itch.io writer compresses this exact validated list without a second full copy.
+  if (emit) return emit(files, out);
   for (const [name, source] of files) {
     const target = path.join(out, ...name.split('/'));
     fs.mkdirSync(path.dirname(target), {recursive: true});

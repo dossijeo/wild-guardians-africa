@@ -1,0 +1,90 @@
+name: Native beta for Windows and WebGPU
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/beta-20270101]
+    paths:
+      - '.github/workflows/native-beta.yml'
+  workflow_call:
+    outputs:
+      windows:
+        value: ${{ jobs.windows-web.outputs.windows }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows-web:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    outputs:
+      windows: ${{ steps.desktop.outputs.artifact-id }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Sparse checkout requests blob:none automatically. Exclude the large
+      # reports and authoring originals. Both packages use this exact checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            content/balance
+            content/manifests
+            licenses
+            native
+            public
+            src
+            tests/fixtures
+            tools
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13.3'
+      - name: Build Windows campaign and check the archive
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP wg
+          ./tools/beta/build-windows.ps1 -Work $work -Jobs 3
+          "$work/sdk/cmake/cmake-4.5.2-windows-x86_64/bin" >> $env:GITHUB_PATH
+          "$work/sdk/ninja" >> $env:GITHUB_PATH
+      - id: desktop
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/wg/dist/Wild-Guardians-Africa-Windows-x64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Build WebGPU using the same generated assets
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP wg
+          $web = @{
+            NativeBuild = "$work/build"
+            Runtime = "$work/build/bin/Release"
+            SdlInclude = "$work/sdk/sdl/SDL3-3.4.22/x86_64-w64-mingw32/include"
+            JsonDir = "$work/build/vendor"
+            Meshoptimizer = "$work/build/_deps/meshoptimizer-src"
+            Output = "$work/web"
+            Tools = "$work/sdk/web"
+            Jobs = 2
+          }
+          ./tools/beta/build-web.ps1 @web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/wg/web/Wild-Guardians-Africa-WebGPU.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-beta-checks
+          path: |
+            ${{ runner.temp }}/wg/dist/*.sha256
+            ${{ runner.temp }}/wg/web/*.sha256
+            ${{ runner.temp }}/wg/web/web.json
+          retention-days: 7
+          if-no-files-found: warn

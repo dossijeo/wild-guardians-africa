@@ -13,6 +13,7 @@ const types = {
   '.wav': 'audio/wav',
   '.opus': 'audio/ogg',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.wrs': 'application/octet-stream',
   '.mp4': 'video/mp4'
 };
@@ -50,7 +51,8 @@ function inspect(dir) {
   }
 }
 inspect(root);
-const musicEnabled = fs.readFileSync(files.get('/event-catalog.mjs'), 'utf8').startsWith('export const musicEnabled = true;');
+const ext = files.has('/event-catalog.mjs') ? 'mjs' : 'js';
+const musicEnabled = fs.readFileSync(files.get('/event-catalog.' + ext), 'utf8').startsWith('export const musicEnabled = true;');
 assert.equal([...files.keys()].filter(p => p.startsWith('/music/')).length, musicEnabled ? 44 : 0);
 assert(!fs.readFileSync(files.get('/wild-webgpu.js'), 'utf8').includes('_wildProbe'));
 async function storedSlots({expected, photo = false}) {
@@ -128,8 +130,8 @@ async function run() {
     await peer.route(origin + '/storage', route => route.fulfill({contentType: 'text/html', body: '<title>QA</title>'}));
     await peer.goto(origin + '/storage');
     await peer.addScriptTag({url: '/wild-webgpu.js'});
-    await peer.evaluate(async () => {
-      const {campaignStore} = await import('./campaign-store.mjs');
+    await peer.evaluate(async ext => {
+      const {campaignStore} = await import('./campaign-store.' + ext);
       const module = await createWildGpu();
       const open = indexedDB.open.bind(indexedDB);
       for (const mode of ['abort', 'throw']) {
@@ -154,7 +156,7 @@ async function run() {
         }
       }
       window.peerStore = campaignStore({native: true, module});
-    });
+    }, ext);
     page = await context.newPage();
 
     page.on('console', m => {
@@ -302,7 +304,7 @@ async function run() {
     await wait(() => state.reading === 'basic.introduction');
     assert(!paths.some(p => p.startsWith('/score/')), 'Score requested during opening');
     await page
-        .waitForResponse(r => r.url().endsWith('guardian.wga') || r.url().endsWith('.opus'), {timeout: 3000})
+        .waitForResponse(r => /guardian\.wga(?:\.bin)?$|\.opus$/.test(r.url()), {timeout: 3000})
         .catch(() => {});
     await capture('tutorial');
     assert(paths.some(p => p.endsWith('.opus')), 'Guide voice not requested');

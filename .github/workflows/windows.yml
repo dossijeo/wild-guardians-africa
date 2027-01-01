@@ -1,9 +1,6 @@
-name: Build Windows desktop
+name: Legacy - Build Windows desktop
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

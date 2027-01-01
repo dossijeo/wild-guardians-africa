@@ -8,7 +8,7 @@ if(WILD_ENGINE_DATA)
   endif()
 else()
   set(WILD_BALANCE_JSON "${CMAKE_CURRENT_BINARY_DIR}/generated/balance.json")
-  set(balance_source "${CMAKE_CURRENT_LIST_DIR}/../../..")
+  get_filename_component(balance_source "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
   set(balance_generator "${balance_source}/tools/generate_balance.py")
   set(balance_inputs "${balance_source}/content/balance/balance_confirmado.json"
                      "${balance_source}/content/balance/player_revisions.json")

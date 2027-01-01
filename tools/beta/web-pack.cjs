@@ -1,0 +1,79 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const zlib = require('node:zlib');
+const {stageRelease} = require('../../native/wild-runtime/webgpu/stage-play.cjs');
+const {resources} = require('../../native/wild-runtime/campaign-physics/web-resources.cjs');
+
+// Only these six ES modules load the transformed assets. Keep the loader
+// scoped to each module: no fetch monkey patch, worker shim or service worker.
+const readers = new Set(['play.mjs', 'hud.mjs', 'slot-menu.mjs', 'actor-stream.mjs',
+                         'placement-stream.mjs', 'campaign-cinematic.mjs']);
+
+async function emit(files, dest) {
+  const sharp = require('sharp');
+  sharp.concurrency(1);
+  const manifest = Object.create(null);
+  const seen = new Set();
+  function write(name, data) {
+    const target = path.join(dest, name);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, data, {flag: 'wx'});
+  }
+  for (const [name, source] of files) {
+    let bytes = fs.readFileSync(source);
+    if (!bytes.length) throw Error('Empty web resource ' + name);
+    if (/\.(?:wga|wgf|wgl|wgu|rgba)$/.test(name) ||
+        /^engine\/motion-packs\/.*\.(?:wgm2|wgs1|wgc1|bin)$/.test(name)) {
+      const encoded = zlib.deflateSync(bytes, {level: 6});
+      if (!zlib.inflateSync(encoded).equals(bytes)) throw Error('Deflate mismatch ' + name);
+      manifest[name] = [name + '.bin', bytes.length];
+      write(name + '.bin', encoded);
+    } else if (/^media\/(?:images|guides)\/.*\.png$/.test(name)) {
+      const guide = name.startsWith('media/guides/');
+      const image = sharp(bytes);
+      // This is the exact canvas extent of paperMask in campaign-cinematic.
+      if (guide) image.resize(512, 288, {fit: 'fill'});
+      const webp = await image.webp({quality: guide ? 95 : 81, alphaQuality: 100,
+                                     effort: 4, smartSubsample: true}).toBuffer();
+      const target = name.replace(/\.png$/, '.webp');
+      manifest[name] = [target, 0];
+      write(target, webp);
+    } else if (name.endsWith('.mjs') || name === 'index.html') {
+      // Avoid depending on the host's .mjs MIME mapping, including module workers.
+      let text = bytes.toString('utf8').replace(/\.mjs(?=["'])/g, '.js');
+      if (readers.has(name)) {
+        seen.add(name);
+        text = "import {readAsset as fetch} from './web-assets.js';\n" + text;
+      }
+      write(name.replace(/\.mjs$/, '.js'), text);
+    } else {
+      if (name.endsWith('.wasm') && !WebAssembly.validate(bytes))
+        throw Error('Invalid WebAssembly ' + name);
+      write(name, bytes);
+    }
+  }
+  if (seen.size !== readers.size) throw Error('Missing client asset reader');
+  const helper = fs.readFileSync(path.join(__dirname, 'web-fetch.mjs'), 'utf8');
+  write('web-assets.js', helper + '\nexport const readAsset = resourceReader(' +
+        JSON.stringify(manifest) + ', import.meta.url);\n');
+  return files.size + 1;
+}
+
+module.exports = {emit};
+if (require.main === module) {
+  const [graphics, runtime, worker, dest] = process.argv.slice(2);
+  if (!dest) throw Error('usage: web-pack.cjs graphics runtime native-worker site');
+  stageRelease(graphics, runtime, dest, resources, {
+    WILD_NATIVE_WORKER: worker,
+    WILD_ACTOR_DIR: path.join(runtime, 'world/actors'),
+    WILD_TUTORIAL_DIR: path.join(runtime, 'tutorial')
+  }, (files, out) => {
+    for (const id of ['banga', 'bangaAuthors', 'ga', 'json-license']) {
+      const name = 'licenses/' + id + '.txt', file = path.join(runtime, name);
+      if (!fs.lstatSync(file).isFile()) throw Error('Invalid notice: ' + name);
+      files.set(name, file);
+    }
+    return emit(files, out);
+  }).then(n => console.log('Prepared', n, 'itch.io files'));
+}
