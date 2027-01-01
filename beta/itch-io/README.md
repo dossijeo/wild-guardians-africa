@@ -10,7 +10,7 @@
 
 1. En el panel de itch.io, crea la ficha de **Wild Guardians Africa** o abre su borrador. Mantén el acceso restringido durante las pruebas. Elige el tipo **HTML**.
 2. Descarga **Wild-Guardians-Africa-WebGPU.zip** de la ejecución candidata. Sube ese fichero intacto. Marca que se juega en el navegador. El archivo `index.html` debe estar en la raíz.
-3. Selecciona inicio por clic y habilita pantalla completa. Como punto de partida, usa una ventana de 1280 × 720 y comprueba la adaptación en un escritorio más pequeño. Deja desactivada la opción de compatibilidad móvil hasta probar esa ruta.
+3. Selecciona inicio por clic y habilita pantalla completa. Usa **1280 × 720** como tamaño inicial. Recomiendo reservar **800 × 450 píxeles CSS** o más en horizontal. Si el marco se queda por debajo de ese tamaño, ofrece pantalla completa. En Edge a escala 1, con 640 × 360 la primera intervención del guía se reparte en dos páginas y con 800 × 450 cabe en una. Deja desactivada la opción de compatibilidad móvil hasta probar esa ruta.
 4. Pega la descripción, añade la portada de 630 × 500 y selecciona de tres a cinco capturas de la versión web. Para ofrecer también Windows, sube el instalador como descarga para Windows y mantén ese archivo fuera del contenido HTML.
 5. Guarda como borrador y prueba desde la vista previa de la propia ficha antes de abrir la página al público.
 

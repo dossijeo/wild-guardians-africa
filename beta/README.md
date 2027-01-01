@@ -4,21 +4,32 @@
 
 ## Descargas de la beta
 
-**[v0.2.0-beta.1](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.1)** · [Compilación de los tres destinos](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014) · [Huellas SHA-256](SHA256SUMS)
+**[v0.2.0-beta.2](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.2)** · [Compilación de los tres destinos](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443) · [Huellas SHA-256](SHA256SUMS)
 
 Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions caducan el **31 de enero de 2027**. Las guías, los textos y las imágenes se conservan aquí en el repositorio.
 
 | Descarga | Tamaño | Archivo |
 |---|---:|---|
-| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18378933835) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
-| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18379902286) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
-| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18379537970) | 485,9 MB | `Wild-Guardians-Africa-WebGPU.zip` |
-| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18380218637) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-3.aab` |
-| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084770603/artifacts/18378269471) | 73,3 MB | `Wild-Guardians-Africa-Fichas.zip` |
+| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443/artifacts/18397451001) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
+| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443/artifacts/18397145993) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
+| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443/artifacts/18396684085) | 491,4 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443/artifacts/18397873254) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-4.aab` |
 
-Windows, WebGPU y Android proceden del mismo commit de `main`, [`870252ea7`](https://github.com/dossijeo/wild-guardians-africa/commit/870252ea7c35c28d10a0e43bafbcb1ad15bc2096). Para Google Play usa el **AAB firmado** de la tabla, con código de versión 3. Sube el ZIP de WebGPU intacto a itch.io.
+Los cuatro paquetes del juego proceden del mismo commit de `main`, [`f2d25223e`](https://github.com/dossijeo/wild-guardians-africa/commit/f2d25223e8736af52b0915c8e526bfa92aea7d36). Para Google Play usa el **AAB firmado** con código de versión 4. Para itch.io sube el ZIP de WebGPU intacto.
 
-El [paquete de fichas ampliado](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084770603) reúne 18 capturas, el icono, la portada, el gráfico destacado y los textos. Añade tres capturas web en español a las quince de la primera entrega. La ampliación no cambia el juego.
+## Qué probar en esta revisión
+
+- **Tótem y biblioteca.** La web incluye el menú 3D, los ajustes, los tres laboratorios, las dos galerías y las cinemáticas que hayas desbloqueado.
+- **Jardín interactivo.** Toca la tierra para plantar maíz durante la carga. Puedes volver al menú con **Cancelar**. La luz sigue la hora de la partida.
+- **Tutorial.** Al colocar el centro se conserva la cámara. **Cultivar** abre las ocho semillas. Elige una y coloca varios brotes hasta pulsar **Cancelar** o dejar pasar diez segundos. La voz del guía puede continuar mientras la contratación tapa su tarjeta.
+- **Resolución 3D.** En Windows, Android y web se empieza en **Nativa**. En **Opciones** también puedes elegir **WSR (80 %)**, **Bilineal (75 %)** o **Bilineal (50 %)**. La interfaz mantiene la resolución de salida.
+- **Windows.** El juego empieza en pantalla completa a la resolución del escritorio. Para alternar con ventana pulsa **F** o usa **Opciones → Modo**. Puedes elegir y guardar el tamaño de ventana por separado.
+
+| Resolución 3D | Jardín de carga | Selección de semilla |
+|---|---|---|
+| ![Selector de resolución con Nativa seleccionada](recorrido/resolucion.png) | ![Maíz y barra de carga en WebGPU](recorrido/jardin.png) | ![Ocho semillas durante el tutorial](recorrido/semillas.png) |
+
+La carpeta de publicación reúne los textos, 18 capturas de tienda, el icono, la portada, el gráfico destacado y las invitaciones. Las tres imágenes de este recorrido son para la guía.
 
 ## Guías de publicación
 
@@ -36,4 +47,4 @@ La publicación en las tiendas y la apertura de la prueba cerrada quedan en mano
 
 - **Windows.** El instalador es por usuario. El editor todavía no dispone de firma Authenticode en esta compilación. Puede aparecer una advertencia de reputación al descargar.
 - **Web.** Hace falta WebGPU. La reanudación depende del almacenamiento del navegador. La prueba local del ZIP no sustituye a la comprobación en la página de itch.io.
-- **Android.** La primera apertura de contenido puede requerir red. El porcentaje de rendimiento que figura en la opción de resolución procede del Zenfone 9. En Pixel 10a medimos mejoras inferiores. El rendimiento varía según escena, carga y temperatura.
+- **Android.** La primera apertura de contenido puede requerir red. Las mejoras medidas con WSR en el Pixel 10a y el Zenfone 9 fueron diferentes. El rendimiento varía según escena, carga y temperatura.

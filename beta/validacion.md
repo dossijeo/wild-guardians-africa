@@ -4,9 +4,21 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
-## Candidata v0.2.0-beta.1
+## Candidata v0.2.0-beta.2
 
-La [ejecución manual de GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014) usó la revisión [`870252ea7`](https://github.com/dossijeo/wild-guardians-africa/commit/870252ea7c35c28d10a0e43bafbcb1ad15bc2096) en los tres destinos. Las [huellas de las descargas](SHA256SUMS) corresponden a los archivos enlazados desde el [índice](README.md). La entrega de fichas ampliada procede de una ejecución independiente de documentación.
+[GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53126851443) generó Windows, WebGPU y Android desde [`f2d25223e`](https://github.com/dossijeo/wild-guardians-africa/commit/f2d25223e8736af52b0915c8e526bfa92aea7d36). Se descargaron las cuatro entregas y se compararon sus huellas SHA-256 con los valores que publicó Actions.
+
+**Componentes comunes.** El menú toma de `WildMenu` los destinos, el estado, los textos y los botones. El controlador del jardín comparte la interacción, el crecimiento y la transición a la partida. Se conservan los tiempos de carga de escritorio y el fondo de Android. Los laboratorios comparten el catálogo, las reglas de crecimiento y los umbrales de derrumbe. Las órdenes gráficas, los gestos específicos de cada visor, los archivos y la presentación de vídeo siguen dependiendo de la plataforma.
+
+**Windows.** En una prueba local de Direct3D 12 con perfil temporal, la primera ejecución abrió a pantalla completa en un escritorio de 3840 × 2160. La ventana de 960 × 540 se conservó tras alternar y reiniciar el proceso. Se dibujó la misma escena a los cuatro niveles de resolución 3D. Al volver a Nativa se recuperó exactamente la imagen de referencia. Pasaron las pruebas del menú, el jardín, los controles y los tres laboratorios en español e inglés. El ZIP descargado superó seis recorridos en Direct3D 12 con un perfil temporal, incluido el salto de la introducción y dos reaperturas de cosecha. El instalador conserva el icono de la aplicación. Sigue sin firma Authenticode.
+
+**WebGPU.** El ZIP contiene 759 archivos y 498.936.901 bytes descomprimidos. En Edge se abrieron y cerraron dos sesiones del paquete extraído con vídeo, audio y reanudación. En Edge con emulación táctil de 844 × 390 y densidad 2 el mundo y el jardín usaron 1688 × 780 en Nativa. El mundo en WSR usó 1350 × 624 y los filtros bilineales usaron 1266 × 585 y 844 × 390. La interfaz conservó los 1688 × 780. Los cuatro modos conservaron su selección al recargar la página. Se pudo sembrar un quinto maíz y cancelar. Se verificaron los tres laboratorios, las galerías, la selección de girasol y dos siembras que dejaron 664 monedas tras comprar el centro con 1.500 iniciales. La contratación no repite el texto de la tarjeta del guía. Quedan pendientes el navegador móvil físico y el marco de itch.io.
+
+**Android.** Se comprobó la firma de subida del AAB de código 4 y se validó su estructura con bundletool. Las cifras del Pixel que siguen corresponden a versiones anteriores. Falta probar esta entrega en un teléfono y desde el canal de Google Play.
+
+## Historial de v0.2.0-beta.1
+
+La [ejecución manual de GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014) usó la revisión [`870252ea7`](https://github.com/dossijeo/wild-guardians-africa/commit/870252ea7c35c28d10a0e43bafbcb1ad15bc2096) en los tres destinos. La entrega de fichas ampliada procede de una ejecución independiente de documentación.
 
 ### Windows x64
 
