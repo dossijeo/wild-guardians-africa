@@ -215,12 +215,13 @@ class WorldControls {
     // simulation speed. A rejected pick does not restart this interval.
     Uint64 lastSowing = 0;
     bool finishSowing(Uint64 now) {
-        if (!lastSowing || !live.initialPreparation || live.busy || modal() || live.paused ||
+        if (!lastSowing || live.busy || modal() || live.paused ||
             mouse || touchCount() || livePointer || groundGesture || !action.empty())
             return false;
-        if (tool && (tool != 2 || now - lastSowing < 10000)) return false;
+        if (tool && (tool != 2 || now < lastSowing || now - lastSowing < 10000)) return false;
         if (tool == 2) choose(19);
         lastSowing = 0;
+        if (!live.initialPreparation) return false;
         action = "openInitialHiring";
         return true;
     }
@@ -581,9 +582,7 @@ class WorldControls {
         if (!world || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(world->heightAt(x,z))) return;
         homeX = x;
         homeZ = z;
-        if (cameraFocus.moving() || tool || modal() || live.raid) return;
-        eventFrame.begin(camera,x,z,width,height,3.8f,4.5f,false);
-        if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
+        // Register the destination of Home without moving a camera the player just aimed.
     }
     void focusRaid(bool requested = false) {
         const auto *b = threat();
@@ -1229,6 +1228,10 @@ class WorldControls {
         if (id >= 40 && id < 48) {
             crop = id - 40;
             tool = 2;
+#ifndef __EMSCRIPTEN__
+            // Web uses the browser clock, including while simulation is suspended.
+            if (!live.initialPreparation) lastSowing = std::max<Uint64>(1, SDL_GetTicks());
+#endif
             page = 0;
             showFocus = false;
             feedback.clear();
@@ -1517,7 +1520,7 @@ class WorldControls {
         if (tool == 1 && !live.canCenter)
             return false;
         action = tool == 1 ? "center" : "plant";
-        if (tool != 2 || !live.initialPreparation) tool = 0;
+        if (tool != 2) tool = 0;
         pointerAim = false;
         return true;
     }
@@ -2085,7 +2088,7 @@ class WorldControls {
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             } else if (i.id == 19 || i.id == 20)
                 actions.drawPlacementButton(ui, {r.x, r.y, r.w, r.h}, i.id == 20, tool, english,
-                                            showFocus && liveFocus == i.id, false, tool == 2 && lastSowing);
+                                            showFocus && liveFocus == i.id, false, tool == 2 && live.initialPreparation && lastSowing);
             else if (i.id == 22) {
                 const float s = r.w/232;
                 r.y += (r.h-68*s)*.5f;

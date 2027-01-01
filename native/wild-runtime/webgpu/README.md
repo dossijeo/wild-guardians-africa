@@ -12,7 +12,9 @@ Los cambios de iluminación, deformación o color se hacen en [shaders](../shade
 
 ## Portada jugable
 
-`play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y sonido de la apertura, el tutorial y los eventos de partida. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML muestra el vídeo inicial, su botón de salto y los avisos de carga o error.
+El ZIP de la beta incorpora el santuario, el tótem, ajustes, biblioteca y jardín de carga. El laboratorio de cultivos lee las mismas 40 etapas y 32 transiciones de la campaña. El navegador usa la densidad de la pantalla hasta 8 294 400 píxeles de superficie. Se puede reducir en Opciones. WSR sigue siendo específico de Android.
+
+Al abrir la versión de desarrollo sin empaquetar, `play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y sonido de la apertura, el tutorial y los eventos de partida. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML muestra el vídeo inicial, su botón de salto y los avisos de carga o error.
 
 Al abrir la portada solo se solicita su atlas, además del programa. La textura del selector se libera al salir de la selección. Al entrar en una partida se libera la portada y se prepara el HUD con el cielo. Volver tras la confirmación cierra el Worker, el audio y los recursos de la escena. El siguiente menú reutiliza el dispositivo WebGPU y la instancia WASM. El guardado en Continuar es explícito.
 

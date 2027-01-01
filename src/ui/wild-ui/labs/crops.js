@@ -597,14 +597,16 @@ export async function createLab({
         return value;
       });
     };
+    const pack = assetUrl.cropPages?.();
     roster = createWebGpuCropRoster({
       scene,
       state,
       renderer,
       sampleGroundHeight: () => 0,
       confirmedClock: { node: windClock },
-      loadCropModel: (descriptor, abortSignal) => glb(descriptor.url, abortSignal),
-      loadBridgeData: bridgeLoader,
+      catalogueURL: assetUrl('/content/models.json'),
+      loadCropModel: (descriptor, abortSignal) => pack ? pack.stages(abortSignal) : glb(descriptor.url, abortSignal),
+      loadBridgeData: pack ? pack.bridges : bridgeLoader,
       onError: () => tell('No se pudo cargar un cultivo.', 'Could not load a crop.')
     });
     signal.throwIfAborted();

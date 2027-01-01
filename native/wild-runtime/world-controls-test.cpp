@@ -852,7 +852,11 @@ int main() {
     c.event(ground);
     ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
     c.event(ground);
-    check(c.action == "plant", "plant ground pick");
+    check(c.action == "plant" && c.guideTool()=="plant", "retain seed after planting");
+    c.action.clear();
+    c.lastSowing = 5000;
+    check(!c.finishSowing(14999) && c.guideTool()=="plant", "normal sowing remains armed");
+    check(!c.finishSowing(15000) && c.guideTool().empty() && c.action.empty(), "normal timeout without hiring");
     c.action.clear();
     c.live.initialPreparation = true;
     c.lastSowing = 5000;
@@ -1967,8 +1971,10 @@ int main() {
         raid.focusRaid();
         check(raid.camera.x==2 && raid.camera.z==3,"reduced motion alert");
         raid.camera.distance=4;
+        const auto beforeHouse = raid.camera;
         raid.focusVillage(5,-4);
-        check(raid.camera.x==5 && raid.camera.distance>4,"center includes roof");
+        check(raid.camera.x==beforeHouse.x && raid.camera.z==beforeHouse.z &&
+              raid.camera.distance==beforeHouse.distance, "center registration keeps the camera");
         raid.recenter();
         check(raid.camera.x==5 && raid.camera.z==-4,"new center becomes home");
     }

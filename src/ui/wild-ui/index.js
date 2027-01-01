@@ -61,7 +61,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  }
  function refresh(focus,transition=false){
   if(stopped()||suspended||!view)return;
-  const quality=Math.min(window.devicePixelRatio||1,{low:1,balanced:1.5,high:2}[menu.style.quality]??1.5);
+  const quality=Math.min(window.devicePixelRatio||1,Math.sqrt(8294400/Math.max(1,canvas.clientWidth*canvas.clientHeight)),{low:1,balanced:1.5,high:actions.route?4:2}[menu.style.quality]??1.5);
   if(renderer.getPixelRatio()!==quality)renderer.setPixelRatio(quality);
   items=menu.layout(view);
   if(alert){
@@ -153,6 +153,10 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
    suspended=false;if(home)menu.back();resume();canvas.focus({preventScroll:true});
   };
   if(key==='cinema'){
+   if(actions.cinema){
+    void actions.cinema(detail.act).catch(e=>{console.warn(e);detail.failed();}).finally(()=>close());
+    return;
+   }
    viewer=new WildCinema({renderer,reduced:menu.style.reduced,exitLabel:language.getLanguage()==='es'?'Volver a la galería':'Back to gallery',
     voiceVolume:()=>settings.sfx,onError(error){console.error('Wild UI playback',error.stack??error);detail.failed();},onClosed:close});
    void viewer.play(detail.act,{manifest:detail.manifest});

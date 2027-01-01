@@ -14,7 +14,7 @@ function save(store,key,data){
 }
 
 export function createMenu({selector,settings,storage,actions,language,refresh,now=()=>performance.now(),reduced=false}){
- const defaults={sun:.24,glow:.95,firePower:1.15,fireflies:true,reduced,quality:'balanced'};
+ const defaults={sun:.24,glow:.95,firePower:1.15,fireflies:true,reduced,quality:actions.route?'high':'balanced'};
  const style={...defaults,...read(storage,musicKey)};
  let gallery=null,request=null;
  const previous=read(storage,choiceKey);
@@ -80,6 +80,7 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
  }
  function open(id){
   section=id;
+  if((id==='continue'||id==='new')&&actions.route)return actions.route(id);
   if(id==='continue'||id==='new')actions.prepare();
   if(id==='continue'){slots=[];page=0;go(id);void list(false);}
   else if(id==='new')go('biome',biome.id);
@@ -177,8 +178,14 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
     btn('reset',t('Restablecer valores'),()=>{Object.assign(style,defaults);save(storage,musicKey,style);refresh();})
    ]:[
     btn('language',t('Idioma')+'   ·   '+(en()?'English':'Español'),()=>language.setLanguage(en()?'es':'en')),
-    range('sfx','Sonidos'),range('music','Música'),cycle('quality','Calidad del juego',qualities),
-    cycle('resolution','Resolución del mundo',WORLD_RESOLUTIONS),
+    ...(actions.fields ? [
+      btn('voice',t('Sonidos')+'   ·   '+yes(settings.sound),()=>change('sound',!settings.sound)),
+      btn('fields',say('Microeventos','Field events'),actions.fields),
+      btn('density',say('Resolución','Resolution')+'   ·   '+(settings.economy?say('Ahorro','Low'):say('Nativa','Native')),()=>change('economy',!settings.economy))
+    ] : [
+      range('sfx','Sonidos'),range('music','Música'),cycle('quality','Calidad del juego',qualities),
+      cycle('resolution','Resolución del mundo',WORLD_RESOLUTIONS)
+    ]),
     btn('sound',t('Música del menú')+'   ·   '+yes(music),toggleMusic),
     btn('light',t('La luz del santuario.'),()=>go('light'))
    ];

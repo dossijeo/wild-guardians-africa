@@ -119,6 +119,19 @@ check(ended.length === 1 && ended[0] === en.id && !voice.observe(), 'natural end
 voice.publish(
     {hiring: true, tutorial: {presentation: state(es).tutorial.presentation, hiringNarration: null}});
 check(voice.observe() === null, 'hiring');
+for (const language of ['es','en']) {
+  const hire = index.records.find(r=>r.id==='basic.hiring' && r.language===language);
+  check(hire, 'hiring language');
+  const overlay = {hiring:true, tutorial:{presentation:null, hiringNarration:state(hire).tutorial.presentation}};
+  voice.publish(overlay, language==='en');
+  await voice.settle();
+  check(voice.observe()?.voiceId===hire.voiceId, 'audio over hiring');
+  const count=sources.length;
+  voice.publish(overlay, language==='en');
+  await voice.settle();
+  check(sources.length===count, 'crew selection must not restart narration');
+}
+voice.publish(null);
 const resumed = state(es), fetched = calls.length;
 resumed.tutorial.presentation.narrate = false;
 voice.publish(resumed);

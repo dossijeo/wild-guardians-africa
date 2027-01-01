@@ -11,9 +11,9 @@ class TutorialHud {
     TutorialPresentation presentation_;
     TutorialPanel panel_{presentation_};
     bool drawn_ = false, hiring_ = false, english_ = false;
-    WorldControls staff_;
+    WorldControls staff_, seeds_;
+    bool choosing_ = false;
     Campaign view_;
-    std::string instruction_;
     int tool_ = 0;
     bool pointing_ = false, suggested_ = false, rejected_ = false;
     std::optional<HudActions> column_;
@@ -33,6 +33,18 @@ class TutorialHud {
         // The guided web HUD has no playback dock.
         return panel_.prepare(w, h, 0, obscured || hiring_);
     }
+    int seeds(int command) {
+        if (command == 0) { choosing_ = false; return 0; }
+        if (command == 1) {
+            if (hiring_ || visible() || tool_ != 2) return 0;
+            seeds_.live.active = true;
+            seeds_.sessionInput(view_,14,0,0,[](float&,float&){ return false; });
+            choosing_ = true;
+            return 1;
+        }
+        return choosing_ ? seeds_.sessionKey(command-1) : -1;
+    }
+    bool choosing() const { return choosing_; }
     bool apply(const nlohmann::json &state, bool english) {
         try {
             goal.reset();
@@ -44,6 +56,11 @@ class TutorialHud {
             }
             hiring_ = hiring;
             english_ = english;
+            if (state.contains("hud") && state.at("hud").contains("defense")) {
+                const auto &defense = state.at("hud").at("defense");
+                if (defense.contains("seedPrices"))
+                    seeds_.live.seedPrices = defense.at("seedPrices").get<std::array<int,8>>();
+            }
             if (!state.is_object())
                 return false;
             if (!state.contains("tutorial")) {
@@ -69,8 +86,8 @@ class TutorialHud {
                     staff_.live.youngWage = wages.at(0).get<int>();
                     staff_.live.olderWage = wages.at(1).get<int>();
                 }
-                instruction_ = p.is_null() ? std::string() : p.at("text").get<std::string>();
-                return instruction_.size() <= 65536;
+                // Hiring narration is audio only. Its text belongs exclusively to the tutorial.
+                return true;
             }
             if (p.is_null()) {
                 if (!state.at("hiring").get<bool>() && state.contains("guide")) {
@@ -125,11 +142,16 @@ class TutorialHud {
             drawn_ = w >= 320 && h >= 240;
             view_.money = money;
             if (drawn_)
-                staff_.drawHiringPanel(ui, view_, english_, w, h, instruction_);
+                staff_.drawHiringPanel(ui, view_, english_, w, h, {});
             return;
         }
         drawn_ = false;
         column_.reset();
+        if (choosing_ && !visible() && w >= 320 && h >= 240) {
+            view_.money = money;
+            seeds_.drawSessionHud(ui,view_,english_,w,h,WorldCamera{});
+            return;
+        }
         if (tool_ && !visible() && w >= 320 && h >= 240)
             drawTools(ui, w, h);
     }
@@ -139,6 +161,7 @@ class TutorialHud {
         panel_.draw(ui);
     }
     int hit(float x, float y) const {
+        if (choosing_) return seeds_.sessionHit(x,y);
         if (hiring_ && drawn_)
             return std::max(0, staff_.hiringHit(x, y));
         if (column_ && tool_ && !visible() && !hiring_) {

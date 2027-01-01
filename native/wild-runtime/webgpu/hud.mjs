@@ -359,6 +359,12 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (submit === -1) return 'back';
       if (submit === 1) return [0,1,2,3].map(i=>module._wildHireCount(i));
     },
+    seedPicker(command) {
+      if (closed) return 0;
+      const result = module._wildSeeds(command);
+      refresh();
+      return result;
+    },
     placement(tool, active, suggested, rejected) {
       if (closed) return;
       module._wildPlacementControls(tool === 'center' ? 1 : tool === 'plant' ? 2 : 0,

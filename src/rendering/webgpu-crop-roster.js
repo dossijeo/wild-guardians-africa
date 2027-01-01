@@ -30,7 +30,7 @@ let nextCropResourceOwner=0;
 
 // Consumes state reconciled by Wild Engine's presentation stream, never ticks
 // the simulation. Original crop meshes/textures are shared by stage batches.
-export function createWebGpuCropRoster({scene,state,residency,sampleGroundHeight=null,renderer,camera=null,pipelineAdmission=null,resourceRegistry=null,loadCropModel=null,loadBridgeData=null,characterData=null,confirmedClock=null,decorateMaterial=null,onError=()=>{},enableProvisional=false,onSelectableChange=null,onMetadataReady=()=>{},blessingVisibleAt=null,blessingWoundAt=null}={}){
+export function createWebGpuCropRoster({scene,state,residency,sampleGroundHeight=null,renderer,camera=null,pipelineAdmission=null,resourceRegistry=null,catalogueURL=null,loadCropModel=null,loadBridgeData=null,characterData=null,confirmedClock=null,decorateMaterial=null,onError=()=>{},enableProvisional=false,onSelectableChange=null,onMetadataReady=()=>{},blessingVisibleAt=null,blessingWoundAt=null}={}){
  if(camera!==null&&!camera?.isCamera||blessingVisibleAt!==null&&typeof blessingVisibleAt!=='function'||blessingWoundAt!==null&&typeof blessingWoundAt!=='function')throw TypeError('Invalid crop frame or blessing options');
  if(sampleGroundHeight!==null&&typeof sampleGroundHeight!=='function')throw TypeError('Invalid crop ground sampler');
  if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||!scene?.isScene||!state||(!residency&&!sampleGroundHeight)||!renderer?.backend?.isWebGPUBackend||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||loadCropModel!==null&&typeof loadCropModel!=='function'||loadBridgeData!==null&&typeof loadBridgeData!=='function'||typeof onError!=='function'||onSelectableChange!==null&&typeof onSelectableChange!=='function')throw TypeError('Invalid crop roster');
@@ -212,7 +212,7 @@ export function createWebGpuCropRoster({scene,state,residency,sampleGroundHeight
    retire(){if(!active||!finalized)return false;for(const result of results)result.retire();active=false;for(const result of results)result.notify?.();return true;},cancel};
  }
  async function load(){
-  let response;try{response=await fetch(assetUrl('/content/models.json'),{signal:abort.signal});}catch(error){if(!abort.signal.aborted&&error instanceof TypeError)error.cropRetryable=true;throw error;}if(!response.ok){const error=Error('Crop catalogue unavailable');error.cropRetryable=response.status===408||response.status===429||response.status>=500;throw error;}const catalogue=await response.json(),descriptor=catalogue.find(item=>item.source?.includes('Cultivos'));if(!descriptor)throw Error('Original crop model unavailable');
+  let response;try{response=await fetch(catalogueURL??assetUrl('/content/models.json'),{signal:abort.signal});}catch(error){if(!abort.signal.aborted&&error instanceof TypeError)error.cropRetryable=true;throw error;}if(!response.ok){const error=Error('Crop catalogue unavailable');error.cropRetryable=response.status===408||response.status===429||response.status>=500;throw error;}const catalogue=await response.json(),descriptor=catalogue.find(item=>item.source?.includes('Cultivos'));if(!descriptor)throw Error('Original crop model unavailable');
   let gltf,prepared=null;
   if(!loadCropModel&&usesWorldTextures(renderer)){
    gltf=await loadWorldGlb('crops',renderer,{model:descriptor.url,manager,signal:abort.signal,characterData});

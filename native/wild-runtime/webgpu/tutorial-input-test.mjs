@@ -905,3 +905,39 @@ test('charge only the automatic wait at real time on raid entry', async () => {
     }
   } finally { globalThis.document=previous; globalThis.performance=time; }
 });
+
+test('guided sowing waits for seed selection and repeats the chosen species until done', async () => {
+  const f = fixture(), key = key => f.win.emit('keydown', {key}), picker = [];
+  f.hud.seedPicker = command => { picker.push(command); return command; };
+  const base = {day: 1, center: true, hiring: false, initialPreparation: true, placed: {plants: []},
+                tutorial: {presentation: null}};
+  const guide = {toolKind: 'plant', target: {target: 'plant-site', position:[10,0,5]}};
+  f.input.publish(base);
+  key('c');
+  key('Escape');
+  assert.deepEqual(picker, [1,0]);
+  assert.deepEqual(f.sends, []);
+  key('c');
+  key('6');
+  assert.deepEqual(f.sends, [{action:'tutorialGuide',toolKind:'plant'}]);
+  f.resolve();
+  await tick();
+  f.input.publish({...base, guide});
+  key('Enter');
+  assert.deepEqual(f.sends[1], {action:'plant',crop:5,x:10,z:5,keepPlanting:true});
+  f.resolve();
+  await tick();
+  f.input.publish({...base,placed:{plants:[{}]}});
+  f.hud.guideHit = () => 6;
+  f.hud.groundPick = () => ({x:14,z:5});
+  const pointer = {pointerId:1,button:0,clientX:150,clientY:120,isPrimary:true};
+  f.canvas.emit('pointerdown',pointer);
+  f.canvas.emit('pointerup',pointer);
+  assert.deepEqual(f.sends[2], {action:'plant',crop:5,x:14,z:5,keepPlanting:true});
+  f.resolve();
+  await tick();
+  f.input.publish({...base,placed:{plants:[{},{}]}});
+  key('Escape');
+  assert.deepEqual(f.sends[3], {action:'openInitialHiring'});
+  f.input.close();
+});

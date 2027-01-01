@@ -2,7 +2,7 @@
 export function guidedTool(state) {
   return state?.tutorial && !state.workers && !state.tutorial.presentation && state.hiring === false &&
       typeof state.center === 'boolean' && Array.isArray(state.placed?.plants) &&
-      !state.placed.plants.length && state.day === 1 ? (state.center ? 'plant' : 'center') : null;
+      (!state.placed.plants.length || state.initialPreparation) && state.day === 1 ? (state.center ? 'plant' : 'center') : null;
 }
 
 // send resolves only after the confirmed reply has been presented by the host.
@@ -11,8 +11,40 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   const keyboard = canvas.ownerDocument?.defaultView ?? globalThis;
   const previousTouch = canvas.style?.touchAction;
   if (canvas.style && hud.camera) canvas.style.touchAction = 'none';
-  const canMove = () => !closed && !pending && !current && !hud.panelOpen?.() && !!hud.camera;
+  const canMove = () => !closed && !pending && !current && !choosing && !hud.panelOpen?.() && !!hud.camera;
   let tool = null, site = null, active = false;
+  let crop = null, choosing = false, initial = false, sown = false, sowTimer;
+  function stopTimer() {
+    clearTimeout(sowTimer);
+    sowTimer = undefined;
+  }
+  function finishSowing() {
+    if (closed) return;
+    if (held || pending || choosing || current || playback?.paused || playback?.busy ||
+        hud.panelOpen?.() || canvas.ownerDocument?.hidden) {
+      sowTimer = setTimeout(finishSowing, 250);
+      return;
+    }
+    stopTimer();
+    if (tool === 'plant') {
+      if (sown) place(5);
+    } else if (playback?.active) {
+      if (hud.targeting?.()) panel(19);
+      else if (initial && sown) panel(19);
+    }
+  }
+  function armTimer() {
+    stopTimer();
+    sowTimer = setTimeout(finishSowing, 10000);
+  }
+  function pick(id) {
+    if (!choosing || (id !== 81 && !(id >= 40 && id < 48))) return;
+    choosing = false;
+    hud.seedPicker(0);
+    if (id === 81) return;
+    crop = id - 40;
+    submit({action: 'tutorialGuide', toolKind: 'plant'});
+  }
   function showTool(rejected = false) {
     releasePointer();
     hud.placement?.(tool, active, !!site, rejected);
@@ -24,9 +56,17 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       // Let the current reach finish before accepting another focus request.
       const weight = active && site ? hud.guideFlight?.() : -1;
       if (weight >= 0 && weight < 1000) return;
+      if (tool === 'plant' && hud.seedPicker) {
+        releasePointer();
+        choosing = !!hud.seedPicker(1);
+        return;
+      }
       return submit({action: 'tutorialGuide', toolKind: tool});
     }
+    if (choosing) return pick(kind);
     if (kind === 5) {
+      stopTimer();
+      if (initial && sown) return submit({action: 'openInitialHiring'});
       site = null;
       active = false;
       showTool();
@@ -36,7 +76,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (!active) return;
     if (kind === 4 && site) point = {x: site[0], z: site[2]};
     if (Number.isFinite(point?.x) && Number.isFinite(point?.z))
-      submit({action: tool, x: point.x, z: point.z, ...(tool === 'plant' ? {crop: 0} : {})});
+      submit({action: tool, x: point.x, z: point.z, ...(tool === 'plant' ? {crop: crop ?? 0, ...(initial ? {keepPlanting: true} : {})} : {})});
   }
   let current = null, pending = false, closed = false, held = null;
   function fieldPointer(phase, e) {
@@ -79,6 +119,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (!(x >= 0 && y >= 0 && x < canvas.width && y < canvas.height)) return 0;
     if (pick) return hud.groundPick?.(x, y, canvas.width, canvas.height);
     const v = hud.guideHit(x, y);
+    if (choosing) return v === 81 || (v >= 40 && v < 48) ? v : 0;
     if (!current && playback?.active) return v;
     if (!current) return tool && (active ? v === 4 || v === 5 || v === 6 : v === 3) ? v : 0;
     if (current?.hiring && hud.hireLeaving?.()) return v === 82 || v === 83 ? v : 0;
@@ -124,9 +165,15 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     releasePointer();
     if (id === 11 || id === 12) return playback.control(id);
     const r = event && canvas.getBoundingClientRect();
-    const command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : canvas.width / 2,
+    let command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : canvas.width / 2,
                                     r ? (event.clientY - r.top) * canvas.height / r.height : canvas.height / 2);
     playback.setPanel(hud.panelOpen());
+    if (id >= 40 && id < 48 && hud.targeting?.()) armTimer();
+    if (!command && (id === 19 || id === 0) && !hud.targeting?.() && !hud.panelOpen()) {
+      stopTimer();
+      if (initial && sown) command = {action: 'openInitialHiring'};
+    }
+    if (command?.action === 'plant' && initial) command.keepPlanting = true;
     if (!command) return;
     if (command.action === 'back') {
       playback.close();
@@ -140,6 +187,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     pending = true;
     playback.issue(command).then(reply => {
       if (closed || !reply || reply.note) return;
+      if (command.action === 'plant' && hud.targeting?.()) armTimer();
       if (command.action === 'extra') {
         hud.extraAccepted();
         playback.setPanel(hud.panelOpen());
@@ -176,6 +224,14 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
     if (!current) {
       const k = e.key.toLowerCase();
+      if (choosing) {
+        e.preventDefault();
+        if (k === 'escape') pick(81);
+        else if (/^[1-8]$/.test(k)) pick(39 + Number(k));
+        else if (k === 'tab' || k === 'enter' || k === ' ')
+          pick(hud.seedPicker(k === 'tab' ? (e.shiftKey ? 3 : 2) : 4));
+        return;
+      }
       if ((k==='enter'||k===' '||k==='spacebar') && playback?.active && !padHeld &&
           !fieldKey && hud.fieldConfirm?.(true)) {
         fieldKey=e.key;
@@ -345,6 +401,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (current) return activate(previous.kind, previous.key);
     if (previous.kind === 11 || previous.kind === 12) return playback?.control(previous.kind);
     if (Math.hypot(previous.x - e.clientX, previous.y - e.clientY) > 10) return;
+    if (choosing) return pick(previous.kind);
     if (playback?.active && hud.panelInput) return panel(previous.kind, e);
     place(previous.kind, previous.kind === 6 ? hit(e, true) : null);
   }
@@ -377,7 +434,17 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (keyOf(next) !== keyOf(current)) releasePointer();
       current = next;
       const prior = tool;
+      initial = state.initialPreparation === true && !state.hiring;
+      const prepared = initial && state.placed?.plants?.length > 0;
+      if (prepared && (!sown || state.placed.plants.length > sown)) armTimer();
+      if (initial && !prepared && sown || state.hiring) stopTimer();
+      sown = prepared ? state.placed.plants.length : 0;
       tool = guidedTool(state);
+      if (tool !== 'plant') {
+        if (choosing) hud.seedPicker(0);
+        choosing = false;
+        crop = null;
+      }
       const goal = state?.guide, p = goal?.target?.position;
       // A manual dismissal suppresses the hint, but leaves the tool selectable.
       const wasActive = active;
@@ -393,6 +460,8 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (closed) return;
       closed = true;
       hud.onGuideEnd?.(null);
+      stopTimer();
+      if (choosing) hud.seedPicker(0);
       if (tool) hud.placement?.(null, false, false, false);
       current = null;
       releasePointer();

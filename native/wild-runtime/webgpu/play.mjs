@@ -90,7 +90,8 @@ function announce(view, text = '') {
   status.textContent = text;
 }
 function viewport() {
-  const scale = Math.min(1, 8192 / Math.max(innerWidth, innerHeight));
+  const scale = Math.min(stored.economy ? 1 : window.devicePixelRatio || 1, 8192 / Math.max(innerWidth, innerHeight),
+                         Math.sqrt(8294400 / Math.max(1, innerWidth * innerHeight)));
   return [Math.max(128, Math.round(innerWidth * scale)), Math.max(64, Math.round(innerHeight * scale))];
 }
 
@@ -118,15 +119,24 @@ async function play() {
       active.resize(w, h);
     });
   };
-  let movie;
+  let movie, garden;
   function loading() {
     announce('loading', tr('Preparando el mundo…', 'Preparing the world…'));
+    if (document.documentElement.hasAttribute('data-sanctuary')) {
+      const current = garden = import('./sanctuary.js').then(api => {
+        if (stopped || garden !== current) return;
+        announce('garden');
+        return api.garden(english);
+      }).catch(e => console.warn('Garden unavailable', e));
+    }
   }
   function onStart() {
     announce('movie');
     movie = opening({english, sound, signal, waiting: loading});
   }
   function cancelMovie() {
+    garden?.then(g => g?.close());
+    garden = null;
     movie?.close();
     movie = null;
   }
@@ -169,6 +179,27 @@ async function play() {
     return result;
   }
 
+  async function home(common, message) {
+    if (document.documentElement.hasAttribute('data-sanctuary')) {
+      try {
+        const {sanctuary} = await import('./sanctuary.js');
+        return await sanctuary({
+          signal, store, english, settings: {sound, economy: !!stored.economy},
+          fields: () => fieldOpen.click(),
+          save(en, options) {
+            stored.economy = options.economy;
+            preferences(en, options.sound);
+          },
+          ready: () => announce('home', message)
+        });
+      } catch (error) {
+        if (signal.aborted) return;
+        console.warn('Sanctuary unavailable', error);
+      }
+    }
+    return select(homeMenu(common), 'home', message);
+  }
+
   async function choose(message) {
     const res = await fetch(new URL('./home.wgu', import.meta.url), {signal});
     if (!res.ok) throw Error('Home atlas HTTP ' + res.status);
@@ -184,8 +215,9 @@ async function play() {
       // A rejected save belongs back in the slot selector. Consume the
       // message once so Back still exits the selector on the next iteration.
       const slotError = resume && message ? message : '';
-      const action = slotError ? 'continue' : await select(homeMenu(common), 'home', message);
+      const action = slotError ? 'continue' : await home(common, message);
       if (!action || stopped) return;
+      [canvas.width, canvas.height] = viewport();
       resume = action === 'continue';
       message = '';
       announce('loading', tr('Preparando…', 'Getting ready…'));
@@ -230,6 +262,7 @@ async function play() {
     try {
       async function enterWorld(state) {
         await movie.finished;
+        await (await garden)?.finish();
         if (stopped) return;
         announce('reveal');
         await hud.reveal(state, canvas, matchMedia('(prefers-reduced-motion: reduce)').matches, movie.fade);
@@ -237,6 +270,7 @@ async function play() {
         if (!stopped) canvas.focus({preventScroll: true});
       }
       active = campaignSession({
+        beforeResume: async () => (await garden)?.finish(),
         firstSubmitted: () => device.queue.onSubmittedWorkDone(),
         module,
         canvas,

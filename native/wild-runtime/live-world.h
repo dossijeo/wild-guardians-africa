@@ -443,9 +443,15 @@ class LiveWorld {
                 }
         }
         game.buildings = int(placed.at("structures").size());
-        if (!h.initialPreparation || placed.at("plants").empty()) controls.lastSowing = 0;
-        else if (int(placed.at("plants").size()) > game.plants || !controls.lastSowing)
+        if (h.initialPreparation) {
+            if (placed.at("plants").empty()) controls.lastSowing = 0;
+            else if (int(placed.at("plants").size()) > game.plants || !controls.lastSowing)
+                controls.lastSowing = SDL_GetTicks();
+        } else if (controls.guideTool() != "plant") {
+            controls.lastSowing = 0;
+        } else if (int(placed.at("plants").size()) > game.plants) {
             controls.lastSowing = SDL_GetTicks();
+        }
         game.plants = int(placed.at("plants").size());
         frame.items.resize(placed.contains("villageLayout") ? 0 : units);
         populatePlacedWorld(frame, placed);

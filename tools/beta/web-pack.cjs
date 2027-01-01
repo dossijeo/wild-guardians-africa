@@ -10,7 +10,7 @@ const {resources} = require('../../native/wild-runtime/campaign-physics/web-reso
 const readers = new Set(['play.mjs', 'hud.mjs', 'slot-menu.mjs', 'actor-stream.mjs',
                          'placement-stream.mjs', 'campaign-cinematic.mjs']);
 
-async function emit(files, dest) {
+async function emit(files, dest, full = false) {
   const sharp = require('sharp');
   sharp.concurrency(1);
   const manifest = Object.create(null);
@@ -25,6 +25,21 @@ async function emit(files, dest) {
     if (!bytes.length) throw Error('Empty web resource ' + name);
     if (/\.(?:wga|wgf|wgl|wgu|rgba)$/.test(name) ||
         /^engine\/motion-packs\/.*\.(?:wgm2|wgs1|wgc1|bin)$/.test(name)) {
+      if (full && /\.(wga|wgl)$/.test(name)) {
+        const br = zlib.brotliCompressSync(bytes, {params: {[zlib.constants.BROTLI_PARAM_QUALITY]: 6}});
+        if (!zlib.brotliDecompressSync(br).equals(bytes)) throw Error('Brotli mismatch ' + name);
+        manifest[name] = [name + '.bin', bytes.length, 'br'];
+        write(name + '.bin', br);
+        continue;
+      }
+      if (full && /^full-(culture|biome)\d+\.rgba$/.test(name)) {
+        if (bytes.length !== 720 * 540 * 4) throw Error('Invalid selector image');
+        const webp = await sharp(bytes, {raw: {width:720,height:540,channels:4}})
+          .webp({quality: 95, smartSubsample:true}).toBuffer();
+        manifest[name] = [name + '.webp', bytes.length, 'preview'];
+        write(name + '.webp', webp);
+        continue;
+      }
       const encoded = zlib.deflateSync(bytes, {level: 6});
       if (!zlib.inflateSync(encoded).equals(bytes)) throw Error('Deflate mismatch ' + name);
       manifest[name] = [name + '.bin', bytes.length];
@@ -47,7 +62,7 @@ async function emit(files, dest) {
         const {artwork} = require('./launcher-icon.cjs');
         const icon = await sharp(artwork(true)).resize(48, 48).png().toBuffer();
         if (!text.includes('</head>')) throw Error('Missing HTML head');
-        text = text.replace('</head>', '<link rel="icon" type="image/png" href="data:image/png;base64,' +
+        text = text.replace('<html ', full ? '<html data-sanctuary ' : '<html ').replace('</head>', '<link rel="icon" type="image/png" href="data:image/png;base64,' +
                             icon.toString('base64') + '">\n</head>');
       }
       if (readers.has(name)) {
@@ -65,7 +80,7 @@ async function emit(files, dest) {
   const helper = fs.readFileSync(path.join(__dirname, 'web-fetch.mjs'), 'utf8');
   write('web-assets.js', helper + '\nexport const readAsset = resourceReader(' +
         JSON.stringify(manifest) + ', import.meta.url);\n');
-  return files.size + 1;
+  return files.size + 1 + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl')) : 0);
 }
 
 module.exports = {emit};
@@ -82,6 +97,6 @@ if (require.main === module) {
       if (!fs.lstatSync(file).isFile()) throw Error('Invalid notice: ' + name);
       files.set(name, file);
     }
-    return emit(files, out);
+    return emit(files, out, true);
   }).then(n => console.log('Prepared', n, 'itch.io files'));
 }

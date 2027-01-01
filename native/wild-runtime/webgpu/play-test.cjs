@@ -247,21 +247,35 @@ async function run() {
     assert(!paths.some(p => p.startsWith('/music/')), 'Gameplay music requested on home');
     assert(!paths.some(p => p.startsWith('/effects/')));
     await capture('home');
-    await click(1215, 35);
+    const rich=!!await page.locator('#wild-ui').count();
+    const continueGame=()=>rich?click(650,228):click(640,495);
+    if (rich) {
+      await click(655,410);
+      await page.waitForTimeout(2100);
+      await click(640,205);
+    } else await click(1215, 35);
     await wait(() => document.documentElement.lang === 'en');
-    await click(35, 35);
-    await wait(() => !JSON.parse(localStorage['wild.play.preferences']).sound);
-    await click(35, 35);
+    if (rich) {
+      await click(640,255);
+      await wait(() => !JSON.parse(localStorage['wild.play.preferences']).sound);
+      await click(640,255);
+      await key('Escape');
+      await page.waitForTimeout(2100);
+    } else {
+      await click(35, 35);
+      await wait(() => !JSON.parse(localStorage['wild.play.preferences']).sound);
+      await click(35, 35);
+    }
     await page.setViewportSize({width: 390, height: 844});
     await repaint();
     await capture('portrait');
     await page.setViewportSize({width: 1280, height: 720});
     await repaint();
-    await click(640, 495);
+    await continueGame();
     await view('continue');
     await key('Escape');
     await view('home');
-    await click(640, 410);
+    await click(640, rich ? 301 : 410);
     await view('new');
     await key('Enter');
     await key('Enter');
@@ -323,12 +337,16 @@ async function run() {
     await dismiss('basic.plant');
     await wait(() => !state.reading);
     await key('c');
+    await repaint();
+    await key('1');
     await wait(() => state.guide === 'plant');
     // Frame the plot beyond the houses with the normal wheel input.
     await page.mouse.move(640, 360);
     await page.mouse.wheel(0, 350);
     await repaint();
     await click(1020, 555);
+    await wait(() => state.plants === 1);
+    await key('Escape');
     await wait(() => state.hiring);
     await wait(() => playedEffects.includes('ui_buy'));
     assert.equal(await page.evaluate(() => playedEffects.filter(id => id === 'ui_buy').length), 1);
@@ -390,7 +408,7 @@ async function run() {
         return result;
       };
     });
-    await click(640, 495);
+    await continueGame();
     await view('continue');
     await wait(() => window.slotUploaded);
     await capture('slots');
@@ -442,7 +460,7 @@ async function run() {
     if (fixtures) {
       async function importSlot(snapshot, fromHome = true) {
         if (fromHome) {
-          await click(640, 495);
+          await continueGame();
           await view('continue');
         }
         const selecting = page.waitForEvent('filechooser', {timeout: 5000});

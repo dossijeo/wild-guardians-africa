@@ -656,10 +656,9 @@ class WorldView {
             }
         }
         if (narrator) {
-            const bool hiring =
-                reading && reading->id == "basic.hiring" && controls.live.hiring && !card.active;
-            auto done =
-                narrator->sync(live.reading, showReading() || hiring, !suspended, true, card.graphics.sfx);
+            // Overlays hide the guardian's caption, but the voice still belongs
+            // to the current lesson. App suspension and the mixer remain authoritative.
+            auto done = narrator->sync(live.reading, !reveal.moving(), !suspended, true, card.graphics.sfx);
             // Never skip pages the user has not had a chance to read.
             if (done && showReading() && tutorial.panel().pageCount() == 1) {
                 if (auto d = live.reading.dismiss(true))
@@ -680,11 +679,6 @@ class WorldView {
         controls.resize(w, h);
         if (!suspended)
             reveal.tick(dt);
-        static const std::string noInstruction;
-        const auto &hiringReading = live.reading.view();
-        controls.setHiringInstruction(!card.active && controls.live.hiring && hiringReading &&
-                                              hiringReading->id == "basic.hiring"
-                                          ? hiringReading->text : noInstruction);
         const auto goal = live.guideTarget();
         const auto &published = live.actors();
         const bool modal = card.active || controls.bloqueaReloj() || controls.live.outcome;

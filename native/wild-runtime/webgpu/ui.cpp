@@ -288,8 +288,7 @@ struct Screen {
         if (action == 7) {
             // Escape drops the site. Keep the last orbit, before temporary
             // roof clearance, unless a newer manual gesture already owns it.
-            if (!seq || travel.sequence != seq || !actors.flight) return false;
-            if (manualSequence != seq) {
+            if (!seq || manualSequence != seq) {
                 manualCamera = orbitCamera;
                 cameraDirty = false;
             }
@@ -480,7 +479,9 @@ struct Screen {
     }
     void resetLandscape() {
         returnHome();
-        manualCamera.reset();
+        // A replacement updates the resident terrain and Home target, never the current shot.
+        if (drawnWidth) manualCamera = orbitCamera;
+        manualSequence = 0;
         homeCamera.reset();
         refreshShadow=false;
         objects.release();
@@ -1099,6 +1100,9 @@ EMSCRIPTEN_KEEPALIVE int wildHireCount(unsigned i) { return screen ? screen->act
 EMSCRIPTEN_KEEPALIVE int wildCameraInput(int action, float dx, float dy, float oldX, float oldY, float otherX, float otherY) {
     return screen && screen->moveCamera(action, dx, dy, oldX, oldY, otherX, otherY);
 }
+EMSCRIPTEN_KEEPALIVE int wildSeeds(int command) {
+    return screen ? screen->actors.tutorial.seeds(command) : 0;
+}
 EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int suggested, int rejected) {
     if (!screen) return;
     auto &tutorial = screen->actors.tutorial;
@@ -1334,6 +1338,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             if (screen->manualSequence != travel.sequence) {
                 screen->guideFocus.advance(cam, delta);
                 if (!wild::liftCamera(cam, ground)) return 0;
+                // Keep the reached pose when the guide or the building receipt disappears.
+                screen->manualCamera = cam;
+                screen->cameraDirty = false;
             }
         }
         cam = worldRevealCamera(cam, screen->reveal.progress());

@@ -26,6 +26,7 @@ export function campaignSession({
   back,
   onState,
   enterWorld,
+  beforeResume,
   firstSubmitted,
   onError = console.error
 }) {
@@ -55,6 +56,12 @@ export function campaignSession({
   function checkOpen() {
     if (closed) throw new DOMException('Campaign closed', 'AbortError');
   }
+  // Defer the hiring voice until the player finishes sowing.
+  function visibleLesson(state) {
+    if (state.initialPreparation && !state.hiring && state.tutorial?.presentation?.id === 'basic.hiring')
+      return {...state, tutorial: {...state.tutorial, presentation: null}};
+    return state;
+  }
   async function send(input) {
     const packet = await channel.send(input);
     checkOpen();
@@ -76,7 +83,7 @@ export function campaignSession({
     if (packet.state.hudFeedback) hud.acceptFeedback?.(packet.state.hudFeedback);
     command = input;
     binary = packet.binary.length ? packet.binary : undefined;
-    return packet.state;
+    return visibleLesson(packet.state);
   }
   function publish(state) {
     if (closed) return;
@@ -110,10 +117,7 @@ export function campaignSession({
       }
       // The pan can advance while awaiting the worker. Hold its last orbit
       // now, while the old site's sequence still owns the drawn frame.
-      const hint = latest?.guide;
-      const at = hint?.target?.position;
-      if (!state.note && (input.action === 'center' || input.action === 'plant') &&
-          hint?.toolKind === input.action && at && input.x === at[0] && input.z === at[2])
+      if (!state.note && ['center', 'recommended', 'plant'].includes(input.action))
         hud.camera?.(7);
       playback.update(state);
       publish(state);
@@ -204,7 +208,7 @@ export function campaignSession({
     delete input.snapshot;
     const packet = await pending;
     checkOpen();
-    let first = packet.state;
+    let first = visibleLesson(packet.state);
     command = {action: 'start'};
     binary = packet.binary.length ? packet.binary : undefined;
     if (first.note) throw Error(first.note);
@@ -243,6 +247,10 @@ export function campaignSession({
     // Install curves only after the guardian has registered its speech bones.
     if (restoring && sound && first.tutorial?.presentation && hud.prepareSpeech) {
       await hud.prepareSpeech();
+      checkOpen();
+    }
+    if (restoring && beforeResume) {
+      await beforeResume();
       checkOpen();
     }
     // A cold GPU can still be compiling the first view when draw returns.
