@@ -21,7 +21,7 @@ En la carpeta de descarga, abre PowerShell y ejecuta
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe
 ```
 
-Compara los 64 caracteres del resultado con la huella de ese mismo instalador en GitHub. Si hay una diferencia, descarta el archivo. La huella comprueba que la descarga es la esperada. No acredita por sí misma quién la firmó.
+Compara los 64 caracteres del resultado con la huella de ese mismo instalador en [la lista de huellas de esta beta](../SHA256SUMS). Si hay una diferencia, descarta el archivo. La huella comprueba que la descarga es la esperada. No acredita por sí misma quién la firmó.
 
 Esta beta de Windows carece de firma Authenticode de editor. Windows puede identificarla como aplicación desconocida. Si el equipo bloquea el archivo, conserva la protección y comunica el mensaje junto con la versión. No desactives SmartScreen, Smart App Control ni el antivirus. [Cómo trata SmartScreen los programas nuevos](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 

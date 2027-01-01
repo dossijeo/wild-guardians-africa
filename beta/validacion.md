@@ -4,6 +4,30 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
+## Candidata v0.2.0-beta.1
+
+La [ejecución manual de GitHub Actions](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014) usó la revisión [`870252ea7`](https://github.com/dossijeo/wild-guardians-africa/commit/870252ea7c35c28d10a0e43bafbcb1ad15bc2096) en los tres destinos. Las [huellas de las descargas](SHA256SUMS) corresponden a los archivos enlazados desde el [índice](README.md). La entrega de fichas ampliada procede de una ejecución independiente de documentación.
+
+### Windows x64
+
+Pasaron las 13 pruebas de CTest de la compilación limpia. La comprobación de instalación utilizó un perfil aislado con la carga completa. Se probaron instalación, reparación, actualización, accesos directos y retirada, conservando una partida de prueba y un archivo ajeno.
+
+Tras descargar los archivos se comprobaron las dos huellas, los 74 archivos del ZIP, el modo gráfico del ejecutable y los diez tamaños del icono en el instalador y en el juego. El ZIP extraído superó los seis controles locales en Direct3D 12. Se probó el arranque, la entrada de controles, el jardín, el salto de la introducción y la reapertura antes y después de cosechar. Windows identifica el instalador como `NotSigned`.
+
+### WebGPU
+
+El ZIP tiene 557 archivos, 485.934.140 bytes comprimidos y 492.120.188 bytes extraídos. El fichero mayor ocupa 35.566.585 bytes y la ruta más larga tiene 47 caracteres. Se verificaron la huella, la integridad de todas las entradas y la presencia de las escenas, los modelos y los dos módulos WebAssembly.
+
+Se abrió el ZIP descargado en Edge 159.0.4402.78 mediante un servidor local. Pasaron dos sesiones, incluidas partida, siembra, riego, sonido y reanudación. También se probaron los ajustes y F2 dentro de un marco de otro origen. Se comprobaron 219 entradas Opus, 550 ventanas de música, 50 escenas, 105 capas y 50 máscaras. El icono integrado de 48 × 48 evitó peticiones de favicon a la raíz del servidor. Queda probar el juego en la ficha real de itch.io.
+
+### Android
+
+GitHub Actions firmó el AAB desde `main` en el entorno `android-upload`. El paquete descargado pasó la verificación independiente de las 238 entradas firmadas con el certificado de subida y la validación de bundletool. El manifiesto declara `com.wildguardians.africa`, versión `0.2.0`, código `3`. Se verificaron los 37 paquetes de recursos y las bibliotecas de ARM64 y x86-64. Los segmentos de carga de las cuatro bibliotecas ELF tienen alineación de 16 KiB.
+
+La comparación con los recursos de la prueba 124 del Pixel dio 60 archivos idénticos de 63, incluido el guardián. En los tres bancos que variaron, ambiente, defensa y carga, se comprobaron los nombres, canales y recuentos de muestras de las 41 entradas Opus. No se comparó la calidad perceptiva de esas codificaciones.
+
+La prueba en el Pixel usó una instalación de laboratorio. La instalación desde el canal de Google Play, las descargas reales de los paquetes y la actualización desde ese mismo canal se comprobarán al abrir la prueba cerrada.
+
 ## Base común
 
 La [integración inicial](https://github.com/dossijeo/wild-guardians-africa/commit/6dd5cc001a43a38ed04c01a0584a53dbdfa7974c) reúne la rama nativa y la del guardián. Los tres destinos comparten las reglas de campaña en C++. Windows y Android usan SDL. La edición de navegador usa WebAssembly y WebGPU. Los flujos de la beta generan los recursos desde las fuentes, sin importar la distribución de pruebas del móvil.
@@ -82,3 +106,9 @@ Las 124 pruebas del navegador ejecutadas en Node incluyen la pausa, el cierre y 
 En una medición separada, el intervalo entre el primer envío de imagen y el segundo al reanudar las noches 97 y 52 fue de 499 y 343 ms respectivamente. Incluye la primera espera de la GPU y del motor. El máximo de 100 ms indicado antes mide los avisos del navegador y no garantiza que la escena cambie cada 100 ms. Al lanzar Ataque, el mayor intervalo entre envíos pasó de 112,54 a 49,68 ms al preparar al guardián.
 
 El giro controlado de la cámara a ×5 consumió 352 de 360 movimientos de ratón en los dos recorridos. La tasa pasó de 59,16 a 59,33 envíos por segundo y el p95 de 22,11 a 22,75 ms. El resultado respalda la mejora en la primera aparición de modelos. La tasa sostenida apenas varió.
+
+### Gran Cañón y la primera siembra
+
+Los diez archivos de los cambios probados en WebGPU coinciden con la candidata `870252ea7`. En el día 1 con cultura suajili, al escuchar completas las instrucciones de construcción y de siembra, las dos señales guiaron la cámara, la casa quedó a la vista y apareció la contratación. El saldo pasó de 1.500 a 700 y luego a 695. El reloj permaneció en cero.
+
+**Incidencia conocida.** Si se saltan las dos explicaciones y se usa «Lugar recomendado», el centro puede construirse fuera del encuadre del río. La tecla R vuelve a ese encuadre. La compra se registra una sola vez. Para evitarlo, deja terminar las dos locuciones. Se reprodujo también en la versión anterior. La comprobación del navegador cubre los recorridos indicados, sin repetir las cien noches de la campaña.

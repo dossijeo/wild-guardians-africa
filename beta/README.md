@@ -2,7 +2,27 @@
 
 ![Wild Guardians Africa](google-play/destacado.png)
 
-Elige la plataforma y abre su guía. Gabriel controla la publicación en las tiendas y la apertura de la prueba cerrada.
+## Descargas de la beta
+
+**[v0.2.0-beta.1](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.1)** · [Compilación de los tres destinos](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014) · [Huellas SHA-256](SHA256SUMS)
+
+Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions caducan el **31 de enero de 2027**. Las guías, los textos y las imágenes se conservan aquí en el repositorio.
+
+| Descarga | Tamaño | Archivo |
+|---|---:|---|
+| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18378933835) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
+| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18379902286) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
+| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18379537970) | 485,9 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084380014/artifacts/18380218637) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-3.aab` |
+| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084770603/artifacts/18378269471) | 73,3 MB | `Wild-Guardians-Africa-Fichas.zip` |
+
+Windows, WebGPU y Android proceden del mismo commit de `main`, [`870252ea7`](https://github.com/dossijeo/wild-guardians-africa/commit/870252ea7c35c28d10a0e43bafbcb1ad15bc2096). Para Google Play usa el **AAB firmado** de la tabla, con código de versión 3. Sube el ZIP de WebGPU intacto a itch.io.
+
+El [paquete de fichas ampliado](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53084770603) reúne 18 capturas, el icono, la portada, el gráfico destacado y los textos. Añade tres capturas web en español a las quince de la primera entrega. La ampliación no cambia el juego.
+
+## Guías de publicación
+
+La publicación en las tiendas y la apertura de la prueba cerrada quedan en manos de Gabriel. Para volver a generar los archivos, sigue la [guía de compilación](compilacion.md).
 
 | Destino | Material |
 |---|---|
@@ -11,20 +31,6 @@ Elige la plataforma y abre su guía. Gabriel controla la publicación en las tie
 | Google Play | [Preparación de la prueba cerrada](google-play/README.md) · [Ficha ES/EN y notas](google-play/textos.md) · [Icono](google-play/icono-512.png) · [Destacado](google-play/destacado.png) · [6 capturas del Pixel](google-play/capturas/README.md) |
 | Participantes | [Invitación, acceso, recorridos y plantilla para incidencias](testers/README.md) |
 | Desarrollo | [Compilación y firma](compilacion.md) · [Pruebas, rendimiento y limitaciones](validacion.md) |
-
-## Descargas de la beta
-
-Consulta el [índice actualizado en GitHub](https://github.com/dossijeo/wild-guardians-africa/blob/main/beta/README.md) para ver los enlaces de la candidata validada. Si estás leyendo una copia local de esta guía, los archivos de la ficha están en las carpetas `itch-io` y `google-play`. Para la invitación y el formulario de incidencias, abre `testers/README.md`.
-
-Los paquetes se generan desde la misma revisión de `main` en la ejecución manual de [Beta packages](https://github.com/dossijeo/wild-guardians-africa/actions/workflows/beta.yml). Inicia sesión en GitHub para descargar los artefactos de Actions. Se conservan 30 días. Las guías y las imágenes de esta carpeta siguen disponibles después de ese plazo. Las instrucciones para volver a generar los paquetes están en [Compilación y firma](compilacion.md).
-
-| Archivo | Uso |
-|---|---|
-| `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` | Instalar en Windows |
-| `Wild-Guardians-Africa-Windows-x64.zip` | Ejecutar la versión portátil una vez extraída |
-| `Wild-Guardians-Africa-WebGPU.zip` | Subir intacto a itch.io como juego HTML |
-| `Wild-Guardians-Africa-0.2.0-3.aab` | Subir el paquete firmado al canal de prueba cerrada |
-| `Wild-Guardians-Africa-Fichas.zip` | Preparar las fichas y la invitación. Incluye las 18 capturas, el icono, la portada, el gráfico destacado y los textos |
 
 ## Límites que conviene conocer
 
