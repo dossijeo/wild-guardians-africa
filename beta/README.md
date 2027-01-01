@@ -7,7 +7,7 @@
 | Destino | Material |
 |---|---|
 | Windows x64 | [Instalador, alternativa portátil y verificación](windows/README.md) |
-| itch.io | [Subida y configuración](itch-io/README.md) · [Textos ES/EN](itch-io/textos.md) · [Portada](itch-io/portada.png) |
+| itch.io | [Subida y configuración](itch-io/README.md) · [Textos ES/EN](itch-io/textos.md) · [Portada](itch-io/portada.png) · [8 capturas web](itch-io/capturas/README.md) |
 | Google Play | [Preparación de la prueba cerrada](google-play/README.md) · [Ficha ES/EN y notas](google-play/textos.md) · [Icono](google-play/icono-512.png) · [Destacado](google-play/destacado.png) |
 | Participantes | [Invitación, acceso, recorridos y plantilla para incidencias](testers/README.md) |
 | Desarrollo | [Compilación y firma](compilacion.md) · [Pruebas, rendimiento y limitaciones](validacion.md) |

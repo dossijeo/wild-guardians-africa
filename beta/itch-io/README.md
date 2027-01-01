@@ -1,6 +1,6 @@
 # itch.io · Preparar la página
 
-[Descargas](../README.md) · [Textos para copiar en español e inglés](textos.md)
+[Descargas](../README.md) · [Textos para copiar en español e inglés](textos.md) · [Capturas listas para descargar](capturas/README.md)
 
 ![Portada para itch.io](portada.png)
 

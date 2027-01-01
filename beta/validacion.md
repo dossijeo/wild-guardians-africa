@@ -44,3 +44,9 @@ La cifra del 20 % que acompaña a la opción procede del Zenfone 9. El resultado
 Las temperaturas iniciales y la cadencia variaron entre pasadas. Adelantar parte de la preparación puede prolongar la apertura de una partida guardada a menos de 150 ms de la alarma. La respuesta del motor y el intervalo entre imágenes son medidas distintas.
 
 En la prueba 123 se verificaron los 63 recursos distribuidos, con un total de 682.768.112 bytes. Pasaron el tutorial de cultivo, recogida, guardado, reanudación y escudo en la noche 97. La prueba 122 había confirmado un único abono de la recompensa de Grano y la persistencia del ajuste de resolución al reiniciar.
+
+### Rostro y voz del guardián
+
+En la prueba 124 del Pixel 10a se verificó la carga de las 63 entradas de contenido. Se usó la revisión `1044aca4c` con la corrección del rostro incluida en `af500c110`. Android genera las pistas faciales con la referencia al modelo de texturas ASTC que se entrega al teléfono. Se activó también la lectura de esas pistas en el motor Android.
+
+Durante la explicación para construir el centro vimos abrirse y cerrarse la boca en español y en inglés. La comprobación visual acredita que se reproduce la animación facial durante la voz. No se midió la sincronía de cada fonema.
