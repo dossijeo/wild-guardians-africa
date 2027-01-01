@@ -50,3 +50,9 @@ En la prueba 123 se verificaron los 63 recursos distribuidos, con un total de 68
 En la prueba 124 del Pixel 10a se verificó la carga de las 63 entradas de contenido. Se usó la revisión `1044aca4c` con la corrección del rostro incluida en `af500c110`. Android genera las pistas faciales con la referencia al modelo de texturas ASTC que se entrega al teléfono. Se activó también la lectura de esas pistas en el motor Android.
 
 Durante la explicación para construir el centro vimos abrirse y cerrarse la boca en español y en inglés. La comprobación visual acredita que se reproduce la animación facial durante la voz. No se midió la sincronía de cada fonema.
+
+En una lectura restaurada directamente en el paso de siembra, las cuatro imágenes tomadas no mostraron el mismo cambio de boca. El control de ambos idiomas se hizo al pasar de la introducción a la tarjeta del centro. Se preservaron las 120 partidas anteriores. Al abrir la introducción tras actualizar, transcurrieron 5,56 segundos desde la reanudación hasta la primera imagen de la campaña y 2,45 segundos desde el jardín visible.
+
+### Segunda comprobación de resolución
+
+En la prueba 124 se repitieron ocho barridos por variante en la granja a ×5. Con nivel térmico 0, WSR dio 61,16 FPS y un p95 de 16,77 ms frente a 56,58 FPS y 25,00 ms a resolución nativa. Con la cámara quieta fueron 57,04 y 52,40 FPS respectivamente. El segundo recorrido empezó con la batería a 34,9 °C frente a 29,6 °C en el primero. La mejora observada del 8,08 % al girar y del 8,86 % en vista fija corresponde a esa pareja de pruebas. Los gestos combinados de la prueba anterior recorrieron una trayectoria distinta.

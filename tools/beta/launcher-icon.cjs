@@ -87,4 +87,5 @@ async function main() {
     deliver(target,Buffer.concat([head,...images]));
     deliver(store,await sharp(artwork(false)).resize(512,512).ensureAlpha().png().toBuffer());
 }
-main().catch(e=>{ console.error(e);process.exitCode=1; });
+module.exports = {artwork};
+if (require.main === module) main().catch(e=>{ console.error(e);process.exitCode=1; });

@@ -45,10 +45,18 @@ test('only transform allowed release inputs and rewrite module imports including
   for (const name of ['hud.mjs', 'play.mjs', 'slot-menu.mjs', 'campaign-cinematic.mjs',
                        'actor-stream.mjs', 'placement-stream.mjs', 'engine/campaign-worker.mjs',
                        'ground0.wgl', 'effects/a.opus']) files.set(name, source);
+  const page = path.join(temp, 'play.html');
+  fs.writeFileSync(page, '<html><head></head><body></body></html>');
+  files.set('index.html', page);
   assert.equal(await emit(files, dest), files.size + 1);
   const read = name => fs.readFileSync(path.join(dest, name));
   assert.deepEqual(zlib.inflateSync(read('ground0.wgl.bin')), fs.readFileSync(source));
   assert.deepEqual(read('effects/a.opus'), fs.readFileSync(source));
+  const icon = read('index.html').toString().match(/href="data:image\/png;base64,([^"]+)"/);
+  assert.ok(icon);
+  const bytes = Buffer.from(icon[1], 'base64');
+  assert.equal(bytes.readUInt32BE(16), 48);
+  assert.equal(bytes.readUInt32BE(20), 48);
   assert.match(read('play.js').toString(), /readAsset as fetch/);
   assert.equal(read('engine/campaign-worker.js').toString(), 'import "./hud.js";\n');
   await assert.rejects(emit(files, dest), /EEXIST/);

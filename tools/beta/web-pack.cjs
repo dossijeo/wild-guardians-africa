@@ -42,6 +42,14 @@ async function emit(files, dest) {
     } else if (name.endsWith('.mjs') || name === 'index.html') {
       // Avoid depending on the host's .mjs MIME mapping, including module workers.
       let text = bytes.toString('utf8').replace(/\.mjs(?=["'])/g, '.js');
+      if (name === 'index.html') {
+        // A self-contained tab icon avoids requests to the embedding site's root.
+        const {artwork} = require('./launcher-icon.cjs');
+        const icon = await sharp(artwork(true)).resize(48, 48).png().toBuffer();
+        if (!text.includes('</head>')) throw Error('Missing HTML head');
+        text = text.replace('</head>', '<link rel="icon" type="image/png" href="data:image/png;base64,' +
+                            icon.toString('base64') + '">\n</head>');
+      }
       if (readers.has(name)) {
         seen.add(name);
         text = "import {readAsset as fetch} from './web-assets.js';\n" + text;
