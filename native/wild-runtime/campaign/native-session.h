@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include "wall-probe.h"
 #include <memory>
 #include <string_view>
 
@@ -14,6 +15,7 @@ class NativeSession {
     NativeSession &operator=(const NativeSession &) = delete;
     std::string_view submit(std::string_view command);
     const terrain::Expansion *expansion() const noexcept;
+    int previewWall(const WallProbe &probe);
     void close() noexcept;
 
   private:

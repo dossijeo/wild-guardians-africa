@@ -5,6 +5,7 @@
 #include "world-frame.h"
 #include "hud-player.h"
 #include "campaign/workforce.h"
+#include "campaign/wall-probe.h"
 #include "world-camera-motion.h"
 #include "camera-window.h"
 #include "world-guide.h"
@@ -207,7 +208,74 @@ class WorldControls {
     using WallPoint = std::array<float,2>;
     std::vector<WallPoint> stroke, wallBends;
     bool wallMode() const { return tool == 3 && !modal(); }
-    void cancelStroke() { stroke.clear(); }
+    using WallProbe = wild::campaign::WallProbe;
+    static std::string wallNotice(const wild::campaign::WallIssue &issue, bool en) {
+        using Issue = wild::campaign::WallIssue;
+        switch (issue.reason) {
+        case Issue::funds:
+            return (en ? "Cost " : "Coste ") + std::to_string(issue.cost) +
+                   (en ? " · Available " : " · Disponible ") + std::to_string(issue.available);
+        case Issue::inactive: return en ? "Cannot build now" : "Ahora no se puede construir";
+        case Issue::overlap: return en ? "Wall sections overlap" : "Hay tramos superpuestos";
+        case Issue::crop: return en ? "A crop blocks the wall" : "Un cultivo bloquea el muro";
+        case Issue::entrance: return en ? "Village entrance blocked" : "Bloqueas la entrada al poblado";
+        case Issue::water: return en ? "The wall crosses water" : "El muro cruza el agua";
+        case Issue::terrain: return en ? "Obstacle or steep slope" : "Obstáculo o pendiente excesiva";
+        case Issue::passage: return en ? "No room for a usable gate" : "No cabe una puerta con paso libre";
+        case Issue::length: return en ? "Wall too long" : "Muro demasiado largo";
+        case Issue::boundary: return en ? "Outside the map" : "Fuera del mapa";
+        default: return en ? "Invalid wall path" : "Trazado de muro inválido";
+        }
+    }
+    std::uint32_t wallGesture=0, wallRevision=0, wallSent=0;
+    int blockedEdge=0;
+    void cancelStroke() { stroke.clear(); blockedEdge=0; }
+    bool nearStart() const {
+        return stroke.size()>=4 && std::hypot(stroke.front()[0]-stroke.back()[0],
+                                             stroke.front()[1]-stroke.back()[1])<.75f;
+    }
+    std::optional<WallProbe> takeWallProbe() {
+        if (!wallMode() || stroke.size()<2 || wallRevision==wallSent) return {};
+        wallSent=wallRevision;
+        WallProbe probe{wallGesture,wallRevision,material,stroke};
+        if (nearStart()) probe.path.back()=probe.path.front();
+        return probe;
+    }
+    bool acceptWallProbe(std::uint32_t revision,int edge) {
+        if (revision!=wallRevision || stroke.empty() || !wallMode() || edge==WallProbe::unavailable)
+            return false;
+        blockedEdge=edge;
+        return true;
+    }
+    // Retrace only the tail, never jump to an older edge near a crossing.
+    // The arc bound allows a fast sample to pass a corner. Project back
+    // onto the old line so small lateral finger errors cannot lay a return row.
+    bool rewindWall(WallPoint p) {
+        if (stroke.size()<2) return false;
+        const auto tip=stroke.back();
+        const float dx=p[0]-tip[0], dz=p[1]-tip[1], travel=std::hypot(dx,dz);
+        if (travel<.15f) return false;
+        float walked=0;
+        for (size_t i=stroke.size()-1;i>0;--i) {
+            const auto a=stroke[i-1], b=stroke[i];
+            const float vx=b[0]-a[0], vz=b[1]-a[1], length=std::hypot(vx,vz);
+            if (length<.001f) return false;
+            if (i==stroke.size()-1 && dx*vx+dz*vz>-.45f*travel*length) return false;
+            const float along=std::clamp(((p[0]-a[0])*vx+(p[1]-a[1])*vz)/length,0.f,length);
+            const WallPoint foot{a[0]+vx*along/length,a[1]+vz*along/length};
+            const float back=walked+length-along;
+            if (back>1.55f*travel+.25f) break;
+            if (back>=.45f*travel && std::hypot(foot[0]-p[0],foot[1]-p[1])<=.6f) {
+                stroke.resize(i);
+                if (along>.30f) stroke.push_back(foot);
+                if (stroke.size()==1 || blockedEdge>=int(stroke.size())) blockedEdge=0;
+                ++wallRevision;
+                return true;
+            }
+            walked+=length;
+        }
+        return false;
+    }
     // Accept points in world metres. Keep corners, discard finger jitter and
     // collapse straight segments independently of the touch sampling rate.
     void traceWall(int phase, float x, float z) {
@@ -215,6 +283,9 @@ class WorldControls {
         if (phase == 300) {
             wallStarted = false;
             wallBends.clear();
+            ++wallGesture;
+            ++wallRevision;
+            blockedEdge=0;
             stroke = {{x,z}};
             return;
         }
@@ -222,19 +293,20 @@ class WorldControls {
         const WallPoint next{x,z};
         const auto dist = [](WallPoint a, WallPoint b) { return std::hypot(a[0]-b[0],a[1]-b[1]); };
         const auto n = stroke.size();
-        if (dist(next, stroke.back()) >= (phase == 302 ? .15f : .45f)) {
+        if (dist(next, stroke.back()) >= (phase == 302 ? .15f : .45f) && !rewindWall(next)) {
             bool merge = n >= 66;
             if (n >= 2) {
                 const auto a = stroke[n-2], b = stroke.back();
                 const float deviation = std::abs((x-a[0])*(b[1]-a[1]) - (z-a[1])*(b[0]-a[0]));
                 merge |= dist(a,b) < .85f || (dist(a,next) > dist(a,b) && deviation < .18f*dist(a,next));
             }
+            ++wallRevision;
             if (merge) stroke.back() = next;
             else stroke.push_back(next);
         }
         if (phase != 302) return;
         if (stroke.size() >= 2 && live.canWall && live.capacity[material] > 0) {
-            if (stroke.size() >= 4 && dist(stroke.front(),stroke.back()) < .75f)
+            if (nearStart())
                 stroke.back() = stroke.front();
             startX = stroke.front()[0]; startZ = stroke.front()[1];
             pointX = stroke.back()[0]; pointZ = stroke.back()[1];
@@ -286,7 +358,7 @@ class WorldControls {
         if (wallMode() && !stroke.empty()) {
             for (size_t i=1; i<stroke.size(); ++i) {
                 const auto a=stroke[i-1], b=stroke[i];
-                out.push_back({"wall", a[0], heightAt(a[0],a[1]), a[1], 1, 0, 1, b[0], heightAt(b[0],b[1]), b[1]});
+                out.push_back({blockedEdge ? "wallBlocked" : "wall", a[0], heightAt(a[0],a[1]), a[1], 1, 0, 1, b[0], heightAt(b[0],b[1]), b[1]});
             }
             return;
         }
@@ -2194,6 +2266,10 @@ class WorldControls {
         }
         if (!reading && !tool) live.field.draw(ui);
         std::string message = !live.message.empty() ? live.message : feedback;
+        if (tool==3 && !stroke.empty() && blockedEdge)
+            message = blockedEdge==WallProbe::budget ? (english ? "Insufficient funds" : "Saldo insuficiente")
+                    : blockedEdge==WallProbe::tooLong ? (english ? "Wall too long" : "Muro demasiado largo")
+                                                      : (english ? "Blocked path" : "Trazado bloqueado");
         if (message=="hiring-reserve") message=live.hiringNotice(english);
         if (assetWarning && message.empty() && !tool)
             message = english ? "Model unavailable. Retrying..." : "Falta un modelo. Reintentando...";

@@ -381,14 +381,68 @@ bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::s
     return true;
 }
 
-bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &input,const std::string &command) {
-    if (!Permissions(game).work() || !input.contains("material") || !input.at("material").is_number_integer() ||
+// The exact local part of the purchase, without a route search, a barrier
+// overlay or a draft copy of the campaign. No prop is removed here.
+static bool wallSite(const Json &game,const spatial::BarrierSpan &span,Plot &plot,WallIssue &issue) {
+    const auto &villages=game.at("villages");
+    issue.reason=WallIssue::crop;
+    if (std::any_of(game.at("plants").begin(),game.at("plants").end(),[&](const Json &p) {
+        return p.at("alive")==true && span.covers(location(p),.22,.4);
+    })) return false;
+    issue.reason=WallIssue::entrance;
+    if (std::any_of(villages.begin(),villages.end(),[&](const Json &village) {
+        return clearance(plot.hull,location(village.contains("entry")?village.at("entry"):village))<=model::workerRadius;
+    })) return false;
+    issue.reason=WallIssue::water;
+    if (!plot.dry()) return false;
+    issue.reason=WallIssue::terrain;
+    return plot.buildable(Plot::Foundation::FollowGround);
+}
+
+int Placement::previewWall(const Json &game,const WallProbe &probe) {
+    const auto &path=probe.path;
+    if (path.size()<2 || path.size()>66 || probe.material<0 ||
+        size_t(probe.material)>=std::size(model::wallMaterials)) return WallProbe::unavailable;
+    if (gesture!=probe.gesture) { checked.clear(); gesture=probe.gesture; }
+    const auto budget=workforce::coins(game.at("ledger"))-model::wageFloor;
+    const auto price=model::wallMaterials[probe.material].price;
+    int total=0;
+    for (size_t i=1;i<path.size();++i) {
+        const auto a=path[i-1], b=path[i];
+        if (checked.size()<i || checked[i-1].from!=a || checked[i-1].to!=b) {
+            checked.resize(i-1);
+            for (auto v:{a,b}) if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !map.covers(v[0],v[1]))
+                return int(i);
+            prepare(game);
+            const auto parts=walls::stroke(game,{a[0],a[1]},{b[0],b[1]});
+            int count=int(parts.size());
+            for (const auto &span:parts) {
+                if (!map.covers(span.at[0],span.at[1])) { count=0; break; }
+                neighborhood(span.at);
+                Plot plot(span.at,span.hull(.22));
+                WallIssue issue;
+                if (!wallSite(game,span,plot,issue)) { count=0; break; }
+            }
+            checked.push_back({a,b,count});
+        }
+        const int n=checked[i-1].pieces;
+        if (!n) return int(i);
+        total+=n;
+        if (total>350) return WallProbe::tooLong;
+        if (total*price>budget) return WallProbe::budget;
+    }
+    return 0;
+}
+
+bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &input,const std::string &command,WallIssue &issue) {
+    if (!Permissions(game).work()) { issue.reason=WallIssue::inactive; return false; }
+    if (!input.contains("material") || !input.at("material").is_number_integer() ||
         input.at("material")<0 || input.at("material")>=std::size(model::wallMaterials) ||
         workforce::contains(game.at("commandIds"),command) || game.at("ledger").at("entries").contains(command))
         return false;
     const auto &m=model::wallMaterials[input.at("material").get<size_t>()];
     const auto budget=workforce::coins(game.at("ledger"))-model::wageFloor;
-    if (budget<m.price) return false;
+    issue.reason=WallIssue::boundary;
     for (const auto *key:{"x","z","startX","startZ"})
         if (!input.contains(key) || !input.at(key).is_number()) return false;
     const Point start{input.at("startX"),input.at("startZ")},end=location(input);
@@ -397,17 +451,20 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     // A stroke is one purchase. Resolve all bends against the same village,
     // then validate passage, budget, collisions and routes once for the chain.
     std::vector<spatial::BarrierSpan> spans;
+    issue.reason=WallIssue::overlap;
     auto from=start;
     auto extend=[&](Point to) {
         const auto parts=walls::stroke(game,from,to);
+        if (parts.empty()) return false;
         from=to;
         for (const auto &part:parts) {
-            if (spans.size()>=350) return false;
+            if (spans.size()>=350) { issue.reason=WallIssue::length; return false; }
             const auto repeated=[&](const auto &s) {
                 return std::hypot(s.at[0]-part.at[0],s.at[1]-part.at[1])<.35 &&
                        std::abs(std::sin(s.angle-part.angle))<.18;
             };
-            if (std::none_of(spans.begin(),spans.end(),repeated)) spans.push_back(part);
+            if (std::any_of(spans.begin(),spans.end(),repeated)) return false;
+            spans.push_back(part);
         }
         return true;
     };
@@ -423,8 +480,13 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     }
     if (!extend(end)) return false;
     if (spans.empty()) return false;
+    const auto price=std::int64_t(spans.size())*m.price;
+    if (price>budget) {
+        issue={WallIssue::funds,int(price),int(std::max<std::int64_t>(0,budget))};
+        return false;
+    }
+    issue.reason=WallIssue::terrain;
     prepareMotion(game);
-    const auto &villages=game.at("villages");
     const FarmAccess access(game);
 
     std::vector<spatial::Removal> remove;
@@ -437,16 +499,8 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
         const auto [x,z]=span.at;
         if (span.width>model::wallUnit+1e-8 || !map.covers(x,z)) return false;
         neighborhood(span.at);
-        if (std::any_of(game.at("plants").begin(),game.at("plants").end(),[&](const Json &p) {
-            return p.at("alive")==true && span.covers(location(p),.22,.4);
-        })) continue;
-        auto hull=span.hull(.22);
-        if (std::any_of(villages.begin(),villages.end(),[&](const Json &village) {
-            return clearance(hull,location(village.contains("entry")?village.at("entry"):village))<=model::workerRadius;
-        })) continue;
-        Plot plot(span.at,std::move(hull));
-        if (!plot.dry() || !plot.buildable(Plot::Foundation::FollowGround)) continue;
-        if (std::int64_t(pieces.size()+1)*m.price>budget) return false;
+        Plot plot(span.at,span.hull(.22));
+        if (!wallSite(game,span,plot,issue)) return false;
         for (const auto &p:plot.remove)
             if (seen.insert({p.group,p.gx,p.gz}).second) remove.push_back(p);
         barriers.add(span,.22);
@@ -460,7 +514,11 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     }
     if (pieces.empty()) return false;
     const bool gate=walls::closesBoundary(game,pieces) || !walls::preservesAccess(access,barriers,remove);
-    if (gate && !walls::openPassage(game,pieces,access,remove,barriers)) return false;
+    if (gate && !walls::openPassage(game,pieces,access,remove,barriers)) {
+        issue.reason=WallIssue::passage;
+        return false;
+    }
+    issue.reason=WallIssue::terrain;
     if (pieces.size()>std::numeric_limits<std::uint64_t>::max()-next ||
         pieces.size()>std::numeric_limits<std::uint64_t>::max()-sequence) return false;
     Json draft=game;

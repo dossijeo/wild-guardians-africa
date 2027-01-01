@@ -14,6 +14,7 @@ class ActionHud {
     int storageNotice = 0;
 
   public:
+    wild::campaign::WallIssue wallIssue;
     template <class Height> bool apply(const nlohmann::json &state, Height height) {
         if (!state.contains("hud")) {
             available = false;
@@ -30,6 +31,7 @@ class ActionHud {
             live.extra = h.value("extra", false);
             live.raid = h.value("raid", false);
             live.message = h.value("note", std::string{});
+            if (storageNotice==-2 && live.message=="rejected") live.message.clear();
             readHudSchedule(live, h);
             if (h.contains("wages")) {
                 live.youngWage = h.at("wages").at(0);
@@ -99,6 +101,7 @@ class ActionHud {
         else if (phase==1 && !modal() && !targeting()) field.begin(x,y);
         else if (phase==2) field.move(x,y);
     }
+    bool wallReply(unsigned revision,int edge) { return controls.acceptWallProbe(revision,edge); }
     bool wallMode() const { return drawn && controls.wallMode(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void hold(int id) { controls.sessionHold(id); }
@@ -118,7 +121,8 @@ class ActionHud {
         const bool notice = storageNotice && controls.live.message.empty();
         if (notice) {
             controls.live.saveConfirmation = storageNotice > 0;
-            controls.live.message = storageNotice > 0 ? (en ? "Copy saved" : "Copia guardada")
+            controls.live.message = storageNotice == -2 ? WorldControls::wallNotice(wallIssue, en)
+                                    : storageNotice > 0 ? (en ? "Copy saved" : "Copia guardada")
                                                      : (en ? "Could not save" : "No se pudo guardar");
         }
         controls.drawSessionHud(ui, view, en, w, h, cam);
@@ -162,6 +166,13 @@ class ActionHud {
         // A new aim replaces the previous cast's rejection, even while the clock is paused.
         if (c.targeting() && c.action.empty())
             c.live.message.clear();
+        if (id==301) {
+            if (auto q=c.takeWallProbe()) {
+                command=nlohmann::json{{"wallProbe",{{"gesture",q->gesture},{"revision",q->revision},
+                                                      {"material",q->material},{"path",q->path}}}}.dump();
+                return command.c_str();
+            }
+        }
         if (c.back)
             return "{\"action\":\"back\"}";
         if (c.action.empty())

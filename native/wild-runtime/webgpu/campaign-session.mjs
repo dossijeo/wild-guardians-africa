@@ -36,6 +36,7 @@ export function campaignSession({
   if ((!restoring && (typeof snapshot !== 'string' || !snapshot)) || typeof back !== 'function')
     throw TypeError('Expected campaign snapshot and exit handler');
   const channel = campaignChannel();
+  hud.wallSource?.(probe => channel.previewWall(probe));
   hud.cameraSource?.((cx, cz) => channel.camera(cx, cz));
   let controls, playback, closed = false, latest, command, binary, publishedBinary;
   function close() {
@@ -80,6 +81,7 @@ export function campaignSession({
       hud.acceptEffects?.(replaced || over ? cues.filter(id =>
         id !== replaced && !(over && id === 'game_attack_over')) : cues);
     }
+    if (input.action === 'wall' && packet.state.note === 'rejected') hud.wallRejected?.(packet.state.wallIssue);
     hud.acceptField?.(packet.state);
     if (packet.state.hudFeedback) hud.acceptFeedback?.(packet.state.hudFeedback);
     command = input;

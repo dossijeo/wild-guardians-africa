@@ -1189,6 +1189,12 @@ EMSCRIPTEN_KEEPALIVE void wildFieldPointer(int phase,float x,float y) {
 EMSCRIPTEN_KEEPALIVE int wildWallMode() {
     return screen && screen->player && screen->actors.actions.wallMode();
 }
+EMSCRIPTEN_KEEPALIVE void wildWallIssue(int reason, int cost, int available) {
+    if (screen) screen->actors.actions.wallIssue = {reason, cost, available};
+}
+EMSCRIPTEN_KEEPALIVE int wildWallReply(unsigned revision,int edge) {
+    return screen && screen->player && screen->actors.actions.wallReply(revision,edge);
+}
 EMSCRIPTEN_KEEPALIVE int wildPanelKey(int key) {
     return screen && screen->player ? screen->actors.actions.key(key) : -1;
 }

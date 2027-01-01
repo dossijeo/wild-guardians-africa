@@ -190,7 +190,7 @@ class LiveWorld {
         auto &h = controls.live;
         if (sent != "advance" && (!tutorialEnabled || queued.is_null()))
             h.busy = false;
-        feedback(controls, sent, note);
+        feedback(controls, sent, note, SessionResults::readWallIssue(j));
         if (j.contains("save")) {
             try {
                 profile.saveCopy(j.at("save").get<std::string>());
@@ -218,7 +218,8 @@ class LiveWorld {
             }
         }
     }
-    void feedback(WorldControls &controls, const std::string &sent, const std::string &note) {
+    void feedback(WorldControls &controls, const std::string &sent, const std::string &note,
+                  const wild::campaign::WallIssue &issue) {
         auto &h = controls.live;
         if (sent == "extra" && note.empty())
             controls.extraAccepted();
@@ -255,8 +256,11 @@ class LiveWorld {
             } else if (sent == "growth" || sent == "multiply" || sent == "bless")
                 message(h, note == "rejected" ? "Ese objetivo no admite esta magia" : note.c_str(),
                         "This target cannot receive that power");
-            else if (sent == "wall")
-                message(h, "Revisa el trazado del muro y el saldo", "Check the wall path and your budget");
+            else if (sent == "wall") {
+                h.message = WorldControls::wallNotice(issue, english);
+                h.saveConfirmation = false;
+                notice = 3.5f;
+            }
             else if (note.find("saldo") != std::string::npos || note.find("dinero") != std::string::npos)
                 message(h, "Saldo insuficiente", "Insufficient funds");
             else
@@ -605,7 +609,7 @@ class LiveWorld {
                 else
                     message(h, "No se pudo confirmar la copia", "Could not confirm the copy");
             } else if (n.action.rfind("tutorial", 0) != 0)
-                feedback(controls, n.action, n.note);
+                feedback(controls, n.action, n.note, n.wallIssue);
             if ((n.action == "center" || n.action == "recommended") && n.note.empty())
                 pendingFocus = true;
         }
@@ -1095,6 +1099,17 @@ class LiveWorld {
                  bool fieldCameraReady = true) {
         auto &h = controls.live;
         bool changed = false;
+#ifdef WILD_CPP_HOST
+        if (!controls.stroke.empty()) {
+            if (auto *work=cameraWork()) {
+                if (auto reply=work->walls->take()) controls.acceptWallProbe(reply->first,reply->second);
+                if (auto probe=controls.takeWallProbe()) {
+                    work->walls->post(std::move(*probe));
+                    work->wake->request();
+                }
+            }
+        }
+#endif
         sound.fieldPause(info || h.paused || h.hiring || authorityPaused || controls.bloqueaReloj());
         if (h.active && !info && !applicationSuspended && !pendingMovie && !stopped &&
             controls.finishSowing(SDL_GetTicks()))

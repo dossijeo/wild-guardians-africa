@@ -212,6 +212,8 @@ class ResponseEffects {
                 Json result = {{"type", "commandResult"},
                                {"action", action},
                                {"note", reply.value("note", std::string{})}};
+                if (action == "wall" && reply.contains("wallIssue"))
+                    result["wallIssue"] = reply.at("wallIssue");
                 if (reply.contains("money"))
                     result["money"] = reply.at("money");
                 if (reply.contains("error"))

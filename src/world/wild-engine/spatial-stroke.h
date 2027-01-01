@@ -51,7 +51,7 @@ struct BarrierSpan {
 // A drag is a single straight span. Resolve both ends against the same
 // immutable world before clipping duplicates or applying any budget.
 inline std::vector<BarrierSpan> barrierStroke(Point start,Point end,double unit,
-                                             const std::vector<BarrierSpan> &existing) {
+                                             const std::vector<BarrierSpan> &existing, bool atomic=false) {
     auto snap=[&](Point p) {
         if (!std::isfinite(p[0]) || !std::isfinite(p[1])) throw std::invalid_argument("Invalid barrier point");
         Point nearest=p;
@@ -86,6 +86,7 @@ inline std::vector<BarrierSpan> barrierStroke(Point start,Point end,double unit,
                 std::abs(std::sin(slot.angle-s.angle))<.18;
         };
         if (std::none_of(existing.begin(),existing.end(),duplicate)) spans.push_back(slot);
+        else if (atomic) return {};
     }
     return spans;
 }

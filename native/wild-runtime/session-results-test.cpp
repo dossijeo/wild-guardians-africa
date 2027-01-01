@@ -99,10 +99,19 @@ int main() {
                 savePtr = e.at("value").get_ref<const std::string &>().data();
         check(c.apply(*b) && writes == 3 && delivered.back().save == R::SaveResult::failed, "failed visible");
         check(q.ack(9, 5), "failed ack");
-        check(q.finish(9, 6, "close", "normal") == Q::Status::accepted, "close submit");
+        using Issue = wild::campaign::WallIssue;
+        J wall = {{"note","rejected"},{"wallIssue",{int(Issue::funds),730,594}}};
+        check(q.submit(9, 6, "cmd:6", "wall", wall) == Q::Status::accepted, "wall rejected");
+        b = q.take();
+        check(b && c.apply(*b) && delivered.back().action == "wall", "wall notice");
+        const auto issue = delivered.back().wallIssue;
+        check(issue.reason == Issue::funds && issue.cost == 730 && issue.available == 594,
+              "budget survives command queue");
+        check(q.ack(9, 6), "wall ack");
+        check(q.finish(9, 7, "close", "normal") == Q::Status::accepted, "close submit");
         b = q.take();
         check(c.apply(*b) && c.closed(), "closed");
-        check(q.ack(9, 6), "close ack");
+        check(q.ack(9, 7), "close ack");
         std::cout << "results save identity, retry, rejection, uncertainty and transitions PASS\n";
         return 0;
     } catch (const std::exception &e) {

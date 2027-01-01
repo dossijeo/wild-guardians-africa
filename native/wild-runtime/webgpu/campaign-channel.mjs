@@ -2,12 +2,14 @@
 export function campaignChannel({initialTerrain = true, worker, timeoutMs = 30000} = {}) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new RangeError('Invalid timeout');
   worker ??= new Worker(new URL('./engine/campaign-worker.mjs', import.meta.url), {type: 'module'});
-  let camera = null, serial = 0;
+  let camera = null, serial = 0, wall = null;
   let count = 0, pending = null, closed = false;
   const decoder = new TextDecoder('utf-8', {fatal: true});
   function stop(reason) {
     if (closed) return;
     closed = true;
+    if (wall) wall.resolve(-1);
+    wall = null;
     if (camera) camera.resolve(null);
     camera = null;
     if (pending) {
@@ -24,6 +26,13 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
   worker.onerror = e => stop(new Error('Worker error: ' + (e?.message || 'unknown')));
   worker.onmessageerror = () => stop(new Error('Worker message could not be decoded'));
   worker.onmessage = ({data}) => {
+    if (data?.wallId) {
+      if (wall?.wallId === data.wallId) {
+        wall.resolve(data.edge);
+        wall = null;
+      }
+      return;
+    }
     if (data?.cameraId) {
       if (camera && camera.cameraId === data.cameraId) {
         camera.resolve(data.error ? null : data.ground ?? null);
@@ -78,6 +87,15 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
   return {
     get count() {
       return count;
+    },
+    previewWall(probe) {
+      if (closed || wall || !count) return Promise.resolve(-1);
+      const wallId = ++serial;
+      return new Promise(resolve => {
+        wall = {wallId, resolve};
+        try { worker.postMessage({wallId, probe}); }
+        catch { wall = null; resolve(-1); }
+      });
     },
     camera(cx, cz) {
       if (closed || camera || !count || !Number.isSafeInteger(cx) || !Number.isSafeInteger(cz) ||

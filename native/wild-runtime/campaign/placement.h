@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-terrain-state.h"
+#include "wall-probe.h"
 
 namespace wild::campaign {
 terrain::Point centerEntrance(const nlohmann::json &game,const nlohmann::json &center);
@@ -13,6 +14,12 @@ class Placement {
     terrain::World &map;
     bool ready = false, loaded = false, motionPrepared = false;
     int lastX = 0, lastZ = 0;
+    struct CheckedEdge {
+        WallProbe::Point from, to;
+        int pieces;
+    };
+    std::vector<CheckedEdge> checked;
+    std::uint32_t gesture = 0;
     void neighborhood(terrain::Point at);
     void install(const std::vector<terrain::Point> &polygon,std::uint64_t center);
     void prepare(const nlohmann::json &game);
@@ -23,7 +30,8 @@ class Placement {
     void prepareMotion(const nlohmann::json &game);
     nlohmann::json guide(const nlohmann::json &game,const std::string &tool);
     bool removeWall(workforce::WorkRoutes &routes,nlohmann::json &game,const std::string &target,const std::string &command);
-    bool buildWall(workforce::WorkRoutes &routes,nlohmann::json &game,const nlohmann::json &input,const std::string &command);
+    int previewWall(const nlohmann::json &game,const WallProbe &probe);
+    bool buildWall(workforce::WorkRoutes &routes,nlohmann::json &game,const nlohmann::json &input,const std::string &command,WallIssue &issue);
     bool place(nlohmann::json &game,const nlohmann::json &input,const std::string &command);
 };
 } // namespace wild::campaign

@@ -29,7 +29,7 @@ struct TransportWake {
 template <class Session> class LocalTransport {
     enum class State { Idle, Requested, Complete, Failed };
     std::shared_ptr<TransportWake> wake_ = std::make_shared<TransportWake>();
-    std::function<bool()> visualStep_;
+    std::function<bool(Session &)> visualStep_;
     State state_ = State::Idle;
     bool stop_ = false;
     std::string command_;
@@ -53,7 +53,7 @@ template <class Session> class LocalTransport {
                         wake_->visual = false;
                         lock.unlock();
                         // Campaign input always gets priority at tile boundaries.
-                        if (visualStep_ && visualStep_()) wake_->request();
+                        if (visualStep_ && visualStep_(engine)) wake_->request();
                         continue;
                     }
                 }
@@ -78,7 +78,7 @@ template <class Session> class LocalTransport {
 
   public:
     FrameSession frames;
-    void visualWork(std::shared_ptr<TransportWake> wake, std::function<bool()> step) {
+    void visualWork(std::shared_ptr<TransportWake> wake, std::function<bool(Session &)> step) {
         if (running() || !wake || !step) throw std::logic_error("Invalid visual work");
         wake_ = std::move(wake);
         visualStep_ = std::move(step);

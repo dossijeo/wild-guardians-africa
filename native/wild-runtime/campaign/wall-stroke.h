@@ -23,6 +23,6 @@ inline std::vector<spatial::BarrierSpan> stroke(const Json &game,spatial::Point 
         if (s.at("kind")!="wall" || (s.at("hp")<=0 && s.at("status")!="collapsing")) continue;
         occupied.push_back(physicalSpan(s));
     }
-    return spatial::barrierStroke(start,end,wallUnit,occupied);
+    return spatial::barrierStroke(start,end,wallUnit,occupied,true);
 }
 } // namespace wild::campaign::walls

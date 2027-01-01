@@ -703,6 +703,41 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+// First crop on a real site: replay preview requests, then try buying
+// a stroke with a blocked middle. Never leave paid fragments on its ends.
+static void wallPreviewControl() {
+    FarmReplay run;
+    run.engine=std::make_unique<NativeSession>("engine",".");
+    const Json options{{"enabled",true},{"language","es"},{"seen",Json::array()}};
+    run.send({{"action","start"},{"snapshot",worldSites[0][0]},{"tutorial",options}});
+    run.send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    run.send({{"action","recommended"}});
+    const auto at=run.send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
+    const float x=at[0],z=at[2];
+    run.send({{"action","plant"},{"crop",0},{"x",x},{"z",z}});
+    run.send({{"action","hire"},{"crew",{1,0,0,0}}});
+    const auto before=run.save();
+    WallProbe probe{1,1,0,{{x-3,z},{x-1,z},{x+1,z},{x+3,z}}};
+    if (run.engine->previewWall(probe)!=2) throw std::runtime_error("Missed blocked wall middle");
+    probe.path.resize(2);
+    if (run.engine->previewWall(probe)!=0) throw std::runtime_error("Rewound path stayed blocked");
+    for (bool bent:{false,true}) {
+        Json order={{"action","wall"},{"material",0},{"startX",x-3},{"startZ",z},{"x",x+3},{"z",z}};
+        if (bent) order["bends"]=Json::array({{x-1,z},{x+1,z}});
+        const auto result=run.send(order);
+        if (result.at("note")!="rejected" || result.at("wallIssue")[0]!=int(WallIssue::crop))
+            throw std::runtime_error("Partial wall or missing crop warning");
+    }
+    const auto costly=run.send({{"action","wall"},{"material",4},{"startX",x-40},{"startZ",z},{"x",x},{"z",z}});
+    const auto &why=costly.at("wallIssue");
+    if (why[0]!=int(WallIssue::funds) || why[1]<=why[2] ||
+        why[2]!=costly.at("money").get<int>()-workforce::model::wageFloor)
+        throw std::runtime_error("Wrong wall budget warning");
+    const auto after=run.save();
+    for (const auto *key:{"ledger","structures","nextId","sequence","suppressed","workers","tasks","rng","time"})
+        if (before.at(key)!=after.at(key)) throw std::runtime_error("Wall preview or refusal mutated state");
+}
+
 // The Swahili center in Gran Cañón could not admit the nine animals from
 // night 52 simultaneously. Use the generated site, without a device save.
 static void narrowRaid(bool fullBudget) {
@@ -2145,6 +2180,7 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
+    if (argc==1) wallPreviewControl();
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {
         test::expansionTerrain<FarmReplay>();

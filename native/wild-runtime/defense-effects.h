@@ -257,7 +257,7 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
         const float t = std::clamp(e.age / e.duration, 0.f, 1.f), pulse = .82f + .18f * std::sin(e.age * 3.f);
         // A negative normalTime.w marks placement guides only. The shader offsets
         // their depth through short meadow blades without shifting the ground hit.
-        const bool guide = e.kind == "tutorial" || e.kind == "wall" || e.kind == "aim" || e.kind == "invalid";
+        const bool guide = e.kind == "tutorial" || e.kind == "wall" || e.kind == "wallBlocked" || e.kind == "aim" || e.kind == "invalid";
         auto vertex = [guide](float x, float y, float z, float r, float g, float b, float a) {
             return DefenseVertex{x, y, z, r, g, b, guide ? .96f : a, 0, 0, 0, guide ? -1.f : 0.f};
         };
@@ -385,7 +385,9 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
                 }
             ring(e.x, e.z, radius - .0225f * scale, .0225f * scale, .38f, .84f, .73f, .68f * fade);
             ring(e.x, e.z, radius + .11f * scale, .01f * scale, .38f, .84f, .73f, .3f * fade);
-        } else if (e.kind == "wall") {
+        } else if (e.kind == "wall" || e.kind == "wallBlocked") {
+            const bool blocked=e.kind=="wallBlocked";
+            const float r=blocked?1.f:.55f, g=blocked?.09f:.94f, blue=blocked?.04f:.52f, alpha=blocked?.94f:.60f;
             float dx = e.toX - e.x, dz = e.toZ - e.z, len = std::hypot(dx, dz);
             if (len < .001f)
                 continue;
@@ -394,15 +396,15 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
             for (int i = 0; i < count; i++) {
                 float u = float(i) / count, v = float(i + 1) / count, x = e.x + dx * u, z = e.z + dz * u,
                       X = e.x + dx * v, Z = e.z + dz * v;
-                auto a = vertex(x - nx, ground(x - nx, z - nz), z - nz, .55f, .94f, .52f, .60f),
-                     b = vertex(x + nx, ground(x + nx, z + nz), z + nz, .55f, .94f, .52f, .60f),
-                     c = vertex(X - nx, ground(X - nx, Z - nz), Z - nz, .55f, .94f, .52f, .60f),
-                     d = vertex(X + nx, ground(X + nx, Z + nz), Z + nz, .55f, .94f, .52f, .60f);
+                auto a = vertex(x - nx, ground(x - nx, z - nz), z - nz, r, g, blue, alpha),
+                     b = vertex(x + nx, ground(x + nx, z + nz), z + nz, r, g, blue, alpha),
+                     c = vertex(X - nx, ground(X - nx, Z - nz), Z - nz, r, g, blue, alpha),
+                     d = vertex(X + nx, ground(X + nx, Z + nz), Z + nz, r, g, blue, alpha);
                 tri(a, b, c);
                 tri(c, b, d);
             }
-            ring(e.x, e.z, .3f, .06f, .68f, 1.f, .6f, .8f);
-            ring(e.toX, e.toZ, .3f, .06f, .68f, 1.f, .6f, .8f);
+            ring(e.x, e.z, .3f, .06f, r, g, blue, .9f);
+            ring(e.toX, e.toZ, .3f, .06f, r, g, blue, .9f);
         } else if (e.kind == "tutorial") {
             ring(e.x, e.z, e.radius + .045f * pulse, .022f, 1.f, .84f, .49f, .95f);
             ring(e.x, e.z, .66f * e.radius, .014f, 1.f, .94f, .73f, .92f);

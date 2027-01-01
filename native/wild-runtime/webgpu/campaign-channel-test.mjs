@@ -162,3 +162,23 @@ test('camera work is bounded and cannot steal a live frame or change command num
   c.terminate();
   assert.equal(await last,null);
 });
+test('wall survey never publishes a frame, steals an advance or accumulates pending checks', async () => {
+  const w=new Fake(), c=campaignChannel({worker:w});
+  const first=c.send({action:'start'});
+  w.reply({id:1, frame:frame(), ground});
+  await first;
+  const probe={gesture:1, revision:2, material:0, path:[[0,1],[3,5]]};
+  const hint=c.previewWall(probe);
+  assert.deepEqual(w.messages.at(-1),{wallId:1,probe});
+  assert.equal(await c.previewWall(probe),-1);
+  const tick=c.send({action:'advance'});
+  w.reply({wallId:17,edge:0});
+  w.reply({id:2,frame:frame({day:3})});
+  w.reply({wallId:1,edge:1});
+  assert.equal(await hint,1);
+  assert.equal((await tick).state.day,3);
+  assert.equal(c.count,2);
+  const last=c.previewWall(probe);
+  c.terminate();
+  assert.equal(await last,-1);
+});

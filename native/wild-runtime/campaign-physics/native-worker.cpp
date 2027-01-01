@@ -83,6 +83,18 @@ EMSCRIPTEN_KEEPALIVE char *campaign_input(size_t size) {
     input.resize(size);
     return input.data();
 }
+// Runs on the campaign worker between commands, with no WGP1 publication.
+EMSCRIPTEN_KEEPALIVE int campaign_wall_preview() {
+    try {
+        if (!session || input.empty() || input.size()>8192) return WallProbe::unavailable;
+        auto data=nlohmann::json::parse(input.begin(),input.end());
+        WallProbe probe;
+        data.at("gesture").get_to(probe.gesture);
+        data.at("material").get_to(probe.material);
+        data.at("path").get_to(probe.path);
+        return session->previewWall(probe);
+    } catch (const std::exception &) { return WallProbe::unavailable; }
+}
 EMSCRIPTEN_KEEPALIVE void campaign_close() {
     session.reset();
     camera={};

@@ -452,8 +452,11 @@ struct NativeSession::State {
                 !placement.removeWall(routes,game,input.at("targetId"),identity+"-"+std::to_string(sequence+1))) note="rejected";
             else routes.plotsChanged();
         } else if (action=="wall") {
-            if (!placement.buildWall(routes,game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
-            else routes.plotsChanged();
+            WallIssue issue;
+            if (!placement.buildWall(routes,game,input,identity+"-"+std::to_string(sequence+1),issue)) {
+                note="rejected";
+                extra["wallIssue"]={issue.reason,issue.cost,issue.available};
+            } else routes.plotsChanged();
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
 
         // Interactive sowing ends with a visible lesson before opening payroll.
@@ -595,6 +598,10 @@ NativeSession::NativeSession(const std::filesystem::path &,const std::filesystem
 NativeSession::~NativeSession() = default;
 const terrain::Expansion *NativeSession::expansion() const noexcept {
     return state_ && state_->expanded ? &*state_->expanded : nullptr;
+}
+int NativeSession::previewWall(const WallProbe &probe) {
+    if (!state_ || state_->game.empty()) return WallProbe::unavailable;
+    return state_->placement.previewWall(state_->game,probe);
 }
 void NativeSession::close() noexcept { state_.reset(); }
 

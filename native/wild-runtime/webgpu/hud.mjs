@@ -17,6 +17,21 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
   let replacing = false, placement = placementStream(module, refresh);
+  // Only one query can be outstanding. Keep the latest pointer position,
+  // never accumulate stale moves behind a campaign tick.
+  let wallSource, nextWall, wallBusy = false;
+  async function checkWall() {
+    if (wallBusy || !wallSource) return;
+    wallBusy = true;
+    try {
+      while (nextWall && !closed) {
+        const probe = nextWall;
+        nextWall = null;
+        const edge = await wallSource(probe);
+        if (!closed && module._wildWallReply(probe.revision, edge)) refresh();
+      }
+    } finally { wallBusy = false; }
+  }
   let cameraSource, centersCamera, mapsCamera, cameraBusy = false, advancing = false, failedWindow;
   let waterLoad, wetWindow;
   function waterImages() {
@@ -148,6 +163,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (module._wildGuideVisible() || module._wildRaidMoving() || module._wildFeedbackMoving?.()) refresh();
   }
   return {
+    wallSource(provider) { wallSource = provider; },
     cameraSource(provider) { cameraSource = provider; },
     cameraStats() {
       const p = !closed && module._wildCameraStats?.();
@@ -382,10 +398,15 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       const view = new Float32Array(module.HEAPU8.buffer, ptr, 2);
       return {x: view[0], z: view[1]};
     },
-    saveNotice(success) {
+    wallRejected([reason = 0, cost = 0, available = 0] = []) {
+      if (closed) return;
+      module._wildWallIssue(reason, cost, available);
+      this.saveNotice(false, true);
+    },
+    saveNotice(success, wall = false) {
       if (closed) return;
       clearTimeout(noticeTimer);
-      module._wildSaveNotice(success ? 1 : -1);
+      module._wildSaveNotice(wall ? -2 : success ? 1 : -1);
       refresh();
       noticeTimer = setTimeout(() => {
         if (closed) return;
@@ -428,7 +449,14 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (closed) return;
       const ptr = module._wildPanelInput(id, x, y);
       refresh();
-      return ptr ? JSON.parse(module.UTF8ToString(ptr)) : null;
+      const value = ptr ? JSON.parse(module.UTF8ToString(ptr)) : null;
+      if (id === 302 || id === 303 || id === 300) nextWall = null;
+      if (value?.wallProbe) {
+        nextWall = value.wallProbe;
+        void checkWall();
+        return null;
+      }
+      return value;
     },
     extraAccepted() {
       if (!closed) {

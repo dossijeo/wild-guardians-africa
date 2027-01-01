@@ -72,7 +72,7 @@ if ($Phase -in 'All','Bundle') {
     $bundle = "$Work/out/app/outputs/bundle/release/app-release.aab"
     Invoke-Verified java @('-cp',$classes,'game.wild.BundleTest',$bundle,$Assets,$Intro)
     Invoke-Verified java @('-jar',$Bundletool,'validate',"--bundle=$bundle")
-    foreach ($item in @{package='com.wildguardians.africa';versionCode='5';versionName='0.2.0'}.GetEnumerator()) {
+    foreach ($item in @{package='com.wildguardians.africa';versionCode='6';versionName='0.2.0'}.GetEnumerator()) {
         $attr = if ($item.Key -eq 'package') {'package'} else {"android:$($item.Key)"}
         $value = & java -jar $Bundletool dump manifest "--bundle=$bundle" "--xpath=/manifest/@$attr"
         if ($LASTEXITCODE -ne 0 -or "$value".Trim() -ne $item.Value) { throw "Unexpected $attr in bundle" }

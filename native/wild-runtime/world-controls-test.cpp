@@ -1144,7 +1144,58 @@ int main() {
         trace(SDL_EVENT_FINGER_MOTION,.55f,.5f);
         trace(SDL_EVENT_FINGER_MOTION,.55f,.63f);
         check(wall.action.empty() && wall.stroke.size()==3,"finger preview before purchase");
+        using Issue = wild::campaign::WallIssue;
+        check(WorldControls::wallNotice({Issue::funds,730,594},false)=="Coste 730 · Disponible 594" &&
+              WorldControls::wallNotice({Issue::crop},true)=="A crop blocks the wall" &&
+              WorldControls::wallNotice({Issue::passage},false).find("puerta")!=std::string::npos,
+              "wall receipt distinguishes budget, physical obstacles and routes");
+        const auto probe=wall.takeWallProbe();
+        check(probe && probe->path.size()==3 && !wall.takeWallProbe(),"only changed strokes trigger a probe");
+        std::vector<WorldEffect> preview;
+        check(wall.acceptWallProbe(probe->revision,1),"accept current wall hint");
+        wall.appendPreview(preview,[](float,float){return 0.f;});
+        check(preview.size()==2 && preview[0].kind=="wallBlocked" && preview[1].kind=="wallBlocked",
+              "one obstruction invalidates the entire line");
+        trace(SDL_EVENT_FINGER_MOTION,.55f,.655f);
+        const auto moved=wall.takeWallProbe();
+        check(moved && !wall.acceptWallProbe(probe->revision,1) && wall.acceptWallProbe(moved->revision,0)
+              && !wall.blockedEdge,"stale reply ignored after moving");
         trace(SDL_EVENT_FINGER_UP,.55f,.67f);
+        check(!wall.acceptWallProbe(moved->revision,1),"no preview after release");
+        auto retry=c;
+        retry.traceWall(300,0,0);
+        retry.traceWall(301,5,0);
+        retry.traceWall(301,5,4);
+        const auto end=retry.takeWallProbe();
+        check(end && retry.acceptWallProbe(end->revision,2),"mark last segment blocked");
+        retry.traceWall(301,5.2f,2);
+        check(retry.stroke.size()==3 && retry.stroke.back()==WorldControls::WallPoint{5,2},
+              "off-axis backtracking shortens instead of doubling");
+        retry.traceWall(301,5,0);
+        check(retry.stroke.size()==2 && !retry.blockedEdge &&
+              !retry.acceptWallProbe(end->revision,2),"back over blocked corner clears rejection");
+        retry.traceWall(301,3,.1f);
+        retry.traceWall(301,3,-4);
+        retry.traceWall(302,3,-4);
+        check(retry.action=="wall" && retry.wallBends.size()==1 &&
+              retry.wallBends[0]==WorldControls::WallPoint{3,0} && retry.pointZ==-4,
+              "only the corrected path is purchased");
+        retry=c;
+        retry.traceWall(300,0,0);
+        retry.traceWall(301,5,0);
+        retry.traceWall(301,5,3);
+        retry.traceWall(301,2,0);
+        check(retry.stroke.size()==2 && retry.stroke.back()==WorldControls::WallPoint{2,0},
+              "one sparse move may rewind past a bend");
+        retry.traceWall(301,0,0);
+        retry.traceWall(302,0,0);
+        check(retry.action.empty() && retry.stroke.empty(),"full rewind costs nothing");
+        retry=c;
+        for (auto p : std::vector<WorldControls::WallPoint>{{0,0},{6,0},{6,5},{3,5},{3,3},{0,3}})
+            retry.traceWall(retry.stroke.empty()?300:301,p[0],p[1]);
+        retry.traceWall(302,0,0);
+        check(retry.wallBends.size()==5 && retry.pointX==0 && retry.pointZ==0,
+              "concave closed loop does not rewind across its interior");
         check(wall.action=="wall" && wall.wallBends.size()==1 && wall.stroke.empty(),
               "continuous stroke commits a single bent wall");
         check(wall.camera.yaw==before.yaw && wall.camera.x==before.x && wall.camera.z==before.z,

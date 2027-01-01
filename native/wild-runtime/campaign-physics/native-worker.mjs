@@ -33,6 +33,19 @@ function unpack(m, result, terrain) {
 
 self.onmessage = async ({data}) => {
   if (closed) return;
+  if (data?.wallId) {
+    let edge = -1;
+    if (runtime && !busy) {
+      const bytes = encoder.encode(JSON.stringify(data.probe));
+      const ptr = bytes.length <= 8192 && runtime._campaign_input(bytes.length);
+      if (ptr) {
+        runtime.HEAPU8.set(bytes, ptr);
+        edge = runtime._campaign_wall_preview();
+      }
+    }
+    self.postMessage({wallId: data.wallId, edge});
+    return;
+  }
   if (data?.cameraId) {
     const {cameraId, cx, cz} = data;
     try {

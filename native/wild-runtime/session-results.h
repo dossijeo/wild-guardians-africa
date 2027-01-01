@@ -1,5 +1,6 @@
 #pragma once
 #include "response-effects.h"
+#include "campaign/wall-probe.h"
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -16,7 +17,13 @@ class SessionResults {
         std::uint64_t session = 0, sequence = 0;
         std::string requestId, action, note, error;
         SaveResult save = SaveResult::none;
+        wild::campaign::WallIssue wallIssue{};
     };
+    static wild::campaign::WallIssue readWallIssue(const Json &receipt) {
+        if (!receipt.contains("wallIssue")) return {};
+        const auto &i = receipt.at("wallIssue");
+        return {i.at(0).get<int>(), i.at(1).get<int>(), i.at(2).get<int>()};
+    }
     // Save is called once per batch, by reference. Throw means unknown outcome.
     using WriteSave = std::function<SaveResult(const std::string &)>;
     // False or throw means notification not acknowledged; must be idempotent
@@ -76,6 +83,7 @@ class SessionResults {
                     sawCommand = true;
                     p.needsNotice = true;
                     p.notice.note = event.at("note").get<std::string>();
+                    p.notice.wallIssue = readWallIssue(event);
                     if (event.contains("error")) {
                         if (!event.at("error").is_string())
                             return false;
