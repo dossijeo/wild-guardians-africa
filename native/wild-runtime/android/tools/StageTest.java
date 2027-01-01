@@ -52,6 +52,11 @@ public final class StageTest {
         embedded();
         List<String> first = DeliveryPlan.campaign(0, 0, false);
         check(DeliveryPlan.missing(DeliveryPlan.request(), List.of()).isEmpty());
+        List<String> warm = DeliveryPlan.missing(DeliveryPlan.preload(), List.of());
+        check(warm.equals(List.of("campaign", "labs", "actor_guardian", "actor_youngmale",
+                "actor_youngfemale", "actor_oldermale", "actor_olderfemale")));
+        check(DeliveryPlan.missing(DeliveryPlan.preload(), first).isEmpty());
+        check(DeliveryPlan.missing(DeliveryPlan.preload(), warm.subList(1, 7)).equals(List.of("campaign")));
         check(DeliveryPlan.canRepair(first, "biome0", List.of()));
         check(!DeliveryPlan.canRepair(first, "biome0", List.of("biome0")));
         check(!DeliveryPlan.canRepair(first, "biome1", List.of()));
@@ -73,6 +78,7 @@ public final class StageTest {
         for (int biome = 0; biome < 6; biome++) {
             for (int culture = 0; culture < 5; culture++) {
                 List<String> scene = DeliveryPlan.campaign(biome, culture, false);
+                check(scene.containsAll(warm));
                 check(scene.size() == 16 && scene.containsAll(List.of("foundation", "labs", "campaign", "biome" + biome, "culture" + culture)));
             }
         }

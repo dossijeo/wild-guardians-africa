@@ -135,11 +135,23 @@ public final class LauncherActivity extends SDLActivity implements PackDelivery.
         return Math.round(value * displayDensity());
     }
 
+    // SDL has mounted the menu and started its music. Give the first frames priority.
+    private final Runnable warmMenu = () -> {
+        if (!loading && !stopped && !isFinishing() && !isDestroyed()) delivery.preload();
+    };
+
+    private void menuReady() {
+        runOnUiThread(() -> {
+            if (cover != null && !isDestroyed()) cover.postDelayed(warmMenu, 600);
+        });
+    }
+
     // Called on SDLThread. Resuming a slot must never replay the opening.
     private void beginOpening(int selectedBiome, int selectedCulture, boolean audio, boolean fresh,
                               int film, boolean inEnglish) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
+            cover.removeCallbacks(warmMenu);
             events.clear();
             english = inEnglish;
             skip.setText(text("Omitir", "Skip"));
@@ -228,6 +240,7 @@ public final class LauncherActivity extends SDLActivity implements PackDelivery.
 
     @Override protected void onStop() {
         stopped = true;
+        cover.removeCallbacks(warmMenu);
         delivery.stop();
         if (video != null) position = Math.max(position, video.getCurrentPosition());
         stopVideo();

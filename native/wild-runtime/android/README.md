@@ -7,7 +7,14 @@ bundle in a separate job on manual runs from main. The development commands
 below produce an unsigned bundle.
 
 The launcher starts the shared C++ totem and menu directly in SDL3 Vulkan.
-Foundation ships at install time. Only confirming a new site starts the
+Foundation ships at install time. After the menu is ready, the launcher
+waits 600 ms and checks for missing campaign, labs, guardian and worker
+packs on validated unmetered Wi-Fi. Only packs Play reports as uninstalled
+are eligible. The menu never shows a download or consent dialog. Losing
+Wi-Fi or leaving the app cancels speculative work while the menu owns it.
+Selecting a campaign hands delivery to the normal progress and repair path.
+
+Only confirming a new site starts the
 local opening. Java presents it over SDL while Play delivers missing assets
 and C++ prepares the scene. Missing packs are requested automatically.
 Continue, library and chapter loads use the same path without the opening.

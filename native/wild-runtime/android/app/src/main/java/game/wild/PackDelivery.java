@@ -1,6 +1,11 @@
 package game.wild;
 
 import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.util.Log;
 
 import com.google.android.play.core.assetpacks.AssetLocation;
@@ -57,7 +62,103 @@ final class PackDelivery {
         play = AssetPackManagerFactory.getInstance(activity);
     }
 
+    // A speculative request never opens a progress panel, prompts for data,
+    // mounts resources or consumes a repair attempt. Only the first menu may
+    // start it. Once a player makes a request Play owns the normal workflow.
+    private boolean menuAttempted;
+    private ConnectivityManager.NetworkCallback monitor;
+    private List<String> speculative;
+
+    private static boolean unmeteredWifi(NetworkCapabilities caps) {
+        return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    void preload() {
+        if (menuAttempted) return;
+        menuAttempted = true;
+        int id = generation;
+        io.execute(() -> {
+            try {
+                List<String> missing = missing(DeliveryPlan.preload());
+                if (missing.isEmpty()) return;
+                activity.runOnUiThread(() -> {
+                    if (generation == id) preloadOnWifi(id, missing);
+                });
+            } catch (RuntimeException error) {
+                Log.w("WildDelivery", "Skipping menu preload", error);
+            }
+        });
+    }
+
+    private void preloadOnWifi(int id, List<String> missing) {
+        try {
+            ConnectivityManager cm = activity.getSystemService(ConnectivityManager.class);
+            if (cm == null || !unmeteredWifi(cm.getNetworkCapabilities(cm.getActiveNetwork()))) return;
+            monitor = new ConnectivityManager.NetworkCallback() {
+                @Override public void onLost(Network network) {
+                    if (monitor == this) endPreload(true);
+                }
+                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    if (monitor == this && !unmeteredWifi(caps)) endPreload(true);
+                }
+            };
+            cm.registerDefaultNetworkCallback(monitor, new Handler(Looper.getMainLooper()));
+            // A transfer left over from an earlier process belongs to the
+            // player. Never include it in a speculative cancel on network loss.
+            play.getPackStates(missing).addOnSuccessListener(snapshot -> {
+                if (monitor == null || generation != id) return;
+                List<String> idle = new ArrayList<>();
+                for (String name : missing) {
+                    AssetPackState state = snapshot.packStates().get(name);
+                    if (state != null && state.status() == AssetPackStatus.NOT_INSTALLED) idle.add(name);
+                }
+                if (idle.isEmpty()) {
+                    endPreload(false);
+                    return;
+                }
+                try {
+                    if (!unmeteredWifi(cm.getNetworkCapabilities(cm.getActiveNetwork()))) {
+                        endPreload(false);
+                        return;
+                    }
+                    speculative = idle;
+                    play.fetch(idle).addOnFailureListener(error -> {
+                        if (generation == id) endPreload(false);
+                    });
+                } catch (RuntimeException error) {
+                    endPreload(false);
+                    Log.w("WildDelivery", "Skipping speculative download", error);
+                }
+            }).addOnFailureListener(error -> {
+                if (generation == id) endPreload(false);
+            });
+        } catch (RuntimeException error) {
+            endPreload(false);
+            Log.w("WildDelivery", "Menu preload unavailable", error);
+        }
+    }
+
+    private void endPreload(boolean cancel) {
+        if (monitor == null) return;
+        ConnectivityManager.NetworkCallback callback = monitor;
+        monitor = null;
+        try {
+            activity.getSystemService(ConnectivityManager.class).unregisterNetworkCallback(callback);
+        } catch (RuntimeException error) {
+            Log.w("WildDelivery", "Cannot unregister menu network callback", error);
+        }
+        try {
+            if (cancel && speculative != null) play.cancel(speculative);
+        } catch (RuntimeException error) {
+            Log.w("WildDelivery", "Cannot stop menu preload", error);
+        }
+        speculative = null;
+    }
+
     void stop() {
+        endPreload(true);
         generation++;
         if (listener != null) play.unregisterListener(listener);
         listener = null;
@@ -70,8 +171,20 @@ final class PackDelivery {
     }
 
     void load(List<String> plan) {
+        // Detach before checkInstalled calls stop(). Its foreground fetch
+        // subscribes to any ongoing Play downloads for the requested packs.
+        menuAttempted = true;
+        endPreload(speculative != null && Collections.disjoint(plan, speculative));
         attempted.clear();
         checkInstalled(plan);
+    }
+
+    private List<String> missing(List<String> plan) {
+        List<String> installed = new ArrayList<>();
+        for (String name : plan) {
+            if (play.getPackLocation(name) != null) installed.add(name);
+        }
+        return DeliveryPlan.missing(plan, installed);
     }
 
     private void checkInstalled(List<String> plan) {
@@ -79,11 +192,7 @@ final class PackDelivery {
         int id = generation;
         view.progress(view.text("Comprobando recursos", "Checking assets"), -1);
         io.execute(() -> {
-            List<String> installed = new ArrayList<>();
-            for (String name : plan) {
-                if (play.getPackLocation(name) != null) installed.add(name);
-            }
-            List<String> missing = DeliveryPlan.missing(plan, installed);
+            List<String> missing = missing(plan);
             activity.runOnUiThread(() -> {
                 if (generation != id) return;
                 if (missing.isEmpty()) open(plan);

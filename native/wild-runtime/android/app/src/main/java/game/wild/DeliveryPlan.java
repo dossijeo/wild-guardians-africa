@@ -61,6 +61,12 @@ public final class DeliveryPlan {
         return Collections.unmodifiableList(new ArrayList<>(selected));
     }
 
+    // Shared by every new campaign and saved slot, regardless of site or sound.
+    static List<String> preload() {
+        return request("campaign", "labs", "actor_guardian", "actor_youngmale",
+                "actor_youngfemale", "actor_oldermale", "actor_olderfemale");
+    }
+
     public static List<String> campaign(int biome, int culture, boolean music) {
         List<String> packs = new ArrayList<>(files("tutorial", "biome" + biome, "culture" + culture));
         for (String name : PACKS.keySet()) if (name.startsWith("actor_")) packs.add(name);

@@ -57,6 +57,10 @@ class AndroidDelivery {
                             menu.english ? JNI_TRUE : JNI_FALSE);
         check();
     }
+    void menuReady() {
+        env->CallVoidMethod(activity, method("menuReady", "()V"));
+        check();
+    }
     void pickSave() {
         env->CallVoidMethod(activity, method("pickSave", "()V"));
         check();
@@ -186,6 +190,7 @@ class AndroidSession {
         std::vector<uint8_t>().swap(ui.pixels);
         audio();
         SDL_Log("Wild menu ready");
+        AndroidDelivery().menuReady();
     }
 
     void cancelGeneration() {
