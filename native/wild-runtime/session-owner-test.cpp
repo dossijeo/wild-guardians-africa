@@ -129,6 +129,42 @@ static void initialHiring(bool manual) {
           std::abs(t.command.at("seconds").get<double>() - .08) < 1e-12,
           "hiring did not resume once with the original debt");
 }
+static void lateRaid(bool raid, bool manual, double consumed, bool pause, bool switchSpeed) {
+    Fake t;
+    VisualPublication v;
+    ResponseEffects q;
+    SessionOwner<Fake> o(t, v, q, 1);
+    t.extra = {{"idleField", true}, {"holdFastForward", false}, {"raid", false}, {"actors", J::array()}};
+    o.automaticSpeed();
+    o.step(.04);
+    o.step(0, false);
+    drain(q);
+    if (manual) o.speed(5);
+    o.step(.041); // 205 ms, 150 reserved, 55 already owed
+    check(t.command.at("micros") == 150000, "fast dispatch");
+    t.never = true;
+    o.step(.120, false);
+    if (pause) {
+        o.paused(true);
+        o.step(1., false);
+        o.paused(false);
+    }
+    if (switchSpeed) o.speed(2);
+    t.extra["raid"] = raid;
+    t.extra["idleField"] = !raid;
+    t.custom = true;
+    t.consumed = consumed;
+    t.never = false;
+    o.step(.003, false);
+    const int rate = raid && !manual ? 1 : 5;
+    const double expected = .205 - consumed + .120 * rate + .003 * (switchSpeed ? 2 : rate);
+    check(!o.pending() && std::abs(o.backlog()-expected) < 1e-12, "fast wait balance");
+    check(o.clockStatus().speed == (switchSpeed ? 2 : rate), "wrong post-raid speed");
+    o.step(0, false);
+    check(std::abs(o.backlog()-expected) < 1e-12 && t.sends == 2, "double charge");
+    o.close();
+}
+
 static void automaticSpeed() {
     Fake t;
     VisualPublication v;
@@ -268,6 +304,12 @@ int main() {
             o.close();
         }
         automaticSpeed();
+        for (bool raid : {false,true})
+            for (bool manual : {false,true})
+                for (double consumed : {0., .025469, .15})
+                    for (bool pause : {false,true})
+                        for (bool change : {false,true})
+                            lateRaid(raid,manual,consumed,pause,change);
         authorityPause();
         initialHiring(false);
         initialHiring(true);

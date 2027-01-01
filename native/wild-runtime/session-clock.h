@@ -35,6 +35,16 @@ public:
         if (!paused_) add(wallSeconds, false, speed_);
         frameAvailable_ = true;
     }
+    // Only the elapsed balance can differ between these two readings of
+    // the same outstanding request. Keep pause, queued input and ownership.
+    void settleWait(const SessionClock &alternate) {
+        if (pending_ != Kind::Advance || alternate.pending_ != pending_ ||
+            reserved_ != alternate.reserved_ || fault_ || alternate.fault_)
+            throw std::logic_error("Mismatched advance clocks");
+        backlog_ = alternate.backlog_;
+        nanos_ = alternate.nanos_;
+        fraction_ = alternate.fraction_;
+    }
     void setSpeed(int value) {
         if (value != 1 && value != 2 && value != 5)
             throw std::invalid_argument("Unsupported speed");

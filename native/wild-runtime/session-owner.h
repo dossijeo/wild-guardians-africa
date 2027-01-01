@@ -233,7 +233,13 @@ template <class Transport> class SessionOwner {
         if (state_ != State::Running)
             return;
         try {
-            clock_.frame(clock_.boundaryBlocked() || authorityWaiting_ ? 0 : dt);
+            const double wall = clock_.boundaryBlocked() || authorityWaiting_ ? 0 : dt;
+            clock_.frame(wall);
+            if (raidWait_) {
+                raidWait_->setPaused(clock_.paused());
+                raidWait_->setSpeed(automatic_ && clock_.speed() == 5 ? 1 : clock_.speed());
+                raidWait_->frame(wall);
+            }
             drainInFlight();
             if (state_ != State::Running || local_ || clock_.pending())
                 return;
@@ -243,6 +249,12 @@ template <class Transport> class SessionOwner {
             if (next.kind == SessionClock::Kind::None)
                 return;
             ++requestId_;
+            // The interval that submitted the advance is already accounted
+            // for. From this point the raid may have started on the worker.
+            // Keep a second balance only for the automatic idle-to-raid case.
+            raidWait_.reset();
+            if (next.kind == SessionClock::Kind::Advance && automatic_ && clock_.speed() == 5)
+                raidWait_ = clock_;
             sentMicros_ = next.micros;
             sentSeconds_ = next.seconds;
             action_ = next.kind == SessionClock::Kind::Advance
@@ -432,6 +444,9 @@ template <class Transport> class SessionOwner {
                 }
                 localBody_.reset();
                 if (action_ == "advance") {
+                    if (raidWait_ && view.contains("raid") && view.at("raid") == true)
+                        clock_.settleWait(*raidWait_);
+                    raidWait_.reset();
                     if (confirmed >= 0) clock_.confirmMicros(confirmed);
                     else clock_.completeAdvance(applied);
                     ++inputTotals_.count;
@@ -731,6 +746,7 @@ template <class Transport> class SessionOwner {
     uint64_t session_, sequence_ = 0, requestId_ = 0;
     std::thread::id owner_;
     SessionClock clock_;
+    std::optional<SessionClock> raidWait_;
     State state_ = State::Running;
     std::string action_, raw_, queuedIdentity_, effectIdentity_;
     std::optional<Json> local_, queuedCommand_;
