@@ -19,6 +19,10 @@ Sustituye los dos campos entre corchetes antes de enviarlo. La lista de correos 
 | Recorrido | Qué observar |
 |---|---|
 | Antes de la primera siembra | Escucha al guardián, coloca el centro y tómate tiempo antes de contratar. Comprueba que el día no se agota mientras sigues las instrucciones iniciales. |
+| El jardín de carga | Toca la tierra, espera a que crezca el maíz y prueba a cancelar. Vuelve a entrar y comprueba la barra de progreso. |
+| Primer centro | Al confirmar la construcción, observa si la cámara se mantiene donde la dejaste. |
+| Cultivar | Elige una semilla distinta de la primera y planta dos brotes seguidos. Prueba **Cancelar** y, en otra ocasión, deja pasar diez segundos. |
+| Contratación | Comprueba si puedes seguir oyendo la voz del guía mientras eliges al equipo. |
 | De la semilla al almacén | Sigue a un granjero. Fíjate en el riego, la cosecha, el transporte y el momento en que cambia el saldo. |
 | Una ayuda en el campo | Cuando aparezca una tarea breve, intenta el gesto indicado. Reabre la partida y comprueba si el premio se ha contado una sola vez. |
 | Lejos de casa | Mueve, gira y acerca la cámara. Aléjate hasta que aparezca «Al centro» y úsalo. Indica si el terreno se corta o el encuadre cambia de golpe. |

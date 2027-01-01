@@ -6,7 +6,7 @@ export function browserMenu(module,{storage,settings,actions,language,refresh,re
   try { style=JSON.parse(storage.getItem(key))||{}; } catch {}
   const number=(x,fallback)=>Number.isFinite(x)?x:fallback;
   // The Three.js sunset rig expresses its key light in different units.
-  module._wildMenuInit(+(language.getLanguage()==='en'),+settings.sound,+settings.economy,
+  module._wildMenuInit(+(language.getLanguage()==='en'),+settings.sound,settings.worldMode,
     settings.fieldRate,+settings.fieldHold,+(style.music!==false),
     number(style.sun,.24)/.24,number(style.glow,.95)/.95,number(style.firePower,1.15),
     +(style.fireflies!==false),+(style.reduced??reduced),qualities.includes(style.quality)?qualities.indexOf(style.quality):2);
@@ -38,10 +38,10 @@ export function browserMenu(module,{storage,settings,actions,language,refresh,re
       // An embedded tab cannot close its parent. Return to the sanctuary.
       request(-2);section=null;
     }
-    const {sound,economy,fieldRate,fieldHold}=state;
+    const {sound,worldMode,fieldRate,fieldHold}=state;
     if(prev.english!==state.english)language.setLanguage(state.english?'en':'es');
     if(prev.music!==state.music)actions.music(state.music);
-    actions.settings({...settings,sound,economy,fieldRate,fieldHold});
+    actions.settings({...settings,sound,worldMode,fieldRate,fieldHold});
     try{storage.setItem(key,JSON.stringify(style));}catch{}
     refresh(screen!==prev.screen?focus:undefined,screen!==prev.screen);
   }

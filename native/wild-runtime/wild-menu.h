@@ -1,4 +1,5 @@
 #pragma once
+#include "resolution.h"
 #include "ui-space.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -29,6 +30,10 @@ struct WildMenu {
             title = tr("Elige tu cultura", "Choose your culture");
         else if (screen == "summary")
             title = tr("Tu elección", "Your selection");
+        else if (screen == "resolution")
+            title = tr("Resolución 3D", "3D resolution");
+        else if (screen == "output")
+            title = tr("Resolución de salida", "Output resolution");
         else if (screen == "options")
             title = tr("Opciones", "Options");
         else if (screen == "credits")
@@ -61,7 +66,13 @@ struct WildMenu {
     }
     int fieldRate = 2;
     bool fieldHold = false;
-    bool supportsReducedResolution = false, reducedResolution = false;
+    int worldMode = wild::render::Native;
+    int outputW = 0, outputH = 0;
+    std::vector<std::pair<int,int>> outputSizes;
+    std::string sizeLabel(int w, int h) const {
+        if (!w) return h ? tr("Pantalla completa", "Fullscreen") : tr("Automática", "Auto");
+        return std::to_string(w) + " x " + std::to_string(h);
+    }
     bool quit = false, fireflies = true, reduced = false;
     float sun = 1.f, glow = 1.f;
     bool english = false, musicOn = true, compactHome = false;
@@ -509,13 +520,6 @@ struct WildMenu {
                  : pressed == c.id ? 0xc0ad8fff
                                    : 0xffffffff);
         highlight(u, c);
-        if (c.id == "resolution" && supportsReducedResolution) {
-            const auto split = c.label.find('\n');
-            const float size = std::min(19.f, c.h * .34f), x = c.x + c.w * .5f;
-            u.text(c.label.substr(0, split), x, c.y + c.h * .32f, size, c.w * .88f, 0xfff4d2ff, false);
-            line(u, c.label.substr(split + 1), x, c.y + c.h * .71f, size * .9f, c.w * .88f);
-            return;
-        }
         if (c.id.rfind("load-", 0) == 0) {
             const auto split = c.label.find('\n');
             const std::string key = "save-" + c.id.substr(5);
@@ -654,15 +658,35 @@ struct WildMenu {
                 float z = std::min(42.f, ph * .12f);
                 add("zoom", tr("Ampliar", "Zoom"), cx + gw * .5f - z, py + ph * .115f - z * .5f, z, z);
             }
+        } else if (screen == "resolution" || screen == "output") {
+            const bool output = screen == "output";
+            const int count = output ? int(outputSizes.size()) : 4;
+            const int cols = output && count > 4 ? 2 : 1, rows = std::max(1,(count + cols - 1) / cols);
+            const float area = std::min(pw * .9f, output ? 620.f : 420.f);
+            const float cw = (area - gap * (cols - 1)) / cols;
+            const float rh = (ph * .58f - gap * (rows-1)) / rows;
+            for (int i=0; i<count; ++i) {
+                std::string text;
+                bool selected = i == worldMode;
+                if (output) {
+                    const auto [ow, oh] = outputSizes[i];
+                    selected = outputW == ow && outputH == oh;
+                    text = sizeLabel(ow, oh);
+                } else text = wild::render::resolutionName(i, english);
+                add("mode-" + std::to_string(i), (selected ? "> " : "") + text,
+                    cx - area * .5f + (i % cols) * (cw + gap), py + ph * .22f + (i / cols) * (rh + gap),
+                    cw, rh, 0, "", selected);
+            }
+            footer(false, "");
         } else if (screen == "options" || screen == "light" || screen == "micro") {
             const bool light = screen == "light";
             const bool micro = screen == "micro";
-            const int count = micro ? 2 : light ? 7 : browserOptions ? 6 : 8, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
+            const int count = micro ? 2 : light ? 7 : browserOptions ? 6 : outputSizes.empty() ? 8 : 9, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
             const float areaW = std::min(pw * .88f, 580.f), areaH = ph * .58f, x = cx - areaW * .5f,
                         y = py + ph * .22f;
             const float cw = (areaW - gap * (cols - 1)) / cols, rh = (areaH - gap * (rows - 1)) / rows;
-            const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light", "micro"};
-            const char *browser[] = {"language", "voice", "micro", "density", "sound", "light"};
+            const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light", "micro", "output"};
+            const char *browser[] = {"language", "voice", "micro", "resolution", "sound", "light"};
             const char *lnames[] = {"sun",     "glow",        "firePower", "fireflies",
                                     "reduced", "menuQuality", "reset"};
             for (int i = 0; i < count; i++) {
@@ -674,9 +698,6 @@ struct WildMenu {
                         std::string(tr("Idioma", "Language")) + "  ·  " + (english ? "English" : "Español");
                 else if (id == "voice")
                     label = std::string(tr("Sonidos", "Sounds")) + "  ·  " + (sfx > 0 ? tr("Sí","On") : tr("No","Off"));
-                else if (id == "density")
-                    label = std::string(tr("Resolución", "Resolution")) + "  ·  " +
-                            (resolution ? tr("Ahorro","Low") : tr("Nativa","Native"));
                 else if (id == "sfx")
                     label = std::string(tr("Sonidos", "Sounds")) + "  ·  " + pct(sfx);
                 else if (id == "music")
@@ -686,15 +707,11 @@ struct WildMenu {
                     const char *en[] = {"Very low", "Low", "Medium", "High"};
                     label = std::string(tr("Calidad del juego", "Game quality")) + "  ·  " +
                             (english ? en[std::clamp(quality, 0, 3)] : es[std::clamp(quality, 0, 3)]);
-                } else if (id == "resolution" && supportsReducedResolution) {
-                    label = std::string("Wild Super Resolution\n") +
-                            tr("(+20% performance boost)", "(+20% performance boost)") +
-                            "  ·  " + (reducedResolution ? tr("Sí", "On") : tr("No", "Off"));
                 } else if (id == "resolution") {
-                    const char *es[] = {"Según calidad", "Ahorro", "Ahorro alto", "Ahorro máximo"};
-                    const char *en[] = {"Match quality", "Economy", "High saving", "Maximum saving"};
-                    label = std::string(tr("Resolución", "Resolution")) + "  ·  " +
-                            (english ? en[std::clamp(resolution, 0, 3)] : es[std::clamp(resolution, 0, 3)]);
+                    label = std::string(tr("Resolución 3D", "3D resolution")) + "  ·  " +
+                            wild::render::resolutionName(worldMode, english);
+                } else if (id == "output") {
+                    label = std::string(tr("Salida", "Output")) + "  ·  " + sizeLabel(outputW,outputH);
                 } else if (id == "sound")
                     label = std::string(tr("Música del menú", "Menu music")) + "  ·  " +
                             (musicOn ? tr("Sí", "On") : tr("No", "Off"));
@@ -887,7 +904,10 @@ struct WildMenu {
         else if (screen == "preview")
             go(previewScreen, (previewScreen == "biome" ? "biome" + std::to_string(biome)
                                                         : "culture" + std::to_string(culture)));
-        else if (screen == "micro")
+        else if (screen == "resolution" || screen == "output") {
+            const auto prior = screen;
+            go("options",prior);
+        } else if (screen == "micro")
             go("options","micro");
         else if (screen == "light")
             go("options", "light");
@@ -1018,6 +1038,20 @@ struct WildMenu {
             }
             return;
         }
+        if (screen == "resolution" || screen == "output") {
+            const bool output = screen == "output";
+            const int count = output ? int(outputSizes.size()) : 4;
+            for (int i=0; i<count; ++i) if (id == "mode-" + std::to_string(i)) {
+                if (output) {
+                    outputW = outputSizes[i].first;
+                    outputH = outputSizes[i].second;
+                    action = "output";
+                } else worldMode = i;
+                back();
+                return;
+            }
+            return;
+        }
         if (screen == "options" || screen == "light" || screen == "micro") {
             if (id == "language")
                 english = !english;
@@ -1025,16 +1059,16 @@ struct WildMenu {
                      (id.find("-minus") != std::string::npos || id.find("-plus") != std::string::npos)) {
                 const auto cut = id.rfind('-');
                 adjust(id.substr(0, cut), id.substr(cut) == "-minus" ? -.1f : .1f);
-            } else if (browserOptions && id == "density")
-                resolution = !resolution;
-            else if (browserOptions && id == "voice")
+            } else if (browserOptions && id == "voice")
                 sfx = sfx > 0 ? 0.f : 1.f;
             else if (id == "quality")
                 quality = (quality + 1) % 4;
-            else if (id == "resolution" && supportsReducedResolution)
-                reducedResolution = !reducedResolution;
             else if (id == "resolution")
-                resolution = (resolution + 1) % 4;
+                go("resolution", "mode-" + std::to_string(worldMode));
+            else if (id == "output" && !outputSizes.empty()) {
+                auto i = std::find(outputSizes.begin(), outputSizes.end(), std::make_pair(outputW,outputH));
+                go("output","mode-" + std::to_string(i==outputSizes.end()?0:i-outputSizes.begin()));
+            }
             else if (id == "sound")
                 musicOn = !musicOn;
             else if (id == "light")

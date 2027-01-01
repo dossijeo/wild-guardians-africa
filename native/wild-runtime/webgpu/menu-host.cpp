@@ -33,7 +33,7 @@ struct WildWebMenu {
         data = nlohmann::json{
             {"screen",menu.screen},{"title",menu.pageTitle()},{"focus",menu.focus},{"description",description},
             {"rows",std::move(rows)},{"action",menu.quit ? "exit" : menu.action},{"english",menu.english},
-            {"sound",menu.sfx > 0},{"music",menu.musicOn},{"economy",bool(menu.resolution)},
+            {"sound",menu.sfx > 0},{"music",menu.musicOn},{"worldMode",menu.worldMode},
             {"fieldRate",menu.fieldRate},{"fieldHold",menu.fieldHold},
             {"light",{menu.sun,menu.glow,menu.firePower,menu.fireflies,menu.reduced,menu.menuQuality}}
         }.dump();
@@ -42,14 +42,14 @@ struct WildWebMenu {
 };
 static WildWebMenu host;
 extern "C" {
-EMSCRIPTEN_KEEPALIVE void wildMenuInit(int english, int sound, int economy, int rate, int hold, int music,
+EMSCRIPTEN_KEEPALIVE void wildMenuInit(int english, int sound, int worldMode, int rate, int hold, int music,
     float sun, float glow, float power, int flies, int reduced, int quality) {
     auto &m = host.menu;
     m = WildMenu{};
     m.browserOptions = true;
     m.english = english;
     m.sfx = sound ? 1.f : 0.f;
-    m.resolution = economy ? 1 : 0;
+    m.worldMode = std::clamp(worldMode, 0, 3);
     m.fieldRate = std::clamp(rate, 0, 3);
     m.fieldHold = hold;
     m.musicOn = music;

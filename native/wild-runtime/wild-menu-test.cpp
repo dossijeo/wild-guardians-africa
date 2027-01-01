@@ -489,29 +489,30 @@ static void resolutionOption() {
     WildMenu menu;
     menu.resize(1280, 720);
     menu.show("options", "resolution");
-    click(menu, "resolution");
-    check(menu.resolution == 1 && !menu.reducedResolution, "desktop retains the resolution cycle");
-    menu.supportsReducedResolution = true;
-    menu.reducedResolution = true;
-    for (bool english : {false, true}) {
-        menu.english = english;
-        for (auto size : {std::pair{2400, 1080}, std::pair{844, 390}, std::pair{390, 844}}) {
-            const auto [w, h] = size;
-            menu.resize(w, h);
-            const auto before = control(menu, "resolution");
-            const std::string option = english ? "Wild Super Resolution\n(+20% performance boost)  ·  "
-                                               : "Wild Super Resolution\n(+20% performance boost)  ·  ";
-            check(before.label == option + (english ? "On" : "Sí"), "Android resolution label");
-            touch(menu, "resolution", w, h);
-            const auto after = control(menu, "resolution");
-            check(!menu.reducedResolution && after.label == option + (english ? "Off" : "No"),
-                  "return to native with touch");
-            check(before.x == after.x && before.y == after.y && before.w == after.w && before.h == after.h,
-                  "stable hit area");
-            touch(menu, "resolution", w, h);
-            check(menu.reducedResolution && menu.resolution == 1 && !menu.reduced, "enable reconstruction");
+    check(menu.worldMode == 0, "native by default");
+    for (bool english : {false,true}) {
+        menu.english=english;
+        for (auto size : {std::pair{2400,1080}, std::pair{844,390}, std::pair{390,844}}) {
+            const auto [w,h]=size;
+            menu.resize(w,h);
+            for (int i=3;i>=0;--i) {
+                touch(menu,"resolution",w,h);
+                check(menu.screen=="resolution", "3D resolution list");
+                touch(menu,"mode-"+std::to_string(i),w,h);
+                check(menu.screen=="options" && menu.worldMode==i &&
+                      control(menu,"resolution").label.find(wild::render::resolutionName(i,english))!=std::string::npos,
+                      "selected 3D resolution");
+            }
         }
     }
+    menu.outputSizes={{0,0},{0,1},{1280,720}};
+    menu.resize(1280,720);
+    click(menu,"output");
+    click(menu,"mode-2");
+    check(menu.outputW==1280 && menu.outputH==720 && !menu.worldMode, "independent window size");
+    using namespace wild::render;
+    check(worldSize(2424,1080,Wsr).w==1939 && worldSize(2424,1080,Wsr).h==864, "WSR rounding");
+    check(worldSize(1920,1080,Linear75).w==1440 && worldSize(1920,1080,Linear50).h==540, "bilinear sizes");
 }
 
 int main() {

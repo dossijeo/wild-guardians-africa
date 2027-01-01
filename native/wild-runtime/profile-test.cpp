@@ -31,26 +31,37 @@ int main() {
     } cleanup{temp};
     Profile p{temp / u8"partidas de prueba · día uno"}, copy{temp / "copy"};
     check(p.read() == Preferences{});
-    check(p.read(true).reducedResolution);
+    check(p.read().worldMode == 0);
     Preferences settings{true, false, true, false, .47f, .2f, 1.15f, .7f, 2.4f, 5, 4, 0, 3, 2};
     settings.fieldRate = 0;
     settings.fieldHold = true;
     p.write(settings);
     check(Profile{p.root}.read() == settings);
-    check(!settings.reducedResolution && !p.read(true).reducedResolution);
+    check(!settings.worldMode && !p.read().worldMode);
     {
         const auto path = p.root / "settings.json";
         std::ofstream(path) << R"({"version":1,"english":true,"musicOn":false,"reduced":true,"fireflies":false,
           "music":0.47,"sfx":0.2,"sun":1.15,"glow":0.7,"firePower":2.4,"biome":5,"culture":4,"quality":0,
           "resolution":3,"menuQuality":2,"fieldRate":0,"fieldHold":true})";
         check(Profile{p.root}.read() == settings);
-        check(Profile{p.root}.read(true).reducedResolution);
+        check(Profile{p.root}.read().worldMode == 0);
+        std::ofstream(path) << R"({"version":1,"english":true,"musicOn":false,"reduced":true,"fireflies":false,
+          "music":0.47,"sfx":0.2,"sun":1.15,"glow":0.7,"firePower":2.4,"biome":5,"culture":4,"quality":0,
+          "resolution":3,"menuQuality":2,"fieldRate":0,"fieldHold":true,"reducedResolution":true})";
+        check(Profile{p.root}.read().worldMode == 1);
     }
-    settings.reducedResolution = true;
+    for (int i = 0; i < 4; ++i) {
+        settings.worldMode = i;
+        settings.outputW = 1280;
+        settings.outputH = 720;
+        p.write(settings);
+        check(Profile{p.root}.read() == settings);
+    }
+    settings.worldMode = 1;
     check(!(p.read() == settings));
     p.write(settings);
     check(Profile{p.root}.read() == settings);
-    settings.reducedResolution = false;
+    settings.worldMode = 0;
     p.write(settings);
     check(Profile{p.root}.read() == settings);
     p.write(Preferences{});

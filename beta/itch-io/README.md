@@ -18,6 +18,9 @@ El flujo comprueba que el contenido extraído quede por debajo de 500 MB, con un
 
 ## Prueba de la página alojada
 
+- En una pantalla de alta densidad, comprueba **Opciones → Resolución 3D → Nativa**. En campaña se usa la densidad de píxeles comunicada por el navegador hasta 8.294.400 píxeles y 8.192 por lado. WSR reconstruye la imagen desde el 80 % de cada dimensión. Bilineal permite elegir el 75 % o el 50 %. La interfaz mantiene la resolución de salida en los cuatro modos.
+- Desde **Biblioteca**, abre los tres laboratorios y vuelve al tótem. En **Cultivos**, usa **Añadir muestra** y cambia la velocidad para ver el crecimiento.
+- En el jardín de carga, planta un maíz y pulsa **Cancelar**. Comprueba que vuelves al menú y puedes empezar otra vez.
 - Usa un navegador de escritorio con WebGPU y aceleración gráfica. Comprueba que se puede pulsar para empezar, que se oye la apertura y que se puede saltar.
 - Crea una aldea, mueve la cámara, siembra y termina la contratación. Entra y sal de pantalla completa. Comprueba que los botones siguen respondiendo bajo el puntero.
 - Recarga la página y usa **Continuar** con el mismo navegador y perfil. Las restricciones del almacenamiento embebido o la eliminación de los datos del sitio pueden impedir recuperar partidas.

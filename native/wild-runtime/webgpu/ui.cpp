@@ -49,6 +49,7 @@ static void takePhoto(unsigned w, unsigned h) {
     const auto r = wild::preview::crop(w, h);
     captureImage(r.x, r.y, r.w, r.h, wild::preview::width, wild::preview::height);
 }
+int worldMode = wild::render::Native;
 struct Screen {
     bool capture = false;
     std::vector<WetTile> tiles;
@@ -362,10 +363,11 @@ struct Screen {
         }
         void beginPortrait() {
             const auto &r = s.guideViewport;
-            wgpuRenderPassEncoderSetViewport(pass, r.x, r.y, r.w, r.h, 0, .0001f);
+            const float sx = float(s.raster.w) / s.width, sy = float(s.raster.h) / s.height;
+            wgpuRenderPassEncoderSetViewport(pass, r.x*sx, r.y*sy, r.w*sx, r.h*sy, 0, .0001f);
         }
         bool portrait() { return s.actors.drawPortrait(pass); }
-        void endPortrait() { wgpuRenderPassEncoderSetViewport(pass, 0, 0, s.width, s.height, 0, 1); }
+        void endPortrait() { wgpuRenderPassEncoderSetViewport(pass, 0, 0, s.raster.w, s.raster.h, 0, 1); }
     };
     wild::render::EffectMesh effectMesh;
     std::vector<WorldEffect> guideEffects;
@@ -561,6 +563,7 @@ struct Screen {
     WGPUSurface surface = nullptr;
     WGPUTextureFormat format{};
     unsigned width = 0, height = 0;
+    wild::render::WorldSize raster{};
     bool open(bool bgra, const uint8_t *pixels, unsigned w, unsigned h) {
         device = emscripten_webgpu_get_device();
         if (!device)
@@ -599,6 +602,12 @@ struct Screen {
             wgpuSurfaceConfigure(surface, &cfg);
             width = w;
             height = h;
+        }
+        const int mode = vp ? worldMode : wild::render::Native;
+        raster = wild::render::worldSize(w,h,mode);
+        if (vp && scene) {
+            scene->visual[2] = float(raster.w);
+            scene->visual[3] = float(raster.h);
         }
         const auto *effects = &actors.effects();
         if (vp && scene && skyReady) {
@@ -642,7 +651,7 @@ struct Screen {
                                  guideViewport.w, guideViewport.h};
                              return wild::render::compose(commands, layers, vp);
                          },
-                         page, vp && capture ? takePhoto : nullptr);
+                         page, vp && capture ? takePhoto : nullptr, mode);
         if (target)
             wgpuTextureViewRelease(target);
         wgpuTextureRelease(next.texture);
@@ -713,6 +722,7 @@ static int openUi(int bgra, bool front) {
     return 1;
 }
 EMSCRIPTEN_KEEPALIVE int wildOpen(int bgra) { return openUi(bgra, false); }
+EMSCRIPTEN_KEEPALIVE void wildSetWorldMode(int mode) { worldMode = std::clamp(mode,0,3); }
 EMSCRIPTEN_KEEPALIVE int wildFront(int bgra) { return openUi(bgra, true); }
 EMSCRIPTEN_KEEPALIVE int wildHome(int english, int sound, int resume) {
     if (!screen || !screen->front || screen->selector)

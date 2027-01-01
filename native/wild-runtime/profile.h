@@ -21,7 +21,8 @@ struct Preferences {
     float music = .55f, sfx = 1, sun = 1, glow = 1, firePower = 1.15f;
     int biome = 0, culture = 0, quality = 2, resolution = 0, menuQuality = 1;
     int fieldRate = 2;
-    bool fieldHold = false, reducedResolution = false;
+    bool fieldHold = false;
+    int worldMode = 0, outputW = 0, outputH = 0;
     template <class Menu> void apply(Menu &m) const {
         m.english = english;
         m.musicOn = musicOn;
@@ -39,12 +40,14 @@ struct Preferences {
         m.menuQuality = menuQuality;
         m.fieldRate = fieldRate;
         m.fieldHold = fieldHold;
-        m.reducedResolution = reducedResolution;
+        m.worldMode = worldMode;
+        m.outputW = outputW;
+        m.outputH = outputH;
     }
     template <class Menu> static Preferences from(const Menu &m) {
         return {m.english, m.musicOn,   m.reduced, m.fireflies, m.music,   m.sfx,        m.sun,
                 m.glow,    m.firePower, m.biome,   m.culture,   m.quality, m.resolution, m.menuQuality, m.fieldRate,
-                m.fieldHold, m.reducedResolution};
+                m.fieldHold, m.worldMode, m.outputW, m.outputH};
     }
     bool operator==(const Preferences &p) const;
 };
@@ -77,7 +80,7 @@ struct Profile {
     // Optional presentation hook, notified only after a new copy is durable.
     std::function<void(const std::filesystem::path &)> onCopy{};
     std::filesystem::path previewPath(const std::string &id) const;
-    Preferences read(bool defaultReducedResolution = false) const;
+    Preferences read() const;
     void write(const Preferences &) const;
     std::vector<Campaign> list(bool &damaged) const;
     using SiteResolver = std::function<std::string(std::string_view, std::string_view)>;

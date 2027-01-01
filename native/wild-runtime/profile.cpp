@@ -142,7 +142,7 @@ Json encode(const Preferences &p) {
             {"quality", p.quality},
             {"resolution", p.resolution},
             {"menuQuality", p.menuQuality}, {"fieldRate", p.fieldRate}, {"fieldHold", p.fieldHold},
-            {"reducedResolution", p.reducedResolution}};
+            {"worldMode", p.worldMode}, {"outputW", p.outputW}, {"outputH", p.outputH}};
 }
 } // namespace
 bool Preferences::operator==(const Preferences &p) const {
@@ -150,14 +150,13 @@ bool Preferences::operator==(const Preferences &p) const {
            music == p.music && sfx == p.sfx && sun == p.sun && glow == p.glow && firePower == p.firePower &&
            biome == p.biome && culture == p.culture && quality == p.quality && resolution == p.resolution &&
            menuQuality == p.menuQuality && fieldRate == p.fieldRate && fieldHold == p.fieldHold &&
-           reducedResolution == p.reducedResolution;
+           worldMode == p.worldMode && outputW == p.outputW && outputH == p.outputH;
 }
-Preferences Profile::read(bool defaultReducedResolution) const {
+Preferences Profile::read() const {
     require(!root.empty());
     const auto file = root / "settings.json";
     if (!fs::exists(file)) {
         Preferences defaults;
-        defaults.reducedResolution = defaultReducedResolution;
         return defaults;
     }
     const auto j = parse(bytes(file, 16384));
@@ -170,7 +169,9 @@ Preferences Profile::read(bool defaultReducedResolution) const {
             number(j.at("culture"), 0, 4),         number(j.at("quality"), 0, 3),
             number(j.at("resolution"), 0, 3),      number(j.at("menuQuality"), 0, 2),
             j.contains("fieldRate") ? number(j.at("fieldRate"), 0, 3) : 2, j.value("fieldHold",false),
-            j.value("reducedResolution", defaultReducedResolution)};
+            j.contains("worldMode") ? number(j.at("worldMode"), 0, 3) : int(j.value("reducedResolution", false)),
+            j.contains("outputW") ? number(j.at("outputW"), 0, 16384) : 0,
+            j.contains("outputH") ? number(j.at("outputH"), 0, 16384) : 0};
 }
 void Profile::write(const Preferences &p) const {
     require(!root.empty());

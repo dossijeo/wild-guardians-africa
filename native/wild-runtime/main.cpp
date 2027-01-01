@@ -199,10 +199,58 @@ struct App {
     WorldView world;
     LicenseView license;
 
+    // A windowed size is in output pixels. Borderless mode follows the
+    // current monitor without changing the OS display mode or refresh rate.
+    void outputs() {
+        SDL_Rect area{};
+        const auto display = SDL_GetDisplayForWindow(window);
+        const float density = std::max(1.f, SDL_GetWindowPixelDensity(window));
+        auto &sizes = wildMenu.outputSizes;
+        sizes = {{0,0},{0,1}};
+        if (!SDL_GetDisplayUsableBounds(display,&area)) return;
+        for (const auto w : {960, 1280, 1366, 1600, 1920, 2560, 3200, 3840}) {
+            const int h = w == 1366 ? 768 : w * 9 / 16;
+            if (w <= area.w * density && h + 40 * density <= area.h * density)
+                sizes.emplace_back(w,h);
+        }
+    }
+    bool changeOutput() {
+        auto &m = wildMenu;
+        outputs();
+        auto &list = m.outputSizes;
+        if (std::find(list.begin(),list.end(),std::make_pair(m.outputW,m.outputH)) == list.end())
+            m.outputW = m.outputH = 0;
+        const bool full = !m.outputW && m.outputH;
+        if (bool(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != full &&
+            (!SDL_SetWindowFullscreen(window,full) || !SDL_SyncWindow(window))) return false;
+        if (full) return true;
+        if (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED)
+            if (!SDL_RestoreWindow(window) || !SDL_SyncWindow(window)) return false;
+        const float scale = std::max(1.f, SDL_GetWindowPixelDensity(window));
+        int w = int(std::round((m.outputW ? m.outputW : 1280) / scale));
+        int h = int(std::round((m.outputH ? m.outputH : 720) / scale));
+        const auto display = SDL_GetDisplayForWindow(window);
+        SDL_Rect area{};
+        if (!m.outputW && SDL_GetDisplayUsableBounds(display,&area)) {
+            const float fit = std::min({1.f, float(area.w)/w, float(area.h-48)/h});
+            w = std::max(320,int(w*fit));
+            h = std::max(320,int(h*fit));
+        }
+        const int center = SDL_WINDOWPOS_CENTERED_DISPLAY(display);
+        return SDL_SetWindowSize(window,w,h) && SDL_SetWindowPosition(window,center,center) &&
+               SDL_SyncWindow(window);
+    }
     void toggleFullscreen() {
         const bool on = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-        if (!SDL_SetWindowFullscreen(window, !on))
+        if (!SDL_SetWindowFullscreen(window, !on)) {
             SDL_Log("Fullscreen: %s", SDL_GetError());
+            return;
+        }
+        if (!automated && !viewer()) {
+            wildMenu.outputW = 0;
+            wildMenu.outputH = on ? 0 : 1;
+            storeSettings();
+        }
     }
 
     bool viewer() const {
@@ -260,6 +308,11 @@ struct App {
                 wildMenu.showError("No se pudieron leer los ajustes. Se usarán los iniciales.");
             }
             saved.apply(wildMenu);
+            outputs();
+            if ((saved.outputW || saved.outputH) && !changeOutput()) {
+                wildMenu.outputW = wildMenu.outputH = 0;
+                changeOutput();
+            }
             refresh();
         }
         audio();
@@ -866,6 +919,17 @@ int main(int argc, char **argv) {
                     if (!app.wildMenu.action.empty() || beforeEvent.screen != app.wildMenu.screen ||
                         !(Preferences::from(beforeEvent) == Preferences::from(app.wildMenu)))
                         app.media.click();
+                    if (app.wildMenu.screen == "options" && beforeEvent.screen != "options")
+                        app.outputs();
+                    if (app.wildMenu.action == "output") {
+                        app.wildMenu.action.clear();
+                        if (!app.changeOutput()) {
+                            app.wildMenu.outputW = app.wildMenu.outputH = 0;
+                            app.changeOutput();
+                            app.wildMenu.showError(app.wildMenu.english ? "Display size unavailable" :
+                                                                         "Resolución no disponible");
+                        }
+                    }
                     app.storeSettings();
                     if (beforeEvent.screen != "cinema" && app.wildMenu.screen == "cinema")
                         app.refresh();

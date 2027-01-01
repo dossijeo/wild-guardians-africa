@@ -76,7 +76,7 @@ class WorldRenderer {
     bool assetWarning() const;
     void effects(const std::vector<WorldEffect> &);
     bool prepare(SDL_GPUCommandBuffer *, const WorldCamera &, int w, int h, float elapsed,
-                 const wild::motion::PaletteBatch* poses = nullptr, bool reducedResolution = false);
+                 const wild::motion::PaletteBatch* poses = nullptr, int worldMode = 0);
     bool photograph(SlotPhoto &) const;
     void draw(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, int w, int h);
     void close();

@@ -1,3 +1,4 @@
+#include "resolution.h"
 #include "world-sun.h"
 #include <optional>
 #ifndef NOMINMAX
@@ -1284,7 +1285,6 @@ bool WorldRenderer::Impl::pipelines() {
         p.depth_stencil_state = {};
         wild::gpu::presentationTarget(gpu, p);
         screen = wild::gpu::createPipeline(gpu, &p);
-#ifdef __ANDROID__
         if (auto *filter = createShader(gpu, "spatialPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1)) {
             p.fragment_shader = filter;
             spatial = wild::gpu::createPipeline(gpu, &p);
@@ -1292,7 +1292,6 @@ bool WorldRenderer::Impl::pipelines() {
         }
         if (!spatial)
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "World upsampling unavailable, keeping native resolution");
-#endif
     }
     if (fullVS)
         SDL_ReleaseGPUShader(gpu, fullVS);
@@ -2933,7 +2932,7 @@ void WorldRenderer::release() {
 }
 
 bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, int w, int h, float elapsed,
-                            const wild::motion::PaletteBatch *poses, bool reducedResolution) {
+                            const wild::motion::PaletteBatch *poses, int worldMode) {
     if (!impl || !impl->loaded || !cmd || w <= 0 || h <= 0 || !finite(elapsed) || !finite(cam.x) ||
         !finite(cam.y) || !finite(cam.z) || !finite(cam.yaw) || !finite(cam.pitch) || !finite(cam.distance) ||
         cam.distance <= 0) {
@@ -2943,16 +2942,12 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     auto &p = *impl;
     const int displayWidth = w, displayHeight = h;
     // Scale only the world targets. Keep the output viewport and HUD in display pixels.
-    const bool scaleWorld = reducedResolution && p.spatial && w >= 5 && h >= 5;
-    p.useSpatial = scaleWorld;
-    if (scaleWorld) {
-        w = int(uint64_t(w) * 4 / 5);
-        h = int(uint64_t(h) * 4 / 5);
-    } else if (w <= 1440 && h <= 1440 && uint64_t(w) * h <= 1050000) {
-        // Supersample the fine geometry of the blades, roof trim and characters.
-        w *= 2;
-        h *= 2;
-    }
+    if (worldMode == wild::render::Wsr && !p.spatial) worldMode = wild::render::Native;
+    const auto target = wild::render::worldSize(w, h, worldMode);
+    const bool scaleWorld = target.w != unsigned(w) || target.h != unsigned(h);
+    p.useSpatial = scaleWorld && worldMode == wild::render::Wsr;
+    w = int(target.w);
+    h = int(target.h);
     if (!p.resize(Uint32(w), Uint32(h))) {
         error = SDL_GetError();
         return false;

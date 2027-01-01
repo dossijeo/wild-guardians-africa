@@ -1,6 +1,9 @@
 #pragma once
 #include "../ui-pipeline.h"
 #include "pipeline.h"
+#include "../resolution.h"
+#include "../world-scene.h"
+#include "shaders.h"
 #include <webgpu/webgpu.h>
 #include <cstddef>
 #include <cstdint>
@@ -54,8 +57,78 @@ class UiPass {
         d.usage = usage | WGPUBufferUsage_CopyDst;
         return wgpuDeviceCreateBuffer(device_, &d);
     }
-    WGPUBindGroup makeGroup(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count) {
-        const auto layout = wgpuRenderPipelineGetBindGroupLayout(pipeline_, index);
+    WGPUTextureFormat format_{};
+    // Allocated lazily, only while a scaled campaign owns this UiPass.
+    struct Scaled {
+        WGPURenderPipeline pipeline = nullptr;
+        WGPUTexture color = nullptr, depth = nullptr;
+        WGPUTextureView view = nullptr, z = nullptr;
+        WGPUBuffer dimensions = nullptr;
+        WGPUBindGroup bindings[4]{};
+        unsigned w = 0, h = 0;
+        bool spatial = false;
+        void release() {
+            for (auto group : bindings) if (group) wgpuBindGroupRelease(group);
+            if (pipeline) wgpuRenderPipelineRelease(pipeline);
+            if (dimensions) wgpuBufferRelease(dimensions);
+            if (view) wgpuTextureViewRelease(view);
+            if (z) wgpuTextureViewRelease(z);
+            if (color) wgpuTextureRelease(color);
+            if (depth) wgpuTextureRelease(depth);
+            *this = {};
+        }
+    } scaled_;
+    bool ensureScaled(unsigned w, unsigned h, bool spatial) {
+        auto &s = scaled_;
+        if (s.w == w && s.h == h && s.spatial == spatial) return true;
+        s.release();
+        auto vs = shader(device_, skyVertex);
+        auto fs = shader(device_, spatial ? spatialFragment : linearFragment);
+        auto desc = wild::ui::description(format_ == WGPUTextureFormat_BGRA8Unorm ?
+                                          SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+        desc.color.blend_state = {};
+        desc.info.vertex_input_state = {};
+        if (vs && fs)
+            s.pipeline = createPipeline(device_, desc.info, vs, "screenVS", fs, spatial ? "spatialPS" : "screenPS");
+        if (vs) wgpuShaderModuleRelease(vs);
+        if (fs) wgpuShaderModuleRelease(fs);
+        if (!s.pipeline) return false;
+        s.color = texture(device_,format_,w,h,WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding);
+        s.depth = texture(device_,WGPUTextureFormat_Depth32Float,w,h,WGPUTextureUsage_RenderAttachment);
+        if (!s.color || !s.depth) return false;
+        s.view = wgpuTextureCreateView(s.color,nullptr);
+        s.z = wgpuTextureCreateView(s.depth,nullptr);
+        if (!s.view || !s.z) return false;
+        WGPUBindGroupEntry tex[2]{};
+        tex[0].textureView = s.view;
+        tex[1].binding = 1;
+        tex[1].sampler = sampler_;
+        s.bindings[0] = makeGroup(0,nullptr,0,s.pipeline);
+        s.bindings[1] = makeGroup(1,nullptr,0,s.pipeline);
+        s.bindings[2] = makeGroup(2,tex,2,s.pipeline);
+        if (!s.bindings[0] || !s.bindings[1] || !s.bindings[2]) return false;
+        if (spatial) {
+            // spatialPS reads eyeNight.xy from the same scene block as SDL.
+            wild::WorldScene dims{};
+            dims.eyeNight[0] = float(w);
+            dims.eyeNight[1] = float(h);
+            s.dimensions = buffer(sizeof(dims),WGPUBufferUsage_Uniform);
+            if (!s.dimensions) return false;
+            wgpuQueueWriteBuffer(queue_,s.dimensions,0,&dims,sizeof(dims));
+            WGPUBindGroupEntry u{};
+            u.buffer = s.dimensions;
+            u.size = sizeof(dims);
+            s.bindings[3] = makeGroup(3,&u,1,s.pipeline);
+            if (!s.bindings[3]) return false;
+        }
+        s.w = w;
+        s.h = h;
+        s.spatial = spatial;
+        return true;
+    }
+    WGPUBindGroup makeGroup(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count,
+                            WGPURenderPipeline pipeline = nullptr) {
+        const auto layout = wgpuRenderPipelineGetBindGroupLayout(pipeline ? pipeline : pipeline_, index);
         if (!layout)
             return nullptr;
         WGPUBindGroupDescriptor d{};
@@ -133,6 +206,7 @@ class UiPass {
         if (bytes > std::numeric_limits<std::size_t>::max())
             return error("atlas size overflow");
         device_ = dev;
+        format_ = format;
         atlasWidth_ = atlasWidth;
         atlasHeight_ = atlasHeight;
         queue_ = wgpuDeviceGetQueue(device_);
@@ -242,11 +316,11 @@ class UiPass {
         }
         return true;
     }
-    // Record world and UI in order into a single render pass and submission.
+    // Native draws directly. Scaled modes resolve before the HUD in the same submission.
     template <class Prepare, class Background>
     bool draw(WGPUTextureView target, unsigned width, unsigned height, const UiVertex *vertices,
               std::size_t count, Prepare &&prepare, Background &&background, bool page = false,
-              void (*capture)(unsigned, unsigned) = nullptr) {
+              void (*capture)(unsigned, unsigned) = nullptr, int mode = wild::render::Native) {
         if (!device_ || !target || !width || !height || width > 8192 || height > 8192 ||
             (count && !vertices) || count > std::numeric_limits<std::uint32_t>::max() ||
             count > maxVertexBytes / sizeof(UiVertex))
@@ -254,6 +328,10 @@ class UiPass {
         const auto bytes = static_cast<std::uint64_t>(count) * sizeof(UiVertex);
         if (!ensureDepth(width, height) || (bytes && !ensureVertices(bytes)))
             return error("draw resources unavailable");
+        const auto extent = wild::render::worldSize(width, height, mode);
+        const bool scale = extent.w != width || extent.h != height;
+        if (scale && !ensureScaled(extent.w, extent.h, mode == wild::render::Wsr))
+            return error("world reconstruction unavailable");
         if (page && !pageGroup_)
             return false;
         const float params[4] = {float(width), float(height), float(page ? pageWidth_ : atlasWidth_),
@@ -269,13 +347,13 @@ class UiPass {
             return false;
         }
         WGPURenderPassColorAttachment color{};
-        color.view = target;
+        color.view = scale ? scaled_.view : target;
         color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
         color.loadOp = WGPULoadOp_Clear;
         color.storeOp = WGPUStoreOp_Store;
         color.clearValue = {16. / 255, 24. / 255, 32. / 255, 1};
         WGPURenderPassDepthStencilAttachment z{};
-        z.view = depthView_;
+        z.view = scale ? scaled_.z : depthView_;
         z.depthLoadOp = WGPULoadOp_Clear;
         z.depthStoreOp = WGPUStoreOp_Discard;
         z.depthClearValue = 1;
@@ -293,6 +371,21 @@ class UiPass {
             wgpuRenderPassEncoderRelease(pass);
             wgpuCommandEncoderRelease(encoder);
             return error("background encoding failed");
+        }
+        if (scale) {
+            wgpuRenderPassEncoderEnd(pass);
+            wgpuRenderPassEncoderRelease(pass);
+            color.view = target;
+            z.view = depthView_;
+            pass = wgpuCommandEncoderBeginRenderPass(encoder, &d);
+            if (!pass) {
+                wgpuCommandEncoderRelease(encoder);
+                return false;
+            }
+            wgpuRenderPassEncoderSetPipeline(pass,scaled_.pipeline);
+            for (unsigned i = 0; i < (scaled_.spatial ? 4u : 3u); ++i)
+                wgpuRenderPassEncoderSetBindGroup(pass,i,scaled_.bindings[i],0,nullptr);
+            wgpuRenderPassEncoderDraw(pass,3,1,0,0);
         }
         auto submit = [&]() {
             wgpuRenderPassEncoderEnd(pass);
@@ -329,6 +422,7 @@ class UiPass {
         return submit();
     }
     void release() noexcept {
+        scaled_.release();
         closePage();
         for (auto &group : groups_) {
             if (group)

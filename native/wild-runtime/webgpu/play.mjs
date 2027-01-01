@@ -18,6 +18,11 @@ try {
   if (typeof saved?.fieldHold === 'boolean') fieldHold = saved.fieldHold;
 } catch {
 }
+// Migrate the former CSS-pixel economy choice to its closest world scale.
+// The UI always uses the physical output density, even at 50% world size.
+if (!Number.isInteger(stored.worldMode) || stored.worldMode < 0 || stored.worldMode > 3)
+  stored.worldMode = stored.economy ? ((window.devicePixelRatio || 1) >= 1.6 ? 3 : 2) : 0;
+delete stored.economy;
 function preferences(en, voice) {
   english = en;
   sound = voice;
@@ -90,7 +95,7 @@ function announce(view, text = '') {
   status.textContent = text;
 }
 function viewport() {
-  const scale = Math.min(stored.economy ? 1 : window.devicePixelRatio || 1, 8192 / Math.max(innerWidth, innerHeight),
+  const scale = Math.min(window.devicePixelRatio || 1, 8192 / Math.max(innerWidth, innerHeight),
                          Math.sqrt(8294400 / Math.max(1, innerWidth * innerHeight)));
   return [Math.max(128, Math.round(innerWidth * scale)), Math.max(64, Math.round(innerHeight * scale))];
 }
@@ -190,10 +195,10 @@ async function play() {
       try {
         const {sanctuary} = await import('./sanctuary.js');
         return await sanctuary({
-          module, signal, store, english, settings: {sound, fieldRate, fieldHold, economy: !!stored.economy},
+          module, signal, store, english, settings: {sound, fieldRate, fieldHold, worldMode: stored.worldMode},
           fields: () => fieldOpen.click(),
           save(en, options) {
-            stored.economy = options.economy;
+            stored.worldMode = options.worldMode;
             fieldRate = options.fieldRate;
             fieldHold = options.fieldHold;
             preferences(en, options.sound);
@@ -316,6 +321,7 @@ async function play() {
       closeView();
       message = '';
       try {
+        module._wildSetWorldMode(stored.worldMode);
         await run(choice);
       } catch (error) {
         if (!stopped && !cancelled) {
