@@ -843,3 +843,65 @@ test('field switches to pinch and accepts a keyboard hold without sending panel 
   assert.deepEqual(confirm,[true,false,true,false]);
   session.close();
 });
+
+test('charge only the automatic wait at real time on raid entry', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document, time = globalThis.performance;
+  let now = 0;
+  try {
+    const doc = globalThis.document = new Surface();
+    globalThis.performance = {now:()=>now};
+    for (const used of [0,25469,150000]) for (const manual of [false,true])
+    for (const hide of [false,true]) for (const change of [false,true])
+    for (const raid of [false,true]) {
+      if (!raid && used < 150000) continue;
+      doc.hidden = false;
+      let paused=true, rate=1, debt=0, calls=0, complete, fail;
+      const done = new Promise((ok,bad)=>{ complete=ok; fail=bad; });
+      const module={
+        _wildClockOpen:()=>1, _wildClockClose(){}, _wildClockResume(){},
+        _wildClockFrame(_,dt,p,s) {
+          if (!paused) debt+=Math.round(dt*1e6*rate);
+          paused=!!p; rate=s;
+        },
+        _wildClockTake() {
+          assert.equal(debt,205000);
+          debt-=150000;
+          return .15;
+        },
+        _wildClockConfirm(_,s) { debt+=150000-Math.round(s*1e6); }
+      };
+      const initial={elapsed:420,raid:false,actors:[],hiring:false,result:null,pauses:[],
+                     idleField:true,holdFastForward:false};
+      const player=campaignPlayback(module,async req=>{
+        ++calls;
+        now+=120;
+        if (hide) {
+          doc.hidden=true; doc.emit('visibilitychange');
+          now+=1000;
+          doc.hidden=false; doc.emit('visibilitychange');
+        }
+        if (change) {
+          player.control(12);
+          player.control(12);
+        }
+        now+=10;
+        const ack={requestId:req.requestId,inputMicrosConsumed:used,inputSecondsConsumed:used/1e6};
+        if (used<150000) ack.inputStopReason=used?'raid-transition':'raid-entry';
+        return {...initial,raid,idleField:!raid,advanceAck:ack};
+      },()=>complete(),fail,()=>{});
+      try {
+        player.update(initial);
+        if (manual) for(let i=0;i<3;i++) player.control(12);
+        now+=41;
+        await done;
+        // Flush the interval even if the speed did not change.
+        player.setPanel(true);
+        const speed=raid&&!manual?1:5;
+        assert.equal(debt,205000-used+120000*speed+10000*(change?2:speed),
+          JSON.stringify({used,manual,hide,change,raid}));
+        assert.equal(calls,1);
+      } finally { player.close(); }
+    }
+  } finally { globalThis.document=previous; globalThis.performance=time; }
+});

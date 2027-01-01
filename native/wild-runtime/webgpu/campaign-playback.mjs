@@ -25,11 +25,23 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   // Start suspended. Reading the tutorial must not accumulate simulation time.
   module._wildClockFrame(clock, 0, 1, speed);
 
+  let autoWait;
   function frame(reset = false) {
     const now = performance.now();
     const suspended = opening || blocked || waitingForSetup || paused || panel || document.hidden;
-    module._wildClockFrame(clock, reset || opening ? 0 : (now - previous) / 1000, +suspended, speed);
+    let dt = reset || opening ? 0 : (now - previous) / 1000;
+    // The rate of an outstanding automatic interval depends on its receipt.
+    // The clock applies the previous pause and speed to the elapsed interval.
+    if (autoWait) {
+      if (autoWait.running) {
+        autoWait.elapsed += dt;
+        dt = 0;
+      }
+      autoWait.running = !suspended && !manualSpeed && speed === 5;
+    }
+    module._wildClockFrame(clock, dt, +suspended, speed);
     previous = now;
+    return suspended;
   }
   function schedule(delay = 0) {
     if (clock && !opening && !busy && !issuing && !panel && !blocked && !waitingForSetup && !paused && !document.hidden && timer === null)
@@ -93,6 +105,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       const seconds = module._wildClockTake(clock);
       if (!seconds) return schedule(16);
       busy = true;
+      if (!manualSpeed && speed === 5) autoWait = {running:true, elapsed:0};
       const requestId = ++id;
       const micros = Math.round(seconds * 1e6);
       if (micros / 1e6 !== seconds) throw Error('Non-integral clock packet');
@@ -122,6 +135,14 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
           requestId,seconds,ack,unconfirmed:state.advanceUnconfirmed,day:state.day,
           elapsed:state.elapsed,raid:state.raid,pauses:state.pauses,note:state.note
         }));
+      if (autoWait) {
+        const suspended = frame();
+        // Keep the reservation and any earlier remainder. Only the waiting
+        // portion of automatic fast-forward becomes real time on raid entry.
+        module._wildClockFrame(clock, 0, 0, state.raid === true ? 1 : 5);
+        module._wildClockFrame(clock, autoWait.elapsed, +suspended, speed);
+        autoWait = undefined;
+      }
       module._wildClockConfirm(clock, applied);
       busy = false;
       update(state);
