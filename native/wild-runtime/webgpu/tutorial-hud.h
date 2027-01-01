@@ -10,6 +10,7 @@ namespace wild::webgpu {
 class TutorialHud {
     TutorialPresentation presentation_;
     TutorialPanel panel_{presentation_};
+    float density_ = 1;
     bool drawn_ = false, hiring_ = false, english_ = false;
     WorldControls staff_, seeds_;
     bool choosing_ = false;
@@ -29,9 +30,14 @@ class TutorialHud {
 
   public:
     std::optional<GuideTarget> goal;
-    TutorialLayout prepare(int w, int h, bool obscured) {
-        // The guided web HUD has no playback dock.
-        return panel_.prepare(w, h, 0, obscured || hiring_);
+    TutorialLayout prepare(int w, int h, bool obscured, float ratio = 1) {
+        // Lay out and paginate in CSS pixels. The portrait and flight use
+        // physical coordinates, as does the final overlay vertex buffer.
+        density_ = std::isfinite(ratio) && ratio > 0 ? ratio : 1;
+        auto layout = panel_.prepare(int(std::round(w/density_)), int(std::round(h/density_)), 0, obscured || hiring_);
+        auto &r = layout.origin;
+        r.x *= density_; r.y *= density_; r.w *= density_; r.h *= density_;
+        return layout;
     }
     int seeds(int command) {
         if (command == 0) { choosing_ = false; return 0; }
@@ -158,7 +164,12 @@ class TutorialHud {
     void drawReading(WildUI &ui) {
         column_.reset();
         drawn_ = true;
+        const auto start = ui.vertices.size();
         panel_.draw(ui);
+        for (auto i = start; i < ui.vertices.size(); ++i) {
+            ui.vertices[i].x *= density_;
+            ui.vertices[i].y *= density_;
+        }
     }
     int hit(float x, float y) const {
         if (choosing_) return seeds_.sessionHit(x,y);
@@ -174,6 +185,7 @@ class TutorialHud {
         }
         if (!drawn_ || !visible())
             return 0;
+        x /= density_; y /= density_;
         if (panel_.canSkip() && panel_.skipButton().contains(x, y))
             return 2;
         return panel_.button().contains(x, y) ? 1 : 0;

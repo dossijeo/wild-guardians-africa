@@ -659,8 +659,9 @@ class WorldView {
             // Overlays hide the guardian's caption, but the voice still belongs
             // to the current lesson. App suspension and the mixer remain authoritative.
             auto done = narrator->sync(live.reading, !reveal.moving(), !suspended, true, card.graphics.sfx);
-            // Never skip pages the user has not had a chance to read.
-            if (done && showReading() && tutorial.panel().pageCount() == 1) {
+            // The payroll prompt hands off to the dialog after its full voice track.
+            if (done && showReading() && (tutorial.panel().pageCount() == 1 ||
+                                         live.reading.view()->id == "basic.hiring")) {
                 if (auto d = live.reading.dismiss(true))
                     live.requestTutorial(*d);
             }

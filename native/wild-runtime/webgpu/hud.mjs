@@ -125,12 +125,16 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   function refresh() {
     if (!closed && !replacing && width && !pending) pending = requestAnimationFrame(paint);
   }
+  function density(w, h) {
+    return Math.min(w / (globalThis.innerWidth || w),
+                    h / (globalThis.innerHeight || h));
+  }
   function paint() {
     pending = 0;
     if (replacing) return;
     placement.present();
     actors.present();
-    if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick()))
+    if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick(), density(width, height)))
       throw Error('HUD draw failed');
     ++submitted;
     followCamera();
@@ -310,7 +314,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
               return;
             }
             if (!(opacity >= 0) || !module._wildDraw(canvas.width, canvas.height, state.day, state.time,
-                Math.trunc(state.money), 0, fx, fy, fz, -1)) throw Error('World reveal failed');
+                Math.trunc(state.money), 0, fx, fy, fz, -1, density(canvas.width, canvas.height))) throw Error('World reveal failed');
             fade(opacity);
             frame = requestAnimationFrame(draw);
           } catch (error) {
@@ -394,6 +398,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       module._wildPlayer(+enabled, +paused, speed);
       refresh();
     },
+    wallMode: () => !closed && !!module._wildWallMode?.(),
     targeting: () => !closed && !!module._wildPanelTargeting(),
     aim(x, y) {
       if (!closed && module._wildPanelAim(x, y)) refresh();

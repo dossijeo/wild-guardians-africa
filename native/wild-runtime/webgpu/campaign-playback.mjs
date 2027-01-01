@@ -11,7 +11,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   // may legitimately be absent when the visible targets have not changed.
   let opening = !!afterNextFieldDraw;
   // Construction can stop the clock without disabling the placement HUD.
-  let waitingForSetup = false;
+  let waitingForSetup = false, awaitingCrew = false, guided = false, lesson = null;
   // Match wild::FieldSpeed. A save, panel or repeated view is not a new
   // interval in which the player's explicit speed choice can be overwritten.
   let idleField = false, fastForwardAllowed = false, manualSpeed = false;
@@ -22,7 +22,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   }
   let panel = false, issuing = false, onIdle;
   let previous = performance.now(), peacefulElapsed, inRaid = false;
-  // Start suspended. Reading the tutorial must not accumulate simulation time.
+  // Start suspended. Only the campaign and explicit pause owners can stop play.
   module._wildClockFrame(clock, 0, 1, speed);
 
   let autoWait;
@@ -57,7 +57,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     clearTimeout(timer);
     timer = null;
     schedule();
-    if (notify === true || previousSpeed !== speed) player(!blocked, paused, speed);
+    if (notify === true || previousSpeed !== speed) player(!blocked && !lesson && !guided, paused, speed);
   }
   function update(state) {
     if (!clock) return;
@@ -70,8 +70,11 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     const wasBlocked = blocked;
     const wasWaiting = waitingForSetup;
     waitingForSetup = state.waitingForCenter === true || state.waitingForFirstHire === true;
-    blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
-              !!state.tutorial?.presentation || !!guidedTool(state);
+    awaitingCrew = state.waitingForFirstHire === true;
+    const wasReading = !!lesson || guided;
+    guided = !!guidedTool(state);
+    lesson = state.tutorial?.presentation?.id || null;
+    blocked = state.hiring || state.result !== null || state.pauses.length !== 0;
     const idle = state.idleField === true && state.raid === false &&
                  Array.isArray(state.actors) && state.actors.length === 0;
     if (idle !== idleField) manualSpeed = false;
@@ -79,7 +82,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     fastForwardAllowed = idle && state.holdFastForward === false;
     // Dawn and result phrases can play while the simulation awaits input.
     const wasMuted = musicBlocked;
-    musicBlocked = blocked && !state.hiring && state.result === null;
+    musicBlocked = (blocked || (waitingForSetup && (!!lesson || guided))) && !state.hiring && state.result === null;
     if (blocked !== wasBlocked || wasMuted !== musicBlocked || wasWaiting !== waitingForSetup) {
       if (blocked) panel = false;
       else if (!waitingForSetup) module._wildClockResume(clock);
@@ -90,9 +93,9 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       // just because a confirmed view changed the speed.
       const previousSpeed = speed;
       resolveSpeed();
-      if (speed !== previousSpeed) {
+      if (speed !== previousSpeed || wasReading !== (!!lesson || guided)) {
         frame();
-        player(!blocked, paused, speed);
+        player(!blocked && !lesson && !guided, paused, speed);
       }
     }
   }
@@ -110,6 +113,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       const micros = Math.round(seconds * 1e6);
       if (micros / 1e6 !== seconds) throw Error('Non-integral clock packet');
       const request = {action: 'advance', requestId, seconds, micros};
+      if (lesson) request.narrating = lesson;
       const field = module._wildFieldObservation?.(seconds / speed);
       if (field) {
         request.microView = JSON.parse(module.UTF8ToString(field));
@@ -168,7 +172,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   }
   // One explicit input can follow an outstanding tick. Never replace the worker's
   // reply handler mid-flight or replay a command after the campaign is blocked.
-  async function issue(command) {
+  async function issue(command, dispatch = send) {
     if (!clock || blocked || issuing) return;
     issuing = true;
     try {
@@ -176,7 +180,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       if (!clock || blocked) return;
       let state;
       try {
-        state = await send(command);
+        state = await dispatch(command);
         if (!clock) return;
         update(state);
       } catch (error) {
@@ -200,6 +204,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   }
   function control(kind) {
     if (!clock || blocked || panel || (kind !== 11 && kind !== 12)) return false;
+    if (kind === 11 && awaitingCrew) return false;
     if (kind === 11) paused = !paused;
     else {
       manualSpeed = true;
@@ -225,7 +230,8 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     schedule();
   });
   document.addEventListener('visibilitychange', changed);
-  return {update, control, close, issue, setPanel, get active() { return !!clock && !blocked; },
+  return {update, control, close, issue, setPanel, get active() { return !!clock && !blocked && !lesson && !guided; },
+          get liveLesson() { return !!lesson && !blocked && !waitingForSetup; },
           get busy() { return busy || issuing; },
           get paused() { return paused; }, get speed() { return speed; }};
 }

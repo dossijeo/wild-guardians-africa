@@ -85,7 +85,12 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     hud.fieldPointer?.(phase,(e.clientX-r.left)*canvas.width/r.width,
                      (e.clientY-r.top)*canvas.height/r.height);
   }
+  function trace(id,e) {
+    const r = canvas.getBoundingClientRect();
+    hud.panelInput(id,(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height);
+  }
   function releasePointer(commit=false) {
+    if (held?.wall && !commit) hud.panelInput(303);
     if (held?.kind === 180) hud.fieldPointer?.(commit ? 0 : 3,0,0);
     const button = held?.button;
     if (held?.raidHold) hud.raidHold?.(false);
@@ -324,6 +329,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       }
       if (!terrain || !held.terrain || !held.touch || e.pointerType !== 'touch' ||
           held.second || e.pointerId === held.pointer) return;
+      if (held.wall) { hud.panelInput(303); held.wall = false; }
       held.drag = true;
       held.second = {pointer: e.pointerId, x: e.clientX, y: e.clientY};
     } else {
@@ -332,6 +338,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       held = {pointer: e.pointerId, kind, key: keyOf(current), x: e.clientX, y: e.clientY,
               terrain, raidHold: !current && playback?.active, button: !current && playback?.active && kind === 23,
               touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
+      if (kind === 6 && terrain && held.touch && hud.wallMode?.()) {
+        held.wall = true;
+        trace(300,e);
+      }
       if (held.raidHold) hud.raidHold?.(true);
       if (held.button) hud.panelHold?.(kind);
       if (kind === 180) fieldPointer(1,e);
@@ -355,6 +365,12 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (!held && e.pointerType !== 'touch') aim(e);
     if (held?.kind === 180 && e.pointerId === held.pointer) {
       fieldPointer(2,e);
+      return;
+    }
+    if (held?.wall && e.pointerId === held.pointer) {
+      trace(301,e);
+      held.x=e.clientX; held.y=e.clientY;
+      e.preventDefault();
       return;
     }
     if (!held?.terrain || !canMove()) return;
@@ -396,6 +412,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (held.pointer !== e.pointerId) return;
     const previous = held;
     releasePointer(true);
+    if (previous.wall) return panel(302,e);
     if (previous.kind === 180) return;
     if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
@@ -434,7 +451,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (keyOf(next) !== keyOf(current)) releasePointer();
       current = next;
       const prior = tool;
-      initial = state.initialPreparation === true && !state.hiring;
+      initial = state.initialPreparation === true && !state.hiring && !state.explainingHire;
       const prepared = initial && state.placed?.plants?.length > 0;
       if (prepared && (!sown || state.placed.plants.length > sown)) armTimer();
       if (initial && !prepared && sown || state.hiring) stopTimer();

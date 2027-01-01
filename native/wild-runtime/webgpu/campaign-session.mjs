@@ -59,7 +59,7 @@ export function campaignSession({
   }
   // Defer the hiring voice until the player finishes sowing.
   function visibleLesson(state) {
-    if (state.initialPreparation && !state.hiring && state.tutorial?.presentation?.id === 'basic.hiring')
+    if (!state.explainingHire && state.initialPreparation && !state.hiring && state.tutorial?.presentation?.id === 'basic.hiring')
       return {...state, tutorial: {...state.tutorial, presentation: null}};
     return state;
   }
@@ -107,6 +107,18 @@ export function campaignSession({
   async function guide(input) {
     try {
       const dismiss = input.action === 'tutorialDismiss';
+      if (playback.liveLesson && (dismiss || input.action === 'tutorialSkip')) {
+        // Serialize both receipts behind any outstanding tick. The follow-up
+        // belongs to the same click and must finish before the next advance.
+        return await playback.issue(input, async () => {
+          let state = await send({...input, narrating: null});
+          if (dismiss && state.tutorial?.value === true && !state.tutorial.presentation && !state.note) {
+            state = await send({action:'tutorialUpdate', narrating:null});
+            command = input;
+          }
+          return state;
+        });
+      }
       let state = await send(dismiss ? {...input, narrating: null} : input);
       // A native guide query returns the placement hint without re-running
       // the lesson. Its absence is not a dismissal or a clock resume.

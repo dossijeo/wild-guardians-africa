@@ -51,12 +51,13 @@ bool waitingForCenter(const Json &game) {
     return !attacked;
 }
 
-// Only the guided opening waits for the first payroll. This is derived
-// on every receipt, including restores. A saved time is never rewound.
-bool waitingForFirstHire(const Json &game, bool guided) {
-    return guided && game.at("day")==1 && game.value("initialPreparation",false) &&
-           game.at("hiringPaidDay")!=game.at("day") && game.at("tutorial").at("basicSkipped")!=true &&
-           !workforce::present(game,"result") && !workforce::present(game,"raid") && activeCenter(game);
+// A confirmed daily contract counts immediately, including travel to work.
+// Yesterday's workers may still be returning home. The guide and the manual
+// pause never own this gate. Construction has its own independent gate.
+bool waitingForFirstHire(const Json &game) {
+    return game.at("time") < workforce::model::calendar::daySeconds &&
+           game.at("hiringPaidDay") != game.at("day") &&
+           !workforce::present(game,"result") && activeCenter(game);
 }
 
 // Only an already scheduled group can request work. Do not select any
@@ -104,6 +105,7 @@ struct NativeSession::State {
     bool music=false;
     std::optional<Tutorial> tutorial;
     Json hiringNarration,gesture;
+    bool explainingHire = false;
     presentation::AnimalStrikes animalStrikes;
     presentation::BlessingLights blessingLights;
     std::optional<terrain::Expansion> expanded;
@@ -356,7 +358,7 @@ struct NativeSession::State {
             }
             extra["expansion"]=std::move(result);
         } else if (action=="openInitialHiring") {
-            if (game.at("day")!=1 || !game.value("initialPreparation",false) ||
+            if (explainingHire || game.at("day")!=1 || !game.value("initialPreparation",false) ||
                 game.at("hiringPaidDay")==game.at("day") || !Permissions(game).work() ||
                 std::none_of(game.at("plants").begin(),game.at("plants").end(),
                              [](const Json &p){ return p.at("alive")==true; }))
@@ -406,7 +408,7 @@ struct NativeSession::State {
             simtime::Tick consumed=0;
             const bool inRaid=workforce::present(game,"raid");
             if (game.at("pauses").empty() && !workforce::present(game,"result") && !waitingForCenter(game) &&
-                !waitingForFirstHire(game,tutorial.has_value())) {
+                !waitingForFirstHire(game)) {
                 // Use the last camera observation on the next step. A moving
                 // camera must not compete with user commands or add a step.
                 if (input.contains("microView")) director.observe(game,input.at("microView"));
@@ -454,8 +456,8 @@ struct NativeSession::State {
             else routes.plotsChanged();
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
 
-        // Present the hiring prompt before the modal hides the guide. The
-        // player's choice (not the end of narration) releases this pause.
+        // Interactive sowing ends with a visible lesson before opening payroll.
+        // waitingForFirstHire already holds the day while the guide speaks.
         // A single-shot client finishes with its plant command. An interactive
         // tool can keep planting until it explicitly closes the session.
         const bool finished=action=="openInitialHiring" || (action=="plant" && !input.value("keepPlanting",false));
@@ -467,16 +469,29 @@ struct NativeSession::State {
                 auto before=tutorial->execute(game,{{"action","tutorialUpdate"}});
                 records=before.at("profileRecords");
                 const auto &line=before.at("presentation");
-                if (!line.is_null() && line.at("id")=="basic.hiring")
-                    hiringNarration=tutorial->execute(game,{{"action","tutorialPresent"}}).at("presentation");
+                if (!line.is_null() && line.at("id")=="basic.hiring") {
+                    explainingHire=action=="openInitialHiring" && line.value("reading",false);
+                    if (!explainingHire)
+                        hiringNarration=tutorial->execute(game,{{"action","tutorialPresent"}}).at("presentation");
+                }
             }
-            game.at("pauses").push_back("hiring");
+            if (!explainingHire) game.at("pauses").push_back("hiring");
         }
         if (!workforce::contains(game.at("pauses"),"hiring")) hiringNarration=nullptr;
         if (tutorial && action!="tutorialGuide") {
             auto lesson=tutorial->execute(game,input);
             auto &out=lesson.at("profileRecords");
             out.insert(out.begin(),records.begin(),records.end());
+            if (explainingHire && action=="tutorialDismiss" && lesson.at("value")==true &&
+                input.at("messageId")=="basic.hiring") {
+                explainingHire=false;
+                game.at("pauses").push_back("hiring");
+                lesson["presentation"]=nullptr;
+            }
+            // Don't offer a second lesson while the user is still placing seeds.
+            if (!explainingHire && game.value("initialPreparation",false) &&
+                !lesson.at("presentation").is_null() && lesson.at("presentation").at("id")=="basic.hiring")
+                lesson["presentation"]=nullptr;
             lesson["hiringNarration"]=hiringNarration;
             extra["tutorial"]=std::move(lesson);
         }
@@ -539,8 +554,9 @@ struct NativeSession::State {
         }
         reply.update(extra);
         publishFieldPace(reply,game,tutorial.has_value());
+        if (explainingHire) reply["explainingHire"]=true;
         reply["waitingForCenter"]=waitingForCenter(game);
-        reply["waitingForFirstHire"]=waitingForFirstHire(game,tutorial.has_value());
+        reply["waitingForFirstHire"]=waitingForFirstHire(game);
         if (reply.at("waitingForCenter")==true || reply.at("waitingForFirstHire")==true)
             reply["holdFastForward"]=true;
         reply["note"] = note;

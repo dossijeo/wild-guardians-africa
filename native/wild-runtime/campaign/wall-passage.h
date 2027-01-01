@@ -48,6 +48,7 @@ inline bool closesBoundary(const Json &game,const Json &pieces) {
     for (size_t i=1;i<pieces.size();++i)
         if (!contiguous(physicalSpan(pieces[i-1]),physicalSpan(pieces[i]))) return false;
     const auto a=physicalSpan(pieces.front()).end(-1),b=physicalSpan(pieces.back()).end(1);
+    if (pieces.size() >= 3 && std::hypot(a[0]-b[0],a[1]-b[1]) < .1) return true;
     std::vector<BarrierSpan> unvisited,active;
     for (const auto &row:game.at("structures")) if (standing(row)) {
         const auto s=physicalSpan(row);

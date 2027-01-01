@@ -347,11 +347,14 @@ async function run() {
     await click(1020, 555);
     await wait(() => state.plants === 1);
     await key('Escape');
+    await wait(() => state.reading === 'basic.hiring');
+    assert.deepEqual(await page.evaluate(() => [state.time,state.hiring]),[0,false]);
+    await dismiss('basic.hiring');
     await wait(() => state.hiring);
     await wait(() => playedEffects.includes('ui_buy'));
     assert.equal(await page.evaluate(() => playedEffects.filter(id => id === 'ui_buy').length), 1);
     for (const k of ['1', '2', '3', '4', 'Enter']) await key(k);
-    await wait(() => state.reading === 'basic.work');
+    await wait(() => state.reading === 'basic.work' && state.time > 0 && state.workers === 4);
     await dismiss('basic.work');
     await wait(() => state.workers === 4 && state.time > 0);
     const feedback = await page.evaluate(() => window.hudFacts);

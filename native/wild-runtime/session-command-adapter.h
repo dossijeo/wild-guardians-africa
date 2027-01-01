@@ -92,12 +92,14 @@ class SessionCommandAdapter {
             if (!std::isfinite(c.startX) || !std::isfinite(c.startZ) || !std::isfinite(c.pointX) ||
                 !std::isfinite(c.pointZ) || c.material < 0 || c.material >= 5)
                 return {Error::invalidData, {}};
-            return {Error::none, Json{{"action", "wall"},
+            Json wall{{"action", "wall"},
                                       {"startX", c.startX},
                                       {"startZ", c.startZ},
                                       {"x", c.pointX},
                                       {"z", c.pointZ},
-                                      {"material", c.material}}};
+                                      {"material", c.material}};
+            if (!c.wallBends.empty()) wall["bends"] = c.wallBends;
+            return {Error::none, std::move(wall)};
         }
         if (action == "attack" || action == "growth" || action == "multiply" || action == "bless" ||
             action == "repair" || action == "harvest" || action == "removeWall") {

@@ -640,6 +640,15 @@ template <class Transport> class SessionOwner {
                     return false;
         }
         if (a == "wall") {
+            if (j.contains("bends")) {
+                const auto &points = j.at("bends");
+                if (!points.is_array() || points.size() > 64) return false;
+                for (const auto &point : points) {
+                    if (!point.is_array() || point.size() != 2) return false;
+                    for (const auto &v : point)
+                        if (!v.is_number() || !std::isfinite(v.get<double>())) return false;
+                }
+            }
             for (auto key : {"startX", "startZ"})
                 if (!j.contains(key) || !j.at(key).is_number() || !std::isfinite(j.at(key).get<double>()))
                     return false;
@@ -672,7 +681,7 @@ template <class Transport> class SessionOwner {
                 continue;
             if ((a == "center" || a == "shield") && (k == "x" || k == "z"))
                 continue;
-            if (a == "wall" && (k == "startX" || k == "startZ" || k == "x" || k == "z" || k == "material"))
+            if (a == "wall" && (k == "bends" || k == "startX" || k == "startZ" || k == "x" || k == "z" || k == "material"))
                 continue;
             if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair" || a == "harvest" || a == "removeWall") &&
                 k == "targetId")

@@ -204,6 +204,47 @@ class WorldControls {
                live.settlementCost==settlementCost && live.settlementCulture==settlementCulture;
     }
     int material = 0;
+    using WallPoint = std::array<float,2>;
+    std::vector<WallPoint> stroke, wallBends;
+    bool wallMode() const { return tool == 3 && !modal(); }
+    void cancelStroke() { stroke.clear(); }
+    // Accept points in world metres. Keep corners, discard finger jitter and
+    // collapse straight segments independently of the touch sampling rate.
+    void traceWall(int phase, float x, float z) {
+        if (phase == 303 || !wallMode()) { cancelStroke(); return; }
+        if (phase == 300) {
+            wallStarted = false;
+            wallBends.clear();
+            stroke = {{x,z}};
+            return;
+        }
+        if (stroke.empty()) return;
+        const WallPoint next{x,z};
+        const auto dist = [](WallPoint a, WallPoint b) { return std::hypot(a[0]-b[0],a[1]-b[1]); };
+        const auto n = stroke.size();
+        if (dist(next, stroke.back()) >= (phase == 302 ? .15f : .45f)) {
+            bool merge = n >= 66;
+            if (n >= 2) {
+                const auto a = stroke[n-2], b = stroke.back();
+                const float deviation = std::abs((x-a[0])*(b[1]-a[1]) - (z-a[1])*(b[0]-a[0]));
+                merge |= dist(a,b) < .85f || (dist(a,next) > dist(a,b) && deviation < .18f*dist(a,next));
+            }
+            if (merge) stroke.back() = next;
+            else stroke.push_back(next);
+        }
+        if (phase != 302) return;
+        if (stroke.size() >= 2 && live.canWall && live.capacity[material] > 0) {
+            if (stroke.size() >= 4 && dist(stroke.front(),stroke.back()) < .75f)
+                stroke.back() = stroke.front();
+            startX = stroke.front()[0]; startZ = stroke.front()[1];
+            pointX = stroke.back()[0]; pointZ = stroke.back()[1];
+            wallBends.assign(stroke.begin()+1,stroke.end()-1);
+            action = "wall";
+            pointerAim = false;
+            tool = 0;
+        }
+        cancelStroke();
+    }
     float startX = 0, startZ = 0;
     float pointX = 0, pointZ = 0;
     int crop = 0;
@@ -242,6 +283,13 @@ class WorldControls {
         }
         if (!tool || modal())
             return;
+        if (wallMode() && !stroke.empty()) {
+            for (size_t i=1; i<stroke.size(); ++i) {
+                const auto a=stroke[i-1], b=stroke[i];
+                out.push_back({"wall", a[0], heightAt(a[0],a[1]), a[1], 1, 0, 1, b[0], heightAt(b[0],b[1]), b[1]});
+            }
+            return;
+        }
         const float u = pointerAim ? cursorX : width * .5f, v = pointerAim ? cursorY : height * .5f;
         if (pointerAim && (u < 0 || v < 0 || u >= width || v >= height || itemAt(u, v) >= 0))
             return;
@@ -422,6 +470,13 @@ class WorldControls {
     template<class Ground> void sessionInput(const Campaign &view, int id, float x, float y, Ground ground) {
         action.clear();
         back = info = false;
+        if (id >= 300 && id <= 303) {
+            float gx, gz;
+            if (id == 303 || !wallMode()) cancelStroke();
+            else if (ground(gx,gz)) traceWall(id,gx,gz);
+            else if (id != 301) cancelStroke();
+            return;
+        }
         if (!id) id = page == 4 ? 82 : page == 11 ? settlementBack() : page == 10 ? 132 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
         if (id == 6) {
             if (tool && !modal()) performPick(x, y, [&] { return ground(pointX, pointZ); });
@@ -600,6 +655,7 @@ class WorldControls {
         if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
     }
     void cancelPointer() {
+        cancelStroke();
         live.field.cancelPointer();
         fieldConfirm=false;
         fieldFinger.active=false;
@@ -1506,6 +1562,7 @@ class WorldControls {
         if (tool == 3) {
             if (!live.canWall || live.capacity[material] <= 0)
                 return false;
+            wallBends.clear();
             if (!wallStarted) {
                 startX = pointX;
                 startZ = pointZ;
@@ -1639,6 +1696,21 @@ class WorldControls {
             cursorX = x;
             cursorY = y;
         }
+        if (finger && !stroke.empty()) {
+            if (down && liveFinger != e.tfinger.fingerID) {
+                // A second finger switches to normal two-finger navigation.
+                cancelStroke();
+                touches[0] = {liveFinger, pressX, pressY, true};
+                return false;
+            }
+            if (e.tfinger.fingerID != liveFinger) return true;
+            pressX = x; pressY = y;
+            float gx, gz;
+            if (e.type == SDL_EVENT_FINGER_CANCELED || !active) cancelStroke();
+            else if (groundAt(x,y,gx,gz)) traceWall(up ? 302 : 301,gx,gz);
+            else if (up) cancelStroke();
+            return true;
+        }
         if (down) {
             int id = itemAt(x, y);
             if (livePointer && finger && fieldFinger.active && fieldFinger.id!=e.tfinger.fingerID) {
@@ -1674,6 +1746,13 @@ class WorldControls {
                 if (touchCount() || mouse) {
                     groundGesture = false;
                     return false;
+                }
+                if (finger && wallMode()) {
+                    liveFinger = e.tfinger.fingerID;
+                    pressX = x; pressY = y;
+                    float gx, gz;
+                    if (groundAt(x,y,gx,gz)) traceWall(300,gx,gz);
+                    return true;
                 }
                 groundGesture = true;
                 liveFinger = finger ? e.tfinger.fingerID : 0;
@@ -2123,7 +2202,7 @@ class WorldControls {
             message = (tool == 1 || tool == 2) ? actions.instruction(tool, english)
                       : tool == 3
                           ? (wallStarted ? (english ? "Choose wall end" : "Elige el final del muro")
-                                         : (english ? "Choose wall start" : "Elige el inicio del muro"))
+                                         : (english ? "Draw a wall" : "Traza el muro"))
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
                       : tool == 8 ? (english ? "Bless a crop or a wall" : "Bendice una planta o un muro")

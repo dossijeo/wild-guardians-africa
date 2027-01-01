@@ -69,7 +69,10 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     auto plantedView=send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]},{"keepPlanting",true}});
     if (plantedView.at("hiring")!=false || plantedView.at("placed").at("plants").size()!=1)
         throw std::runtime_error("Interactive planting ended early");
-    if (send({{"action","openInitialHiring"}}).at("hiring")!=true ||
+    const auto intro=send({{"action","openInitialHiring"}});
+    if (intro.at("hiring")==false && intro.at("tutorial").at("presentation").at("id")=="basic.hiring")
+        send({{"action","tutorialDismiss"},{"messageId","basic.hiring"}});
+    if (send({{"action","tutorialUpdate"}}).at("hiring")!=true ||
         send({{"action","openInitialHiring"}}).at("note")!="rejected")
         throw std::runtime_error("Expected exactly one initial hiring prompt");
     auto tick=[&](){return send({{"action","advance"},{"requestId",++sequence},{"seconds",.25},{"micros",250000}});};
@@ -794,7 +797,11 @@ static void testFirstSowing(const Json &saved) {
     wait(false);
     open(run.save());
     wait(false);
-    run.send({{"action","openInitialHiring"}});
+    const auto pitch=run.send({{"action","openInitialHiring"}});
+    if (pitch.at("hiring")!=false || pitch.at("tutorial").at("presentation").at("id")!="basic.hiring")
+        throw std::runtime_error("Hiring covered the guardian");
+    wait(false);
+    run.send({{"action","tutorialDismiss"},{"messageId","basic.hiring"},{"automatic",true}});
     wait(true);
     open(run.save());
     wait(true);
@@ -807,10 +814,10 @@ static void testFirstSowing(const Json &saved) {
     open(fresh);
     run.send({{"action","tutorialSkip"}});
     run.send({{"action","recommended"}});
-    if (tick().at("time")!=.25) throw std::runtime_error("Skipped lesson held");
+    wait(false);
     run.start(fresh);
     run.send({{"action","recommended"}});
-    if (tick().at("time")!=.25) throw std::runtime_error("Unguided opening held");
+    wait(false);
     std::cout<<"Guided sowing, two restores, first pay, prior save, skip and unguided PASS\n";
 }
 
@@ -1947,9 +1954,9 @@ static void mixedWave(Json scene) {
     for (const auto &species:group) incoming.push_back({{"species",species},{"hits",1}});
     scene.at("nightPlan")={{"at",323.},{"group",group},{"introductory",true},{"done",false},{"pressureVersion",1},
         {"pressureFacts",Json::object()},{"actors",incoming},{"waves",Json::array({incoming,Json::array({incoming.front()})})}};
-    NativeSession engine("engine",".");
+    auto engine=std::make_unique<NativeSession>("engine",".");
     auto send=[&](const Json &input) {
-        const auto bytes=engine.submit(input.dump());
+        const auto bytes=engine->submit(input.dump());
         FrameReader frame;
         if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad formation frame");
         return Json::parse(frame.json());
@@ -1957,7 +1964,14 @@ static void mixedWave(Json scene) {
     send({{"action","start"},{"snapshot",scene.dump()}});
     if (place) {
         if (!send({{"action","recommended"}}).at("center").get<bool>()) throw std::runtime_error("Missing test center");
-        for (int i=0;i<92;++i) send({{"action","advance"},{"seconds",.25}});
+        // The same empty roster must wait by day and run at night.
+        if (send({{"action","advance"},{"seconds",.25}}).at("time")!=299.875)
+            throw std::runtime_error("Unpaid day advanced");
+        auto night=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
+        night["time"]=night["elapsed"]=322.875;
+        engine.reset();
+        engine=std::make_unique<NativeSession>("engine",".");
+        send({{"action","start"},{"snapshot",night.dump()}});
     }
     const auto view=send({{"action","advance"},{"requestId",1},{"seconds",.25}});
     const auto &actors=view.at("actors"), &beasts=view.at("defense").at("beasts");

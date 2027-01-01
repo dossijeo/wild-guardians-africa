@@ -114,7 +114,9 @@ struct Screen {
     int missing() const {
         if (staged)
             for (const auto &p : incoming.pages) {
-                if (p.grouped.size() && std::none_of(resident.begin(), resident.end(),
+                // Keep the crop page ready before the first sowing tap.
+                if ((p.grouped.size() || (!placementReady && p.id == 0 && !p.names.empty())) &&
+                    std::none_of(resident.begin(), resident.end(),
                                                          [&](const auto &r) { return p.id == r.id; }))
                     return int(p.id);
             }
@@ -1184,6 +1186,9 @@ EMSCRIPTEN_KEEPALIVE void wildFieldPointer(int phase,float x,float y) {
     if (screen && screen->player && std::isfinite(x) && std::isfinite(y))
         screen->actors.actions.fieldPointer(phase,x/screen->hudSpace.scale,y/screen->hudSpace.scale);
 }
+EMSCRIPTEN_KEEPALIVE int wildWallMode() {
+    return screen && screen->player && screen->actors.actions.wallMode();
+}
 EMSCRIPTEN_KEEPALIVE int wildPanelKey(int key) {
     return screen && screen->player ? screen->actors.actions.key(key) : -1;
 }
@@ -1246,7 +1251,7 @@ EMSCRIPTEN_KEEPALIVE float wildReveal(int start, float dt) {
     return reveal.moving() ? reveal.gardenOpacity() : -1.f;
 }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
-                                  int english, float x, float y, float z, double voiceSeconds) {
+                                  int english, float x, float y, float z, double voiceSeconds, float density) {
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
         !std::isfinite(time))
         return 0;
@@ -1256,7 +1261,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     const int sw = space.width, sh = space.height;
     auto &tutorial = screen->actors.tutorial;
     const bool modal = screen->player && screen->actors.actions.modal();
-    const auto layout = tutorial.prepare(width, height, screen->reveal.moving() || modal);
+    const auto layout = tutorial.prepare(width, height, screen->reveal.moving() || modal, density);
     screen->guideViewport = layout.portrait();
     wild::WorldScene scene{};
     scene.eyeNight[3] = wild::worldNight(time, day);

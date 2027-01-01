@@ -70,18 +70,18 @@ class LoadingGarden {
             }
         return true;
     }
-    bool freeAt(double x, double z) const {
+    bool freeAt(double x, double z, double spacing = 1.5) const {
         if (!valid(x, z))
             return false;
         for (const auto &p : plants)
-            if (std::hypot(x - p.x, z - p.z) < 1.5)
+            if (std::hypot(x - p.x, z - p.z) < spacing)
                 return false;
         return true;
     }
     bool plantNearby(double x, double z) {
         if (readyState || plants.size() >= 18)
             return false;
-        double bestX = x, bestZ = z;
+        double bestX = x, bestZ = z, spacing = 1.5;
         if (!freeAt(x, z)) {
             std::vector<Candidate> c;
             auto addCandidate = [&](double a, double b) {
@@ -117,12 +117,31 @@ class LoadingGarden {
             std::stable_sort(c.begin(), c.end(),
                              [](const Candidate &a, const Candidate &b) { return a.d < b.d; });
             auto it = std::find_if(c.begin(), c.end(), [&](const Candidate &p) { return freeAt(p.x, p.z); });
-            if (it == c.end())
-                return false;
+            if (it == c.end()) {
+                // A tap near the horizon can project far behind the garden.
+                // Search the rest of the patch before reporting it full.
+                // A fully grown plant occupies 1.1 m. Keep some clearance
+                // even when the preferred 1.5 m spacing no longer fits.
+                spacing = 1.16;
+                double nearest = 1e30;
+                Candidate fallback{};
+                for (int i = -34; i <= 34; ++i)
+                    for (int j = -34; j <= 34; ++j) {
+                        const double a = i / 8., b = j / 8.;
+                        const double distance = (x-a)*(x-a) + (z-b)*(z-b);
+                        if (distance < nearest && freeAt(a,b,spacing)) {
+                            nearest = distance;
+                            fallback = {a,b,distance};
+                        }
+                    }
+                if (nearest == 1e30) return false;
+                c.push_back(fallback);
+                it = c.end()-1;
+            }
             double lo = 0, hi = 1;
             for (int i = 0; i < 12; ++i) {
                 double m = (lo + hi) / 2;
-                if (freeAt(x + (it->x - x) * m, z + (it->z - z) * m))
+                if (freeAt(x + (it->x - x) * m, z + (it->z - z) * m, spacing))
                     hi = m;
                 else
                     lo = m;
@@ -140,7 +159,7 @@ class LoadingGarden {
         camera(aspect, angle(), eye, right, up, f);
         double nx = 2 * x / width - 1, ny = 1 - 2 * y / height, t = std::tan(20 * pi / 180);
         V ray = norm(add(f, add(mul(right, nx * t * aspect), mul(up, ny * t))));
-        if (ray.y >= 0)
+        if (ray.y >= -1e-5)
             return false;
         double distance = (.09 - eye.y) / ray.y;
         if (distance < 0)
@@ -186,6 +205,7 @@ class LoadingGarden {
         }
         if (std::hypot(x - downX, y - downY) >= 12 || readyState)
             return false;
+        if (y < height * .32f) return false;
         bool ok = plantAt(x, y);
         blocked = !ok;
         blockedUntil = elapsed + 1.25;

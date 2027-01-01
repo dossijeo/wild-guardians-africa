@@ -394,7 +394,34 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     const Point start{input.at("startX"),input.at("startZ")},end=location(input);
     for (auto p:{start,end}) if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !map.covers(p[0],p[1])) return false;
 
-    const auto spans=walls::stroke(game,start,end);
+    // A stroke is one purchase. Resolve all bends against the same village,
+    // then validate passage, budget, collisions and routes once for the chain.
+    std::vector<spatial::BarrierSpan> spans;
+    auto from=start;
+    auto extend=[&](Point to) {
+        const auto parts=walls::stroke(game,from,to);
+        from=to;
+        for (const auto &part:parts) {
+            if (spans.size()>=350) return false;
+            const auto repeated=[&](const auto &s) {
+                return std::hypot(s.at[0]-part.at[0],s.at[1]-part.at[1])<.35 &&
+                       std::abs(std::sin(s.angle-part.angle))<.18;
+            };
+            if (std::none_of(spans.begin(),spans.end(),repeated)) spans.push_back(part);
+        }
+        return true;
+    };
+    if (input.contains("bends")) {
+        const auto &bends=input.at("bends");
+        if (!bends.is_array() || bends.size()>64) return false;
+        for (const auto &p:bends) {
+            if (!p.is_array() || p.size()!=2 || !p[0].is_number() || !p[1].is_number()) return false;
+            Point to{p[0],p[1]};
+            if (!std::isfinite(to[0]) || !std::isfinite(to[1]) || !map.covers(to[0],to[1]) || !extend(to))
+                return false;
+        }
+    }
+    if (!extend(end)) return false;
     if (spans.empty()) return false;
     prepareMotion(game);
     const auto &villages=game.at("villages");

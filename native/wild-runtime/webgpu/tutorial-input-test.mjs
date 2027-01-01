@@ -388,7 +388,7 @@ test('auto speed follows confirmed field intervals, not repeated views, panel ch
     player.update({...clear,hiring:true,holdFastForward:true});
     expect(1,false,true,false);
     player.update({...clear,tutorial:{presentation:{id:'basic.work'}},holdFastForward:true});
-    expect(1,false,true,false);
+    expect(1,false,false,false);
     player.update(clear);
     expect(5);
     player.control(12);
@@ -408,7 +408,7 @@ test('auto speed follows confirmed field intervals, not repeated views, panel ch
 });
 
 for (const gate of ['waitingForCenter','waitingForFirstHire'])
-test(gate+' stops advances but keeps commands and manual pause available', async () => {
+test(gate+' stops advances but keeps commands available and cannot be bypassed by pause', async () => {
   const {campaignPlayback} = await import('./campaign-playback.mjs');
   const previous = globalThis.document;
   const doc = globalThis.document = new Surface();
@@ -430,11 +430,13 @@ test(gate+' stops advances but keeps commands and manual pause available', async
     player.update(initial);
     assert.ok(player.active);
     await player.issue({action:'recommended'});
-    assert.equal(player.control(11),true);
+    const manual = gate !== 'waitingForFirstHire';
+    assert.equal(player.control(11),manual);
+    assert.equal(player.control(11),manual);
+    assert.deepEqual(requests,['recommended']);
     await player.issue({action:'recommended'});
-    assert.deepEqual(hud.at(-1),[true,true]);
+    assert.deepEqual(hud.at(-1),[true,false]);
     assert.deepEqual(requests,['recommended','recommended']);
-    assert.equal(player.control(11),true);
     await once;
     await new Promise(resolve=>setTimeout(resolve,20));
     assert.deepEqual(errors,[]);
@@ -940,4 +942,53 @@ test('guided sowing waits for seed selection and repeats the chosen species unti
   key('Escape');
   assert.deepEqual(f.sends[3], {action:'openInitialHiring'});
   f.input.close();
+});
+
+test('one finger draws a wall, two fingers discard it before moving the camera', async () => {
+  const canvas = new Surface(), calls=[], sent=[], camera=[];
+  canvas.ownerDocument={defaultView:new Surface()};
+  canvas.width=800; canvas.height=400;
+  canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:200});
+  const player={active:true,setPanel(){},issue:async c=>{sent.push(c);}};
+  const hud={guideHit:()=>6,wallMode:()=>true,panelOpen:()=>false,camera:(...p)=>camera.push(p),
+    panelInput(id,x,y){calls.push([id,x,y]);return id===302 ? {action:'wall'} : null;}};
+  const input=tutorialInput(canvas,hud,assert.fail,player,{back(){}});
+  const touch=(type,x,y,pointerId=1)=>canvas.emit('pointer'+type,
+    {pointerType:'touch',pointerId,clientX:x,clientY:y,button:0});
+  try {
+    touch('down',50,70); touch('move',100,90); touch('up',120,110);
+    assert.deepEqual(calls,[[300,100,140],[301,200,180],[302,240,220]]);
+    assert.deepEqual(sent,[{action:'wall'}]);
+    assert.equal(camera.length,0);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    touch('down',50,70); touch('move',70,70); touch('down',160,70,2);
+    touch('move',200,70,2); touch('up',200,70,2); touch('up',70,70);
+    assert.equal(calls.at(-1)[0],303);
+    assert.ok(camera.length);
+    assert.equal(sent.length,1);
+  } finally { input.close(); }
+});
+
+test('a live lesson allows ticks after hiring and at night, without losing the reading', async () => {
+  const {campaignPlayback}=await import('./campaign-playback.mjs');
+  const previous=globalThis.document, doc=globalThis.document=new Surface();
+  doc.hidden=false;
+  try {
+    for (const [time,workers,id] of [[0,1,'basic.work'],[500,0,'mechanic.first-raid']]) {
+      const reading={time,workers,elapsed:time,raid:!workers,actors:[],hiring:false,result:null,pauses:[],
+        tutorial:{presentation:{id}},waitingForFirstHire:false};
+      const module={_wildClockOpen:()=>1,_wildClockFrame(){},_wildClockResume(){},_wildClockClose(){},
+        _wildClockTake:()=>.05,_wildClockConfirm(){}};
+      const request=await new Promise((resolve,reject)=>{
+        let req;
+        const player=campaignPlayback(module,async input=>{
+          req=input;
+          return {...reading,advanceAck:{requestId:input.requestId,inputSecondsConsumed:.05,inputMicrosConsumed:50000}};
+        },()=>{player.close();resolve(req);},reject,()=>{});
+        player.update(reading);
+      });
+      assert.equal(request.action,'advance');
+      assert.equal(request.narrating,id);
+    }
+  } finally {globalThis.document=previous;}
 });

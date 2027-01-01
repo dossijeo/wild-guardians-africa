@@ -448,7 +448,7 @@ test('resize pairs published state with its bytes while a follow-up is pending',
   assert.equal(c.pubs.at(-1)[4][0], 4);
   c.session.resize(640, 360);
   assert.deepEqual(events, ['can-start', '14', 'growth', 'can-stop', '-5', 'shield']);
-  assert.deepEqual(pauses, [true, true, true, true]); // hidden throughout the handoff
+  assert.deepEqual(pauses, [true, true]); // Hidden throughout, no pause/resume on reading.
   try {
     document.hidden = false;
     document.emit('visibilitychange');

@@ -107,7 +107,7 @@ class LiveWorld {
     double animalBefore_ = 0;
     bool animalClockReady_ = false;
 #endif
-    bool tutorialEnabled = false, authorityPaused = false, guidePaused = false;
+    bool awaitingCrew = false, tutorialEnabled = false, authorityPaused = false, guidePaused = false;
     wild::FieldSpeed fieldSpeed;
     void updateSpeed(LiveHud &h, bool suspended) {
         const int next = fieldSpeed.resolve(h.speed, suspended);
@@ -310,7 +310,8 @@ class LiveWorld {
         h.hiringReserve = j.value("hiringReserve", 0);
         h.hiring = j.at("hiring");
         h.center = j.at("center");
-        h.initialPreparation = j.value("initialPreparation",false) && game.day == 1 && !h.hiring;
+        awaitingCrew = j.value("waitingForFirstHire",false);
+        h.initialPreparation = !j.value("explainingHire",false) && j.value("initialPreparation",false) && game.day == 1 && !h.hiring;
         h.extra = j.at("extra");
         const bool previousRaid = h.raid;
         h.raid = j.at("raid");
@@ -1042,6 +1043,7 @@ class LiveWorld {
                 if (testing && !testing->clockEnabled() && (action == "pause" || action == "speed"))
                     return;
                 if (action == "pause") {
+                    if (awaitingCrew) return;
                     h.paused = !h.paused;
                     if (h.paused && testing)
                         testing->requestPause();

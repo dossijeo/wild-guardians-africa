@@ -1129,6 +1129,27 @@ int main() {
     viewportH = 720;
     c.resize(viewportW, viewportH);
     press(122);
+    {
+        auto wall = c;
+        SDL_Event finger{};
+        auto trace=[&](auto type,float x,float y) {
+            finger.type=type;
+            finger.tfinger.fingerID=7;
+            finger.tfinger.x=x;
+            finger.tfinger.y=y;
+            wall.event(finger);
+        };
+        const auto before=wall.camera;
+        trace(SDL_EVENT_FINGER_DOWN,.4f,.5f);
+        trace(SDL_EVENT_FINGER_MOTION,.55f,.5f);
+        trace(SDL_EVENT_FINGER_MOTION,.55f,.63f);
+        check(wall.action.empty() && wall.stroke.size()==3,"finger preview before purchase");
+        trace(SDL_EVENT_FINGER_UP,.55f,.67f);
+        check(wall.action=="wall" && wall.wallBends.size()==1 && wall.stroke.empty(),
+              "continuous stroke commits a single bent wall");
+        check(wall.camera.yaw==before.yaw && wall.camera.x==before.x && wall.camera.z==before.z,
+              "wall stroke did not move the camera");
+    }
     ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
     ground.button.button = SDL_BUTTON_LEFT;
     ground.button.x = 640;

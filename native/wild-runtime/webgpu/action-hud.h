@@ -99,6 +99,7 @@ class ActionHud {
         else if (phase==1 && !modal() && !targeting()) field.begin(x,y);
         else if (phase==2) field.move(x,y);
     }
+    bool wallMode() const { return drawn && controls.wallMode(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void hold(int id) { controls.sessionHold(id); }
     int key(int code) { return drawn ? controls.sessionKey(code) : -1; }

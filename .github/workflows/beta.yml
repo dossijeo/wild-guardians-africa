@@ -117,7 +117,7 @@ jobs:
           expected=556f7aee128a15e461e7be212f0c87e01b61d3829190402c5a4c0c71c9625067
           actual="$("$JAVA_HOME_21_X64/bin/keytool" -exportcert "${store[@]}" -alias "$alias" | sha256sum | cut -d' ' -f1)"
           test "$actual" = "$expected"
-          out=Wild-Guardians-Africa-0.2.0-4.aab
+          out=Wild-Guardians-Africa-0.2.0-5.aab
           "$JAVA_HOME_21_X64/bin/jarsigner" "${store[@]}" -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$out" input/unsigned.aab "$alias"
           "$JAVA_HOME_21_X64/bin/jarsigner" -verify -strict "${store[@]}" "$out" "$alias"
           unset KEY_PASS
@@ -125,7 +125,7 @@ jobs:
           printf '\nCommit %s\n\nCertificate SHA-256 %s\n' "$GITHUB_SHA" "$actual" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: Wild-Guardians-Africa-0.2.0-4.aab
+          path: Wild-Guardians-Africa-0.2.0-5.aab
           archive: false
           if-no-files-found: error
           retention-days: 30

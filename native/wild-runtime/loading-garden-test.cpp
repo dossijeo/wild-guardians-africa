@@ -123,6 +123,12 @@ int main() {
     g.reset(false, false);
     g.resize(1280, 720);
     auto f = g.frame();
+    {
+        auto plot = g;
+        for (int i=0; i<5; ++i)
+            check(click(plot, 640, 364), "find free soil beyond the occupied center");
+        check(plot.frame().plants.size() == 9, "multiple interactive crops");
+    }
     check(f.plants.size() == 4, "four initial plants");
     check(std::abs(f.plants[0].x + .96f) < .001f, "original positions");
     g.update(.35f, .7f, false);
