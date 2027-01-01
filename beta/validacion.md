@@ -56,3 +56,25 @@ En una lectura restaurada directamente en el paso de siembra, las cuatro imágen
 ### Segunda comprobación de resolución
 
 En la prueba 124 se repitieron ocho barridos por variante en la granja a ×5. Con nivel térmico 0, WSR dio 61,16 FPS y un p95 de 16,77 ms frente a 56,58 FPS y 25,00 ms a resolución nativa. Con la cámara quieta fueron 57,04 y 52,40 FPS respectivamente. El segundo recorrido empezó con la batería a 34,9 °C frente a 29,6 °C en el primero. La mejora observada del 8,08 % al girar y del 8,86 % en vista fija corresponde a esa pareja de pruebas. Los gestos combinados de la prueba anterior recorrieron una trayectoria distinta.
+
+### Comprobación del paquete de GitHub
+
+Se descargó el [AAB de control de la revisión af500c110](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53079183569) y se comprobó su contenido frente a los recursos de la prueba 124 del Pixel. Coincidieron byte a byte 54 de 63 archivos, incluido el banco del guardián, con SHA-256 `98f739a034ad7e40afffba974cd4817fae046be6a2ad2891104f73bfa9437cef`. Los ocho bancos de audio que variaron conservaron los canales y el recuento de muestras de sus 637 entradas Opus. En el índice de música se comprobaron las 550 ventanas de reproducción contra las huellas y los tamaños de sus respectivos bancos. La prueba cubre la duración y la estructura del audio. La comparación perceptiva queda fuera de esta medición.
+
+## Reanudación y carga en WebGPU
+
+Se abrió la partida en Edge 159 con perfiles nuevos y WebGPU en una GPU NVIDIA Turing a 1280 × 720. La referencia fue el [ZIP de la revisión 1044aca4c](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882). En los contrastes se sustituyeron únicamente los archivos de los cambios en prueba. Las mediciones corresponden al equipo de prueba en un servidor local.
+
+Al pasar de ×5 automático a ×1 durante una incursión, cada milisegundo de espera de la respuesta se seguía contabilizando cinco veces. El reloj conserva el saldo anterior y suma a ×1 solo la parte automática de la espera si la respuesta confirma la incursión. En una prueba con 205 ms de saldo y 130 ms de espera sin consumir tiempo, el resultado pasó de 855 a 335 ms. Se ensayaron 32 combinaciones de consumo, velocidad, cambio de ritmo, visibilidad e incursión.
+
+En la noche 97 el exceso de avance sobre el tiempo de pared bajó de 1.810 a 370 ms con el cambio de reloj. En la 52 pasó de 1.453 a 255 ms. Aún quedaba parte del tiempo de carga inicial en la cuenta. Esta medida compara el tiempo del juego con el transcurrido entre solicitudes. No mide la duración de un fotograma.
+
+### Primera imagen y modelos
+
+En la revisión `b045746f1`, al reanudar se preparan los personajes visibles, los granjeros que van a llegar y las especies de una incursión prevista en el siguiente avance de hasta 150 ms. El juego espera a que la GPU termine la primera imagen antes de contar el tiempo de campaña. La voz se prepara después de cargar el modelo del guardián. Los modelos anticipados no crean actores ni modifican la partida.
+
+En la noche 97, el mayor intervalo entre avisos de animación del navegador al empezar bajó de 567 a 100 ms. En la 52 quedó en 100 ms. El exceso de avance al final del recorrido se redujo a 61 y 91 ms respectivamente. El primer ataque de prueba recibió respuesta en 7,5 ms y no necesitó nuevas descargas de personajes. También se reanudó el tutorial hasta la construcción del centro. Al completar Grano, diez gestos produjeron un solo abono de una moneda. Tras reabrir, el saldo seguía en 696 y el registro conservaba una sola recompensa.
+
+La apertura en frío de la noche 97 pasó de unos 2,7 a 4,0 segundos en el servidor local. Quedan pausas visibles, especialmente al entrar en combate o girar la cámara a ×5. Los avisos de animación, los envíos a la cola gráfica y las imágenes efectivamente presentadas son medidas diferentes. Las pruebas web no predicen el tiempo de carga por internet.
+
+Las 124 pruebas del navegador ejecutadas en Node incluyen la pausa, el cierre y un fallo de la GPU durante la reanudación, además del orden de carga con y sin sonido y la retirada de las solicitudes de modelos tras la primera imagen.

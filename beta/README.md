@@ -2,7 +2,7 @@
 
 ![Wild Guardians Africa](google-play/destacado.png)
 
-**En validación.** Las compilaciones de esta rama sirven para comprobar la entrega. La publicación y la apertura de la prueba cerrada corresponden a Gabriel.
+Elige la plataforma y abre su guía. Gabriel controla la publicación en las tiendas y la apertura de la prueba cerrada.
 
 | Destino | Material |
 |---|---|
@@ -12,14 +12,19 @@
 | Participantes | [Invitación, acceso, recorridos y plantilla para incidencias](testers/README.md) |
 | Desarrollo | [Compilación y firma](compilacion.md) · [Pruebas, rendimiento y limitaciones](validacion.md) |
 
-## Paquetes de control
+## Descargas de la beta
 
-Inicia sesión en GitHub para descargar los artefactos de Actions. Comprueba el commit del ensayo antes de comparar resultados. Los artefactos tienen caducidad. Las instrucciones y las imágenes de esta carpeta quedan en el repositorio.
+Consulta el [índice actualizado en GitHub](https://github.com/dossijeo/wild-guardians-africa/blob/main/beta/README.md) para ver los enlaces de la candidata validada. Si estás leyendo una copia local de esta guía, los archivos de la ficha están en las carpetas `itch-io` y `google-play`. Para la invitación y el formulario de incidencias, abre `testers/README.md`.
 
-- [ZIP WebGPU con la incorporación de las bestias](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18376844083) · [ZIP Windows](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18377430469) · revisión `1044aca4c`.
-- [Primera compilación de Windows y WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645) · revisión `793710666`. [ZIP Windows](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645/artifacts/18374513710) y [ZIP WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074057645/artifacts/18374977974). Anterior al instalador.
-- [Control de la cadena Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53074463760) · revisión `88166c6f2`. El trabajo de firma se excluye de las ramas de prueba.
-- [Instalador con el icono del guardián](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882/artifacts/18376797115) · revisión `1044aca4c`. [Pruebas del instalador y paquetes de la misma revisión](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53077945882).
+Los paquetes se generan desde la misma revisión de `main` en la ejecución manual de [Beta packages](https://github.com/dossijeo/wild-guardians-africa/actions/workflows/beta.yml). Inicia sesión en GitHub para descargar los artefactos de Actions. Se conservan 30 días. Las guías y las imágenes de esta carpeta siguen disponibles después de ese plazo. Las instrucciones para volver a generar los paquetes están en [Compilación y firma](compilacion.md).
+
+| Archivo | Uso |
+|---|---|
+| `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` | Instalar en Windows |
+| `Wild-Guardians-Africa-Windows-x64.zip` | Ejecutar la versión portátil una vez extraída |
+| `Wild-Guardians-Africa-WebGPU.zip` | Subir intacto a itch.io como juego HTML |
+| `Wild-Guardians-Africa-0.2.0-3.aab` | Subir el paquete firmado al canal de prueba cerrada |
+| `Wild-Guardians-Africa-Fichas.zip` | Preparar las fichas y la invitación. Incluye las 15 capturas, el icono, la portada, el gráfico destacado y los textos |
 
 ## Límites que conviene conocer
 
