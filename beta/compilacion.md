@@ -20,6 +20,19 @@ java tools/beta/VerifyUpload.java "$HOME/Downloads/Wild-Guardians-Africa-0.2.0-3
 
 El control lee cada entrada y comprueba su firma con la huella pública del certificado de subida. También exige las dos arquitecturas y los 37 grupos de recursos. Funciona sin acceso al almacén de claves. Si falla, detén la subida y contrasta el SHA-256 del archivo con el resumen de la ejecución.
 
+## Obtener las fuentes para ajustar la beta
+
+Un clon parcial permite trabajar sin descargar todos los informes históricos. Esta selección incluye los recursos y las herramientas que usan los trabajos de compilación. Ejecuta los comandos en una carpeta nueva con Git instalado.
+
+```powershell
+git clone --filter=blob:none --single-branch --branch main --sparse https://github.com/dossijeo/wild-guardians-africa.git wild-guardians-beta
+Set-Location wild-guardians-beta
+git sparse-checkout set .github beta content/balance content/manifests licenses native public src tests/fixtures tools
+git rev-parse HEAD
+```
+
+Antes de comparar una versión, contrasta la revisión con la de la descarga. Para trabajar en arte original, añade los directorios que necesites con `git sparse-checkout add`.
+
 ## Preparación local
 
 [Windows, instalación y pruebas](../tools/beta/WINDOWS.md) · [WebGPU y servidor de prueba](../tools/beta/web.md) · [Runtime Android](../native/wild-runtime/android/README.md)

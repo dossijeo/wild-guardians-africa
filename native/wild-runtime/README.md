@@ -1,5 +1,7 @@
 # Wild Guardians · Wild UI nativa
 
+Para la beta de Windows, Android y WebGPU, consulta la [entrega](../../beta/README.md) y el [proceso de compilación](../../beta/compilacion.md). Las fases descritas a continuación documentan la migración.
+
 Consulta el [estado y el plan de migración](docs/STATUS.md) y el [protocolo para medir una partida](docs/PERFORMANCE.md). Para auditar las voces del tutorial ejecuta `node native/wild-runtime/tutorial-audio-audit.cjs <ruta-absoluta-al-repositorio-web>` desde la raíz nativa. El inventario excluye las cinemáticas.
 
 La fase 8 recupera los panoramas de día y noche de la Beta 3 WebGPU. Al girar la cámara cambian las nubes y las estrellas visibles. El agua refleja el entorno, las orillas siguen el relieve y la lava de Volcanes tiene su propia animación. Se mantienen los controles para amurallar el poblado, lanzar magias y defenderlo durante las incursiones.

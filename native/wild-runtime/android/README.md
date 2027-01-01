@@ -1,5 +1,11 @@
 # Wild Engine on Android
 
+For a release candidate, follow the [beta build guide](../../../beta/compilacion.md).
+The [beta workflow](../../../.github/workflows/beta.yml) uses DXC, generates the
+release assets from the desktop archive of the same revision, and signs the
+bundle in a separate job on manual runs from main. The development commands
+below produce an unsigned bundle.
+
 The launcher starts the shared C++ totem and menu directly in SDL3 Vulkan.
 Foundation ships at install time. Only confirming a new site starts the
 local opening. Java presents it over SDL while Play delivers missing assets
@@ -22,11 +28,19 @@ The regular session owner consumes its WGP1 replies. Java handles the Android
 activity, opening, document picker and asset delivery. The AAB contains no
 campaign scripts or WASM runtime.
 
-This development build uses the common campaign rules for hiring, field
+The Android build uses the common campaign rules for hiring, field
 work, delivery, shelters, combat, walls, repairs and dawn. The renderer
 displays the resulting scene and sends player commands to that session.
 The same gate simulation controls passage and leaf movement on every platform.
-A complete campaign on physical Android hardware remains to be verified.
+The [validation log](../../../beta/validacion.md) separates device tests from
+the closed track delivery checks.
+
+The tutorial binds the facial bank to the Android guardian model. The ASTC
+converter regenerates guardian.wgf from the source cues after producing
+guardian.wga and checks both languages, facial targets and gesture timing.
+The Android loader computes the model SHA-256 with the platform MessageDigest
+API at load time. Copying a desktop facial bank into an Android archive leaves
+it bound to a different texture payload and is rejected.
 
 Use native test saves. A save captures current positions, task owners,
 carried or dropped goods, active casts and unfinished actions. A version 2
@@ -37,11 +51,11 @@ legacy V8 campaigns. Imports are staged until the native session accepts
 the snapshot. Rejected imports do not create a visible slot. See [campaign snapshots](../campaign/PERSISTENCE.md).
 
 The minimum Android API is 29, the target is 37 and the app requires Vulkan.
-The default ABIs are arm64-v8a and x86_64. The provisional application ID is
-`com.wildguardians.africa`. Override with `-PwildApplicationId=...` before
-registration. Use a new `-PwildVersionCode=...` when updating a local test
+The default ABIs are arm64-v8a and x86_64. The beta application ID is
+`com.wildguardians.africa`. For an isolated lab build, override it with
+`-PwildApplicationId=com.wildguardians.africa.lab`. Use a new `-PwildVersionCode=...` when updating a local test
 installation after changing any on-demand asset. Play Asset Delivery can reuse
-previously downloaded packs with the same version code. This build has no production signing configuration.
+previously downloaded packs with the same version code. Keep the upload key out of the Gradle project.
 
 ## Build inputs
 
