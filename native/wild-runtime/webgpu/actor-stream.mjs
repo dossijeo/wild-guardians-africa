@@ -1,4 +1,4 @@
-// Load only the models referenced by the latest published actor list. The
+// The restore may also request models about to enter, without poses. The
 // simulation never waits for a fetch or for this presenter's WASM instance.
 export function actorStream(
     module, refresh, request = fetch, motionBase = new URL('./engine/motion-packs/', import.meta.url)) {
@@ -195,7 +195,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, emotions, village, fieldFx, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
+    publish({actors, emotions, village, fieldFx, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, workers, placed, note}, binary, english = false, openingModels) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -217,6 +217,7 @@ export function actorStream(
       // Only the confirmed message crosses the presentation boundary. Never send profile records.
       const state = {actors, emotions, village, exchange, rests, elapsed, impactOwners,
                      effects: defense?.effects, gesture};
+      if (openingModels?.length) state.openingModels = openingModels;
       if (fieldFx?.length) state.fieldFx = fieldFx;
       if (placed?.crates?.length) state.crates = placed.crates.map(({id,profile,x,z})=>({id,profile,x,z}));
       if (pauses?.length) state.paused = true;

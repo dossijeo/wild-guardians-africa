@@ -89,6 +89,8 @@ function context(options = {}) {
     onError: e => errors.push(e),
     tutorial: options.slotId ? options.tutorial : options.tutorial ?? false,
     enterWorld: options.enterWorld,
+    sound: options.sound,
+    firstSubmitted: options.firstSubmitted,
     onState: options.onState
   });
   return {
@@ -141,6 +143,94 @@ test('a restored field waits for its first draw without charging the opening tim
   }
   assert.deepEqual(c.errors, []);
 });
+for (const outcome of ['resume', 'paused', 'closed', 'failed']) {
+  test('restoring waits for first GPU completion before timing the field — ' + outcome, async () => {
+    let draw, resolve, reject, submissions = 0;
+    const frames = [];
+    const c = context({
+      slotId: 'field', store: {native:true, async load() {return '{}';}},
+      firstSubmitted() {
+        ++submissions;
+        return new Promise((ok, bad) => {resolve = ok; reject = bad;});
+      },
+      hud: {afterNextFieldDraw(callback) { draw = callback; }},
+      clock: {
+        _wildClockFrame: (_, dt, paused) => frames.push({dt, paused}),
+        _wildClockTake: () => .05
+      }
+    });
+    try {
+      await tick();
+      document.hidden = false;
+      c.worker.reply({...base, raid:false, actors:[], idleField:true, holdFastForward:false}, [], ground);
+      await c.session.ready;
+      assert.equal(submissions, 0);
+      draw();
+      await tick();
+      assert.equal(submissions, 1);
+      assert.equal(c.worker.sent.length, 1);
+      assert.ok(frames.every(f => f.paused && f.dt === 0));
+      if (outcome === 'closed') c.session.close();
+      if (outcome === 'paused') assert.ok(c.session.playback.control(11));
+      const before = frames.length;
+      const failure = new Error('device lost during first submission');
+      if (outcome === 'failed') reject(failure);
+      else resolve();
+      await tick();
+      await tick();
+      assert.deepEqual(c.errors, outcome === 'failed' ? [failure] : []);
+      assert.equal(c.worker.sent.length, outcome === 'resume' ? 2 : 1);
+      if (outcome === 'resume') {
+        assert.deepEqual(frames[before], {dt:0, paused:0});
+        assert.equal(c.worker.sent[1].command.action, 'advance');
+      }
+      if (outcome === 'closed') assert.equal(frames.length, before);
+      if (outcome === 'paused') assert.ok(c.session.playback.paused);
+      if (outcome === 'failed') assert.equal(c.worker.stopped, 1);
+    } finally {
+      document.hidden = true;
+      c.session.close();
+    }
+  });
+}
+for (const sound of [false, true]) {
+  test('restored guide prepares models before speech and the first publication, sound=' + sound, async () => {
+    const order = [];
+    let release, primed;
+    const c = context({
+      slotId: 'guide', sound, store: {native:true, async load() {return '{}';}},
+      hud: {
+        startActors() { order.push('start'); },
+        async prepareActors(state, bytes) {
+          primed = state;
+          assert.equal(bytes[0], 8);
+          await new Promise(resolve => { release = resolve; });
+          order.push('models');
+        },
+        async prepareSpeech() { order.push('speech'); }
+      }
+    });
+    try {
+      const state = {...base, tutorial: {profileRecords: [], presentation: {id:'intro'}}};
+      await tick();
+      c.worker.reply(state, [7], ground);
+      await tick();
+      assert.equal(c.worker.sent[1].command.action, 'tutorialPresent');
+      c.worker.reply(state, [8]);
+      await tick();
+      assert.deepEqual(order, ['start']);
+      assert.equal(c.pubs.length, 0);
+      assert.equal(c.session.playback, undefined);
+      release();
+      await c.session.ready;
+      assert.deepEqual(order, sound ? ['start','models','speech'] : ['start','models']);
+      assert.equal(c.pubs.length, 1);
+      assert.equal(c.pubs[0][0], primed);
+      assert.equal(c.worker.sent.length, 2);
+      assert.deepEqual(c.errors, []);
+    } finally { c.session.close(); }
+  });
+}
 for (const state of ['paused', 'closed']) {
   test('a delayed first draw respects a ' + state + ' session', async () => {
     let drawn;
@@ -466,6 +556,35 @@ test('a failed preview still saves the exact checkpoint and never publishes on r
   c.session.close();
 });
 
+test('restoring primes only arrivals and imminent raids after the worker accepts the slot', async () => {
+  const active = {time:10, nightPlan:{at:10.15, done:false, group:['hyena','lion','hyena']}};
+  for (const [save, expected] of [
+    [active, ['hyena','lion','guardian']],
+    [{...active, time:9.999}, undefined],
+    [{...active, time:10.151}, undefined],
+    [{...active, nightPlan:{...active.nightPlan, done:true}}, undefined],
+    [{...active, nightPlan:undefined, raid:{}}, ['guardian']],
+    [{...active, workers:[
+      {status:'arriving',profile:'youngFemale'}, {status:'arriving',profile:'youngFemale'},
+      {status:'working',profile:'youngMale'}]}, ['youngFemale','hyena','lion','guardian']]
+  ]) {
+    const snapshot = JSON.stringify(save), requests = [];
+    const c = context({
+      slotId:'saved', store:{native:true, async load() {return snapshot;}},
+      hud:{prepareActors(state, bytes, en, models) { requests.push(models); }}
+    });
+    try {
+      await tick();
+      assert.equal(c.worker.sent[0].command.snapshot, snapshot);
+      assert.equal(requests.length, 0);
+      c.worker.reply(base, [], ground);
+      await c.session.ready;
+      assert.deepEqual(requests, [expected]);
+      assert.equal(c.worker.sent.length, 1);
+      assert.equal(c.pubs[0][0].openingModels, undefined);
+    } finally { c.session.close(); }
+  }
+});
 test('native slots restore guide state unless explicitly disabled', async () => {
   const reading = {reading:'magic.growth'};
   for (const [native, tutorial, guide, expected] of [

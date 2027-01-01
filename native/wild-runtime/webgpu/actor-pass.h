@@ -420,7 +420,9 @@ class ActorPass {
         d.lodMaxClamp = 16;
         d.maxAnisotropy = 1;
         sampler_ = wgpuDeviceCreateSampler(dev, &d);
-        if (!camera_ || !scene_ || !sampler_) {
+        // Prepare speech with the body pipelines. Vertex data and facial
+        // buffers still arrive only for a guardian with a valid face bank.
+        if (!camera_ || !scene_ || !sampler_ || !ensureFacePipelines()) {
             release();
             return false;
         }

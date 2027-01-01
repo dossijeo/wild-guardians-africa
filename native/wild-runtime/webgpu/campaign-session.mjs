@@ -26,6 +26,7 @@ export function campaignSession({
   back,
   onState,
   enterWorld,
+  firstSubmitted,
   onError = console.error
 }) {
   const restoring = slotId !== undefined;
@@ -167,10 +168,28 @@ export function campaignSession({
     }
     // Match LiveWorld::open for native slots. Don't start an introduction
     // in a saved campaign that was played without a guide.
+    let openingModels;
     if (tutorial === undefined) {
       tutorial = !restoring;
       if (restoring && store.native) {
-        const t = JSON.parse(snapshot).tutorial;
+        const {tutorial: t, time, nightPlan, raid, workers} = JSON.parse(snapshot);
+        // Hints only. The worker must accept the save before load starts.
+        // The renderer resolves catalog IDs and clears demand on the next state.
+        const models = new Set();
+        if (Array.isArray(workers)) {
+          for (const w of workers)
+            if (w?.status === 'arriving' && typeof w.profile === 'string') models.add(w.profile);
+        }
+        // A 150 ms advance may start combat. Allow rounding to whole microseconds.
+        const until = nightPlan?.at - time;
+        const imminent = nightPlan?.done === false && Number.isFinite(nightPlan.at) &&
+            Number.isFinite(time) && until >= -.000001 && until <= .150001;
+        if (imminent && Array.isArray(nightPlan.group)) {
+          for (const model of nightPlan.group)
+            if (typeof model === 'string') models.add(model);
+        }
+        if (raid || imminent) models.add('guardian');
+        if (models.size) openingModels = [...models];
         tutorial = !!(t?.reading || t?.pending?.length || t?.seen?.length ||
                       (t?.step && t.step !== 'intro' && t.step !== 'done'));
       }
@@ -217,8 +236,23 @@ export function campaignSession({
       if (first.note) throw Error(first.note);
     }
     hud.startActors();
+    if (restoring && hud.prepareActors) {
+      await hud.prepareActors(first, binary, english, openingModels);
+      checkOpen();
+    }
+    // Install curves only after the guardian has registered its speech bones.
+    if (restoring && sound && first.tutorial?.presentation && hud.prepareSpeech) {
+      await hud.prepareSpeech();
+      checkOpen();
+    }
+    // A cold GPU can still be compiling the first view when draw returns.
+    // Charge no simulation time until that submission has actually finished.
+    const afterDraw = restoring && hud.afterNextFieldDraw ? notify => hud.afterNextFieldDraw(() => {
+      if (!firstSubmitted) return notify();
+      firstSubmitted().then(() => { if (!closed) notify(); }, fail);
+    }) : undefined;
     playback = campaignPlayback(module, send, publish, fail, hud.player, hud.pauseField,
-                                restoring ? hud.afterNextFieldDraw : undefined);
+                                afterDraw);
     attachInput();
     playback.update(first);
     publish(first);

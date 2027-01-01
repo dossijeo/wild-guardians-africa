@@ -399,12 +399,6 @@ struct Screen {
     int installActor(unsigned id) {
         if (!terrainReady || !actors.name(id)) return 0;
         if (actors.discardObsolete(id)) return 2;
-        if (!actors.initialized) {
-            actors.initialized =
-                actors.pass.init(device, format, actorVertex, actorFragment,
-                                 sky.dayView(), sky.nightView(), sky.skySampler(), terrain.shadowView(),
-                                 terrain.shadowSampler(), speakingVertex);
-        }
         if (!actors.initialized || !actors.install(id, actorNow()))
             return false;
         if (id == wild::actors::guardianId) effectMesh.invalidate();
@@ -545,6 +539,15 @@ struct Screen {
                           sky.skySampler(), atlas, 1024, 1024, ground.vertices, ground.mesh, geometrySelector))
             return false;
         if (!terrain.initContacts(format, contactVertex, contactFragment)) return false;
+        // The shared sky and shadow views now exist. Compile actor pipelines
+        // while loading the world, before the first publication can move it.
+        if (!actors.initialized) {
+            actors.initialized =
+                actors.pass.init(device, format, actorVertex, actorFragment,
+                                 sky.dayView(), sky.nightView(), sky.skySampler(), terrain.shadowView(),
+                                 terrain.shadowSampler(), speakingVertex);
+        }
+        if (!actors.initialized) return false;
         const wild::webgpu::PropPass::MovingPage page{
             terrain.groundView(), terrain.groundSampler()};
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),

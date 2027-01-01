@@ -237,6 +237,7 @@ async function play() {
         if (!stopped) canvas.focus({preventScroll: true});
       }
       active = campaignSession({
+        firstSubmitted: () => device.queue.onSubmittedWorkDone(),
         module,
         canvas,
         hud,

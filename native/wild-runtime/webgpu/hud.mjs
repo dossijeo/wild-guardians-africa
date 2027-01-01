@@ -12,6 +12,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   module.HEAPU8.set(bytes, ptr);
   if (!module._wildOpen(bgra)) throw Error('HUD initialization failed');
   let closed = false, pending = 0, submitted = 0, noticeTimer, fieldDraw;
+  let primed;
   let day, time, money, width, height, english, cancelReveal;
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
@@ -321,7 +322,13 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       });
     },
     settlePlacement: () => placement.settle(),
+    prepareSpeech: guide.prepareSpeech,
     startActors: actors.start,
+    async prepareActors(state, binary, en, models) {
+      actors.publish(state, binary, en, models);
+      await actors.settle();
+      if (!closed) primed = state;
+    },
     enableGuide: guide.enable,
     acceptMusic: guide.acceptMusic,
     acceptEffects: guide.acceptEffects,
@@ -482,7 +489,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         throw Error('Invalid HUD view');
       // Keep only the latest state. Never queue command buffers or retain pose payloads here.
       if (!replacing) placement.publish(state.placed);
-      actors.publish(state, binary, en);
+      // Deliver initial poses and one-shot events exactly once.
+      if (state !== primed) actors.publish(state, binary, en);
+      primed = undefined;
       guide.publish(state, !!en);
       day = state.day;
       time = state.time;

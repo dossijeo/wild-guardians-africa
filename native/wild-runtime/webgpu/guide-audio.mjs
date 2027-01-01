@@ -63,6 +63,7 @@ export function guideAudio(module, refresh) {
     }
   }
   return {
+    prepareSpeech() { return preparing ??= install(); },
     enable: voice.enable,
     acceptMusic: musicEnabled ? state => music?.accept(state) : undefined,
     acceptEffects(ids) { effects?.accept(ids); },

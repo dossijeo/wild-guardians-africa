@@ -253,6 +253,16 @@ class ActorScene {
         demand_ = {};
         for (const auto &actor : view_.actors)
             if (!demand_.add(actorIndex(actor.model))) return false;
+        // A restore can be one advance before a raid or dispatch. Warm only
+        // model slots, without synthesizing bodies, poses, cues or collisions.
+        const auto upcoming = state.find("openingModels");
+        if (upcoming != state.end() && upcoming->is_array() && upcoming->size() <= capacity) {
+            for (const auto &model : *upcoming) {
+                if (!model.is_string()) continue;
+                const int id = actorIndex(model.get_ref<const std::string &>());
+                if (id >= 0) demand_.add(id);
+            }
+        }
         reduced_ = state.value("reducedMotion", false);
         dirty_ = true;
         return true;

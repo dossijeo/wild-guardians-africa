@@ -30,6 +30,17 @@ const state = (id, t) => ({
   elapsed: t,
   impactOwners: {rows: [{id: 'animal-' + id}]}
 });
+test('opening model hints expire on the next pose and never create actors', () => {
+  const {s, calls} = fixture(), first = state(1, 4);
+  s.publish(first, undefined, false, ['guardian', 'hyena']);
+  s.present();
+  assert.deepEqual(calls[0].state.openingModels, ['guardian', 'hyena']);
+  assert.deepEqual(calls[0].state.actors, first.actors);
+  s.publish({...first, openingModels:['hyena']});
+  s.present();
+  assert.equal(calls[1].state.openingModels, undefined);
+  s.close();
+});
 test('an intervening release survives coalescing only within its session and blend window', () => {
   for (const [t, session, keep] of [
            [4.05, 'a', true], [4.5, 'a', false], [3, 'a', false], [4.1, 'b', false]]) {
