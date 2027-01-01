@@ -569,7 +569,7 @@ bool LoadingRenderer::prepare(SDL_GPUCommandBuffer *cmd, const GardenFrame &fram
     }
     if (!std::isfinite(frame.elapsed) || !std::isfinite(frame.angle) || !std::isfinite(frame.night) ||
         !std::isfinite(frame.transition) || frame.night < 0 || frame.night > 1 || frame.transition < 0 ||
-        frame.transition > 1 || frame.biome < 0 || frame.biome > 5 || frame.plants.size() > 18) {
+        frame.transition > 1 || frame.biome < 0 || frame.biome > 5 || frame.plants.size() > GardenFrame::capacity) {
         error = "Estado del jardín no válido";
         return false;
     }
@@ -638,9 +638,7 @@ bool LoadingRenderer::prepare(SDL_GPUCommandBuffer *cmd, const GardenFrame &fram
 void LoadingRenderer::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int, int, float opacity) {
     if (!impl || !impl->prepared || !cmd || !pass)
         return;
-    struct Scene {
-        float scene[4], exit[4], shadows[18][4], count[4];
-    } scene{};
+    wild::garden::Scene scene{};
     scene.exit[3] = opacity;
     SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
     SDL_BindGPUGraphicsPipeline(pass, impl->screen);

@@ -1,5 +1,6 @@
 #pragma once
 #include "guide-flight.h"
+#include "guide-presence.h"
 #include "world-camera.h"
 #include "world-frame.h"
 #include <optional>
@@ -171,6 +172,57 @@ struct GuideTravel {
 
     float seconds() const { return reduced ? 0.f : elapsed; }
 
+    // No terrain target or camera ownership while the narrator names a tool.
+    int menuTool = 0;
+    float menuTime = 0;
+    GuideMenuPose menuPose;
+    GuidePresence presence;
+    bool fromMenu = false;
+    GuidePresence launch;
+    template<class Layout, class Actions>
+    auto menu(const Layout &layout, const Actions &hud, int width, int height, float dt, int waiting = 0) {
+        auto r = layout.portrait();
+        if (!layout.reading && waiting && waiting==menuTool && !sequence && presence.size>0) {
+            menuPose=presence.pose;
+            return presence.portrait<decltype(r)>(width,height);
+        }
+        if (menuTool != layout.menuTool) menuTime = 0;
+        if (presence.ticket && presence.ticket!=layout.ticket) menuTime = 0;
+        menuTool = layout.menuTool;
+        menuPose = {};
+        if (!menuTool || !layout.reading || r.w <= 0 || hud.width <= 0 || hud.height <= 0) return r;
+        const auto button = hud.rect(Actions::guidedAction(menuTool));
+        const float x = button.x * width / hud.width;
+        const float y = (button.y + button.h * .5f) * height / hud.height;
+        // The portrait shader maps 1.12 model units across the viewport.
+        const float side = std::min({r.w, height * .37f, width * .30f});
+        const float left = std::clamp(x - .78f * side, 0.f, width - side);
+        const float top = std::clamp(y - .54f * side, 0.f, height - side);
+        menuTime = reduced ? 2.f : std::min(2.f,menuTime + (std::isfinite(dt) ? std::clamp(dt,0.f,.1f) : 0.f));
+        auto ease = [](float t) {
+            t = std::clamp(t,0.f,1.f);
+            return t*t*(3-2*t);
+        };
+        // A quadratic arc in camera space. Unproject both endpoints at
+        // their own depth, then project the root and apparent size together.
+        const float t = ease((menuTime - .30f) / 1.40f);
+        const float a = (1-t)*(1-t), b = 2*t*(1-t), c = t*t;
+        const float z0 = side / r.w, midZ = 1.95f;
+        const float depth = a*z0 + b*midZ + c;
+        const float cx = width*.5f, cy = height*.5f;
+        const float px = a*z0*(r.x+r.w*.5f-cx) + c*(left+side*.5f-cx);
+        const float py = a*z0*(r.y+r.h*.5f-cy) - b*height*.61f + c*(top+side*.5f-cy);
+        r.w = r.h = side/depth;
+        r.x = std::clamp(cx + px/depth - r.w*.5f,0.f,std::max(0.f,width-r.w));
+        r.y = std::clamp(cy + py/depth - r.h*.5f,0.f,std::max(0.f,height-r.h));
+        // Turn away before climbing, bank through the apex, then face
+        // the player again before extending the hand.
+        menuPose.yaw = 2.45f*ease((menuTime-.18f)/.46f) * (1-ease((menuTime-.64f)/.99f));
+        menuPose.bank = .36f*std::sin(6.2831853f*t)*4*t*(1-t);
+        menuPose.reach = ease((menuTime - 1.39f) / .43f);
+        return r;
+    }
+
     // Hiding the HUD suspends the current target. Losing it ends this trip.
     bool update(std::uint64_t target, bool hidden, float dt, bool reduceMotion = false) {
         if (!target || target != sequence) opposite.reset();
@@ -180,11 +232,16 @@ struct GuideTravel {
         reduced = reduceMotion || (reduced && target && target == sequence);
         dt = std::isfinite(dt) ? std::clamp(dt, 0.f, .1f) : 0.f;
         elapsed += dt;
-        if (!target) { sequence = 0; age = 0; return false; }
+        if (!target) { sequence = 0; age = 0; fromMenu = false; return false; }
         if (hidden) return false;
         const bool start = sequence != target;
-        if (start) { sequence = target; age = 0; }
-        age += std::clamp(dt, 0.f, .06f);
+        if (start) {
+            sequence = target;
+            age = 0;
+            fromMenu = menuTool && presence.size>0;
+            if (fromMenu) launch = presence;
+        }
+        age += std::clamp(dt, 0.f, .06f) * (fromMenu ? .63f : 1.f);
         return start;
     }
     // Decide visibility and focus before camera input. Resolve the pose only
@@ -196,10 +253,11 @@ struct GuideTravel {
     };
     template<class Target>
     std::optional<Cue> prepare(const std::optional<Target> &goal, GuideDisplay display, float dt,
-                               bool reduceMotion) {
+                               bool reduceMotion, bool instant=false) {
         const bool hidden = display.hidden();
         const bool start = update(goal ? goal->sequence : 0, hidden, dt, reduceMotion);
         if (!goal || !goal->sequence || hidden) return {};
+        if (instant) { fromMenu=false; age=1.f; }
         return Cue{start, float(goal->x), float(goal->y), float(goal->z), display.width, display.height};
     }
     template<class Rect, class Height>
@@ -207,6 +265,7 @@ struct GuideTravel {
                                      const Rect &origin, Height ground, const CameraFocus *focus = nullptr,
                                      GuideInset hud = {}) {
         if (!cue) return {};
+        const auto start = fromMenu ? launch.portrait<Rect>(cue->width,cue->height) : origin;
         // A resize can change the panel layout while a hand is already
         // extended. Keep the chosen side until the marker changes.
         if (hud.rail>0) {
@@ -229,14 +288,14 @@ struct GuideTravel {
             const float x = automatic ? cam.x : cue->x + weight * offset->x;
             const float z = automatic ? cam.z : cue->z + weight * offset->z;
             auto result = guideFlight(x, cue->y + weight * offset->y, z, cam, cue->width, cue->height,
-                                      origin, age, seconds(), reduced, ground, weight, hud);
+                                      start, age, seconds(), reduced, ground, weight, hud);
             result.targetX = cue->x;
             result.targetY = cue->y;
             result.targetZ = cue->z;
             return result;
         }
         return guideFlight(cue->x, cue->y, cue->z, cam, cue->width, cue->height,
-                           origin, age, seconds(), reduced, ground, 0.f, hud);
+                           start, age, seconds(), reduced, ground, 0.f, hud);
     }
     template<class Target, class Rect, class Height>
     GuideFlight pose(const Target &target, const WorldCamera &cam, int w, int h, const Rect &origin,
@@ -246,7 +305,7 @@ struct GuideTravel {
     }
     void marker(std::vector<WorldEffect> &out, const GuideFlight &flight, const WorldCamera &cam,
                 int w, int h, float ground) const {
-        if (projectGuide(flight.targetX, ground, flight.targetZ, cam, w, h))
+        if (!presence.departure && projectGuide(flight.targetX, ground, flight.targetZ, cam, w, h))
             out.push_back({"tutorial", flight.targetX, flight.targetY, flight.targetZ, .36f,
                            reduced ? 0.f : age});
     }

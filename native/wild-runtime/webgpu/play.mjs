@@ -117,7 +117,7 @@ async function play() {
   const preload = document.documentElement.hasAttribute('data-sanctuary') ? fetch.preload : null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) preload?.pause();
-    else if (canvas.dataset.view === 'home') preload?.start();
+    else if (canvas.dataset.view === 'home' || (movie && garden)) preload?.start();
   }, {signal});
   const resize = () => {
     if (!active || frame) return;
@@ -130,7 +130,7 @@ async function play() {
       active.resize(w, h);
     });
   };
-  let movie, garden, cancelled, cancelRun, gardenTime;
+  let movie, garden, cancelled, cancelRun, gardenTime, worldReady, progress;
   function cancelGarden() {
     cancelled = true;
     cancelMovie();
@@ -138,19 +138,22 @@ async function play() {
     cancelRun?.();
   }
   function loading() {
+    // When the movie covered the entire load, go directly to the camera reveal.
+    if (movie && worldReady) return;
+    if (movie) preload?.start();
     announce('loading', tr('Preparando el mundo…', 'Preparing the world…'));
     if (document.documentElement.hasAttribute('data-sanctuary')) {
       const current = garden = import('./sanctuary.js').then(api => {
         if (stopped || garden !== current) return;
         announce('garden');
-        return api.garden({module,device,english,sound,cancel:cancelGarden,viewport,clock:()=>gardenTime});
+        return api.garden({module,device,english,sound,cancel:cancelGarden,viewport,clock:()=>gardenTime,progress:()=>progress});
       }).catch(e => console.warn('Garden unavailable', e));
     }
   }
   function onStart() {
     preload?.pause();
     announce('movie');
-    movie = opening({english, sound, signal, waiting: loading});
+    movie = opening({english, sound, signal, waiting: loading, preload});
   }
   function cancelMovie() {
     garden?.then(g => g?.close());
@@ -259,7 +262,7 @@ async function play() {
           resume ? 'continue' : 'new', slotError);
       if (stopped) return;
       if (cancelled) return {};
-      if (result) preload?.pause();
+      if (result && !movie) preload?.pause();
       if (result) return resume ? {slotId: result} : result;
       // Retire the last selector frame before the sanctuary mounts again.
       announce('loading', tr('Preparando…', 'Getting ready…'));
@@ -285,7 +288,9 @@ async function play() {
     const playMusic = stored.playMusic ?? sound;
     hud.mix(sound, playMusic);
     if (sound || playMusic) void hud.enableGuide();
+    progress = .06;
     if (!await hud.loadSky() || stopped || cancelled) return;
+    progress = .10;
     module._wildFieldSettings(fieldRate, +fieldHold);
     [canvas.width, canvas.height] = viewport();
     if (!movie) canvas.focus({preventScroll: true});
@@ -297,6 +302,8 @@ async function play() {
     signal.addEventListener('abort', back, {once: true});
     try {
       async function enterWorld(state) {
+        worldReady = true;
+        preload?.pause();
         await movie.finished;
         await (await garden)?.finish();
         if (stopped || cancelled) return;
@@ -306,6 +313,7 @@ async function play() {
         if (!stopped) canvas.focus({preventScroll: true});
       }
       active = campaignSession({
+        onLoad: value => { progress = Math.max(progress, value); },
         onGardenTime: state => { gardenTime = state; },
         beforeResume: async () => (await garden)?.finish(),
         firstSubmitted: () => device.queue.onSubmittedWorkDone(),
@@ -340,7 +348,8 @@ async function play() {
   let message = '';
   try {
     while (!stopped) {
-      cancelled = false;
+      cancelled = worldReady = false;
+      progress = 0;
       gardenTime = {day:1,time:0};
       const choice = await choose(message);
       if (!choice || stopped) break;

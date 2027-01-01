@@ -146,3 +146,53 @@ test('a failed preload falls back to one normal fetch and a discarded request is
     if (action !== 'failure') assert(pending.aborted);
   }
 });
+
+test('reserve eight seconds of opening before starting, yield below four or when buffering', async () => {
+  const {canPreload} = await import('../../native/wild-runtime/webgpu/opening.mjs');
+  const video = {currentTime: 9, duration: 42, readyState: 3};
+  let until = 16.9;
+  video.buffered = {length: 2, start: i => i ? 30 : 0, end: i => i ? 42 : until};
+  assert(!canPreload(video, false)); // Ignore buffered portions beyond a gap.
+  until = 17;
+  assert(canPreload(video, false));
+  until = 13;
+  assert(canPreload(video, true));
+  assert(!canPreload(video, false));
+  until = 12.9;
+  assert(!canPreload(video, true));
+  video.currentTime = 41;
+  assert(canPreload(video, false));
+  for (const blocked of [{paused:true}, {seeking:true}, {ended:true}, {readyState:2}])
+    assert(!canPreload({...video,...blocked}, true));
+});
+
+test('Brotli worker receives compressed data, verifies size and shuts down with the campaign', async t => {
+  const {resourceReader} = await import('./web-fetch.mjs');
+  const orig = Object.getOwnPropertyDescriptor(globalThis,'Worker');
+  let closed = 0, requests = 0;
+  globalThis.Worker = class {
+    constructor(url, options) {
+      assert.equal(String(url), base+'brotli-worker.js');
+      assert.equal(options.type,'module');
+    }
+    postMessage({id, packed}, transfers) {
+      assert.equal(transfers[0], packed);
+      const bytes = zlib.brotliDecompressSync(packed);
+      queueMicrotask(() => this.onmessage({data:{id,bytes}}));
+    }
+    terminate() { ++closed; }
+  };
+  t.after(() => orig ? Object.defineProperty(globalThis,'Worker',orig) : delete globalThis.Worker);
+  const bytes = Buffer.from('WGL'.repeat(10000));
+  const read = resourceReader({'props.wgl':['x.bin',bytes.length,'br'],
+    'bad.wgl':['x.bin',bytes.length-1,'br']},base,()=> {
+    ++requests;
+    return new Response(zlib.brotliCompressSync(bytes));
+  });
+  const result = await read(new URL('props.wgl',base));
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()), bytes);
+  await assert.rejects(read(new URL('bad.wgl',base)),/Incomplete model/);
+  read.preload.clear();
+  assert.equal(closed, 1);
+  assert.equal(requests, 2);
+});

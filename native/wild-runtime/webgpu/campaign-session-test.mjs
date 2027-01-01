@@ -85,6 +85,7 @@ function context(options = {}) {
     store: options.store,
     onSaveError: options.onSaveError,
     onSaved: options.onSaved,
+    onLoad: options.onLoad,
     back() {},
     onError: e => errors.push(e),
     tutorial: options.slotId ? options.tutorial : options.tutorial ?? false,
@@ -390,10 +391,15 @@ test('no tutorial reopens and hires', async () => {
 test('world prepares under the opening without publishing a reading or advancing the clock', async () => {
   let enter, prepared = false;
   const gate = new Promise(resolve => {enter = resolve;});
-  const order = [];
-  const c = context({tutorial: true, sound: true, hud: {
+  const order = [], progress = [];
+  const c = context({tutorial: true, sound: true, onLoad: n => progress.push(Math.round(1000*n)), hud: {
     lightScene() {prepared = true;},
-    prepareActors(state) {assert.equal(state.tutorial, undefined); order.push('crew');},
+    loadPlacement(ground, view, page) { page(1); page(5); return true; },
+    prepareActors(state, binary, english, models, installed) {
+      assert.equal(state.tutorial, undefined);
+      installed(1); installed(6);
+      order.push('crew');
+    },
     prepareSpeech() {order.push('speech');}
   }, firstSubmitted() {order.push('gpu');}, enterWorld() {order.push('world'); return gate;}});
   const state = {...base, tutorial: {profileRecords: [], presentation: {id: 'intro'}}};
@@ -401,6 +407,7 @@ test('world prepares under the opening without publishing a reading or advancing
   await tick();
   assert(prepared);
   assert.deepEqual(order,['crew','speech','gpu','world']);
+  assert.deepEqual(progress,[150,230,370,425,590,610,675,935,950]);
   assert.equal(c.pubs.length, 0);
   assert.equal(c.session.playback, undefined);
   assert.equal(c.worker.sent.length, 1);

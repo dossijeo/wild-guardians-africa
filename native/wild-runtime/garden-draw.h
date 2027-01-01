@@ -66,14 +66,14 @@ inline Matrix camera(const GardenFrame &f, float aspect) {
     return multiply(p, view);
 }
 struct Scene {
-    float scene[4], exit[4], shadows[18][4], count[4];
+    float scene[4], exit[4], shadows[GardenFrame::capacity / 2][4], count[4];
 };
 struct Uniform {
     Matrix vp;
     float model[4], transform[4], particle[4], bridgeDimensions[4], bridgeState[4];
 };
 
-static_assert(sizeof(Scene) == 336 && sizeof(Uniform) == 144);
+static_assert(sizeof(Scene) == 6320 && sizeof(Uniform) == 144);
 inline Scene lighting(const GardenFrame &frame, int w, int h) {
     Scene scene{};
     scene.scene[0] = float(w);
@@ -84,8 +84,8 @@ inline Scene lighting(const GardenFrame &frame, int w, int h) {
     scene.exit[1] = frame.reduced ? 1.f : 0.f;
     scene.exit[2] = frame.angle;
     for (size_t i = 0; i < frame.plants.size(); i++) {
-        scene.shadows[i][0] = frame.plants[i].x;
-        scene.shadows[i][1] = frame.plants[i].z;
+        scene.shadows[i / 2][2 * (i % 2)] = frame.plants[i].x;
+        scene.shadows[i / 2][2 * (i % 2) + 1] = frame.plants[i].z;
     }
     scene.count[0] = float(frame.plants.size());
     return scene;

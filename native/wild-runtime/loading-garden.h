@@ -58,7 +58,7 @@ class LoadingGarden {
         V p = add(eye, mul(ray, distance));
         // Match groundVS/groundPS, including the unlit perimeter. Never
         // move a seed away from the contact point to fit another viewport.
-        if (readyState || plants.size() >= 18 || !std::isfinite(p.x) || !std::isfinite(p.z) ||
+        if (readyState || plants.size() >= GardenFrame::capacity || !std::isfinite(p.x) || !std::isfinite(p.z) ||
             std::hypot(p.x,p.z) + .18*std::sin(.9*p.x + .7*p.z) >= 7.2)
             return false;
         for (const auto &other : plants)
@@ -112,6 +112,8 @@ class LoadingGarden {
     }
 
   public:
+    void initialProgress(float value) { progress = std::clamp(value, 0.f, .99f); }
+    double fraction() const { return progress; }
     bool cancelled = false, proceed = false;
     void reset(bool en, bool reduce, bool touchScreen = false) {
         english = en;

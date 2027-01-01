@@ -777,6 +777,7 @@ struct WorldRenderer::Impl {
     std::vector<wild::render::PreparedActor> actorSamples;
     WorldActor guide{"tutorial-guide", "guardian", "Tutorial_Idle", 0,0,0,0,0,1,0,{}};
     SDL_GPUViewport guideViewport{};
+    wild::GuideMenuPose menuPose;
     bool portraitReady = false;
     std::optional<WorldRenderer::GuideFlight> flight;
     std::vector<float> pointingPalette;
@@ -2361,8 +2362,9 @@ void WorldRenderer::Impl::streamActors(const wild::render::ActorDemand &demand) 
         }
     }
 }
-void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
+void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds,wild::GuideMenuPose menu) {
     if (!impl) return;
+    impl->menuPose = menu;
     impl->portraitReady = false;
     impl->guideViewport = {x,y,size,size,0.f,.0001f};
     impl->guide.time = seconds;
@@ -2515,7 +2517,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
                                0, 0, 1, 0, std::move(impl->pointingPalette)});
             guide = &visible.back();
         }
-        if (!plan.prepare(*guide, rig ? &rig->pose : nullptr, impl->speech ? &*impl->speech : nullptr)) {
+        if (!plan.prepare(*guide, rig ? &rig->pose : nullptr, impl->speech ? &*impl->speech : nullptr, impl->menuPose)) {
             error = "Invalid Guardian tutorial pose";
             return false;
         }
@@ -2838,7 +2840,7 @@ bool WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         const auto id = wild::actors::actorIndex(actor.model);
         const auto &asset = *actorAssets.at(id);
         wild::render::ActorSurface surface{asset.lashSkin, asset.lashLids, srgb, portrait,
-            portrait ? portraitOffset : liveBonesOffsets[index], nullptr, nullptr};
+            portrait ? portraitOffset : liveBonesOffsets[index], nullptr, nullptr, menuPose.magic};
 #ifdef WILD_GUARDIAN_FACE_BANK
         surface.face = asset.face.get();
         surface.speech = facialSample ? &*facialSample : nullptr;

@@ -306,9 +306,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       refresh();
       return true;
     },
-    loadPlacement(ground, view) {
+    loadPlacement(ground, view, onPage) {
       if (closed || !propsRequested) throw Error('Invalid placement session');
-      return placement.load(ground, view);
+      return placement.load(ground, view, onPage);
     },
     // Only the prepared terrain is visible. The campaign clock and input are not installed yet.
     reveal(state, canvas, reduced, fade) {
@@ -344,9 +344,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     settlePlacement: () => placement.settle(),
     prepareSpeech: guide.prepareSpeech,
     startActors: actors.start,
-    async prepareActors(state, binary, en, models) {
+    async prepareActors(state, binary, en, models, onModel) {
       actors.publish(state, binary, en, models);
-      await actors.settle();
+      await actors.settle(onModel);
       if (!closed) primed = state;
     },
     enableGuide: guide.enable,

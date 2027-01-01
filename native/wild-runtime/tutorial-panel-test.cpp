@@ -140,6 +140,7 @@ int main(int argc, char **argv) {
                 const bool phone = scale > 1;
                 const auto shown = narrated.prepare(phone ? 2424 : 1280, phone ? 1080 : 720, phone ? 2100 : 0, false);
                 CHECK(shown.reading && narrated.pageCount() == 1);
+                CHECK(shown.menuTool == (record.id == "basic.center" ? 1 : 2));
                 CHECK(narrated.panel().h <= (phone ? 1080 : 720) * .36f);
                 CHECK(narrated.guardian().x >= 0);
             }

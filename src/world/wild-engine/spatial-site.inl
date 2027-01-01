@@ -225,6 +225,24 @@ bool Plot::buildable(Foundation foundation,const Polygon *wallCore) {
         return gentle(x,z) && (foundation==Foundation::FollowGround ||
             std::abs(spatial_surface_anywhere(float(x),float(z))-base)<=.12);
     })) return false;
+    // Some canyon formations extend more than four metres from their
+    // origin. The movement index includes their full footprint and the
+    // adjacent chunk's halo, even when the visual origin is further away.
+    if (foundation==Foundation::FollowGround) {
+        const int ax=int(std::floor((low[0]+24)/side)), bx=int(std::floor((high[0]+24)/side));
+        const int az=int(std::floor((low[1]+24)/side)), bz=int(std::floor((high[1]+24)/side));
+        for (int z=az;z<=bz;++z) for (int x=ax;x<=bx;++x) {
+            const auto chunk=residentSolidProps().find(chunkKey(x,z));
+            if (chunk==residentSolidProps().end()) return false;
+            for (const auto &prop:chunk->second) {
+                // A pond's bounding disc is not the shoreline. Plot::dry
+                // samples the actual water or lava along the stroke.
+                if (prop.group==6 || prop.radius<=4 || prop.x+prop.radius<low[0] || prop.x-prop.radius>high[0] ||
+                    prop.z+prop.radius<low[1] || prop.z-prop.radius>high[1]) continue;
+                if (clearance(hull,{prop.x,prop.z})<prop.radius) return false;
+            }
+        }
+    }
     // These are the physical obstacles, including committed structures.
     for (const auto &row : polygonIndex().byId) {
         const auto &p=row.second;

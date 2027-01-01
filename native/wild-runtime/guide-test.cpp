@@ -2,6 +2,7 @@
 #include "world-controls.h"
 #include "world-instances.h"
 #include "world-reveal.h"
+#include "tutorial-panel.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -57,6 +58,39 @@ int main() {
         CHECK(!c.guideProjection(0, 100, cam));
         CHECK(!c.guideProjection(10000, 0, cam));
         CHECK(!c.guideProjection(std::numeric_limits<float>::quiet_NaN(), 0, cam));
+        for (int tool : {1,2}) {
+            wild::render::GuideTravel arc;
+            const int w=size.first, h=size.second;
+            const wild::HudActions hud(w,h,false);
+            const TutorialLayout layout{{0.f,float(h-100),100,100},true,tool};
+            auto at = arc.menu(layout,hud,w,h,0);
+            CHECK(at.x==0 && at.y==h-100 && !arc.menuPose.reach);
+            for (int step=1;step<=20;++step) {
+                at=arc.menu(layout,hud,w,h,.1f);
+                CHECK(at.x>=0 && at.y>=0 && at.x+at.w<=w+.01f && at.y+at.h<=h+.01f);
+                if (step==7) CHECK(arc.menuPose.yaw>2 && at.w<90 && !arc.menuPose.reach);
+            }
+            const auto target=hud.rect(hud.guidedAction(tool));
+            CHECK(at.x+at.w*.78f>=target.x-.1f && std::abs(at.y+at.h*.54f-target.y-target.h*.5f)<.1f);
+            CHECK(arc.menuPose.reach==1 && arc.menuPose.yaw==0 && !arc.sequence);
+            std::optional<wild::GuideFlight> terrain;
+            for (int i=0;i<5;++i) arc.presence.draw(1,at,terrain,arc.menuPose,false,false,w,h,.1f);
+            const auto held=arc.menu(TutorialLayout{{},false},hud,w,h,.1f,tool);
+            CHECK(std::abs(held.x-at.x)<.001f && arc.menuPose.reach==1);
+            struct Site { float x,y,z; std::uint64_t sequence; };
+            const std::optional<Site> site{{0,0,0,1}};
+            const wild::render::GuideDisplay display{w,h,false,false,false,true};
+            auto direct=arc;
+            CHECK(direct.prepare(site,display,.01f,false,true));
+            CHECK(!direct.fromMenu && direct.age>=.9f);
+            CHECK(arc.prepare(site,display,.01f,false));
+            CHECK(arc.fromMenu && arc.age<.01f);
+            const auto launch=arc.launch.portrait<TutorialPanelRect>(w,h);
+            CHECK(std::abs(launch.x-at.x)<.001f && std::abs(launch.y-at.y)<.001f);
+            CHECK(arc.menu(TutorialLayout{{},false},hud,w,h,.1f).w==0 && !arc.menuPose.reach);
+            arc.update(0,false,0,true);
+            CHECK(arc.menu(layout,hud,w,h,0).x==at.x && arc.menuPose.reach==1);
+        }
         wild::render::GuideTravel travel;
         CHECK(travel.update(7, false, .5f) && travel.age == .06f);
         CHECK(!travel.update(7, true, .05f) && travel.age == .06f);

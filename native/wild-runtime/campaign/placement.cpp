@@ -20,6 +20,12 @@ int spatial_world_route_cached(float,float,float,float);
 float spatial_surface_anywhere(float,float);
 int spatial_remove_prop(int,int,int);
 int spatial_build_nav(float,int);
+int spatial_add_gate_portal(float,float,float,float);
+int spatial_select_nav_profile_index(int);
+int lazy_selected_context();
+int lazy_portal_count();
+void lazy_clear_portals();
+int lazy_commit_portals();
 float *spatial_polygon_input_ptr(int);
 int spatial_add_polygon(int,int);
 int spatial_install_work_center_polygon(int,int);
@@ -135,6 +141,22 @@ void Placement::install(const Polygon &polygon,std::uint64_t center) {
     if (id<=0) throw std::runtime_error("Building registration failed");
 }
 
+// The same physical crossing used for the purchase belongs to the worker
+// graph only. Reconstruct it from the posts after loading or editing a gate.
+static void syncGates(const Json &game,const Json *repair=nullptr) {
+    const auto previous=lazy_selected_context();
+    spatial_select_nav_profile_index(1);
+    const int old=lazy_portal_count();
+    lazy_clear_portals();
+    for (const auto &s:game.at("structures")) {
+        if (!s.value("gate",false) || (s.at("status")=="ruined" && &s!=repair)) continue;
+        const auto [a,b]=walls::Passage(s).crossing();
+        spatial_add_gate_portal(float(a[0]),float(a[1]),float(b[0]),float(b[1]));
+    }
+    if (old || lazy_portal_count()) lazy_commit_portals();
+    spatial_select_nav_profile_index(previous);
+}
+
 void Placement::prepare(const Json &game) {
     if (ready) return;
     for (const auto &v : game.at("villages")) {
@@ -154,6 +176,9 @@ void Placement::prepare(const Json &game) {
     for (const auto &s : game.at("structures")) {
         if (s.at("status")=="ruined") continue;
         if (s.at("kind")=="wall") {
+            // A save can open several chunks away from a gate. Load its
+            // approaches before registering the worker graph connectors.
+            if (s.value("gate",false)) neighborhood(location(s));
             if (barriers.full(s.value("gate",false)?3:1)) flush();
             walls::append(barriers,s);
             continue;
@@ -165,6 +190,7 @@ void Placement::prepare(const Json &game) {
     flush();
     if (spatial_build_nav(float(model::workerRadius),1)<=0)
         throw std::runtime_error("Worker navigation unavailable");
+    syncGates(game);
     ready=true;
 }
 
@@ -277,8 +303,10 @@ Json Placement::guide(const Json &game,const std::string &tool) {
     const auto &lesson=game.at("tutorial");
     if (game.at("day")!=1 || workforce::present(game,"result") || lesson.value("basicSkipped",false) ||
         lesson.at("step")!=tool || (tool!="center" && tool!="plant")) return nullptr;
-    if (workforce::contains(lesson.at("dismissed"),"basic."+tool+":") &&
-        !workforce::contains(lesson.at("guideAfterAuto"),"basic."+tool)) return nullptr;
+    // Advancing the narration skips the flight, not the destination.
+    // Skipping the tutorial itself is handled above.
+    const bool instant=workforce::contains(lesson.at("dismissed"),"basic."+tool+":") &&
+        !workforce::contains(lesson.at("guideAfterAuto"),"basic."+tool);
     const auto &v=game.at("villages").front();
     const auto *center=activeCenter(game);
     if ((tool=="center")==bool(center)) return nullptr;
@@ -287,8 +315,10 @@ Json Placement::guide(const Json &game,const std::string &tool) {
     auto target=[&](Point p) -> Json {
         const double ground=spatial_surface_anywhere(float(p[0]),float(p[1]));
         if (!std::isfinite(ground)) return nullptr;
-        return {{"kind",center?"tap":"point"},{"target",tool+"-site"},{"minimumScreenHeight",40},
-                {"position",Json::array({p[0],ground+.025,p[1]})}};
+        Json result={{"kind",center?"tap":"point"},{"target",tool+"-site"},{"minimumScreenHeight",40},
+                     {"position",Json::array({p[0],ground+.025,p[1]})}};
+        if (instant) result["instant"]=true;
+        return result;
     };
     auto centerCandidate=[&](Point p) -> Json {
         neighborhood(p);
@@ -357,15 +387,19 @@ bool rebuildWall(const Json &game,const Json &target) {
                 piece.covers(location(crate),depth,.3)) return false;
         return true;
     };
+    std::optional<walls::Passage> opening;
     if (target.value("gate",false)) {
-        const walls::Passage gate(target);
+        const auto &gate=opening.emplace(target);
         if (!available(span,.22*gate.scale) || !available(gate.posts[0],gate.depths[0]) ||
             !available(gate.posts[1],gate.depths[1])) return false;
     } else if (!available(span,.22)) return false;
     spatial::BarrierDraft barriers;
     walls::append(barriers,target);
     std::vector<int> handles;
-    return walls::preservesAccess(FarmAccess(game),barriers,{}) && barriers.commit(handles);
+    if (!walls::preservesAccess(FarmAccess(game),barriers,{},opening ? &*opening : nullptr) ||
+        !barriers.commit(handles)) return false;
+    if (target.value("gate",false)) syncGates(game,&target);
+    return true;
 }
 
 bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::string &id,const std::string &command) {
@@ -388,6 +422,7 @@ bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::s
     // Opening the graph does not require gate placement or replanning the farm.
     // The barrier owner removes both posts and the leaf in one mutation.
     if (solid.barrier && !spatial::removeDefense(solid.barrier)) return false;
+    if (it->value("gate",false)) syncGates(draft);
     routes.releaseJobs(draft,id,true);
     game.swap(draft);
     return true;
@@ -411,6 +446,18 @@ static bool wallSite(const Json &game,const spatial::BarrierSpan &span,Plot &plo
     return wallFoundation(plot,span,.22,start,end);
 }
 
+// A short turn against a facade can cover the delivery point even
+// when the masonry itself is clear. Use the same worker disk as navigation.
+// This is a local warning. A gate that actually preserves access still wins.
+static bool blocksDelivery(const Json &game,const spatial::BarrierSpan &span) {
+    for (const auto &s:game.at("structures")) {
+        if (s.at("kind")!="center" || s.at("status")!="intact") continue;
+        if (distance(span.at,location(s))>12.) continue;
+        if (clearance(span.hull(.22),centerEntrance(game,s))<model::workerRadius) return true;
+    }
+    return false;
+}
+
 int Placement::previewWall(const Json &game,const WallProbe &probe) {
     const auto &path=probe.path;
     if (path.size()<2 || path.size()>66 || probe.material<0 ||
@@ -427,7 +474,7 @@ int Placement::previewWall(const Json &game,const WallProbe &probe) {
             for (auto v:{a,b}) if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !map.covers(v[0],v[1]))
                 return int(i);
             prepare(game);
-            const auto parts=walls::stroke(game,{a[0],a[1]},{b[0],b[1]});
+            const auto parts=walls::stroke(game,{a[0],a[1]},{b[0],b[1]},i==1,finalEdge);
             int count=int(parts.size());
             for (const auto &span:parts) {
                 if (!map.covers(span.at[0],span.at[1])) { count=0; break; }
@@ -436,10 +483,13 @@ int Placement::previewWall(const Json &game,const WallProbe &probe) {
                 WallIssue issue;
                 if (!wallSite(game,span,plot,issue,i==1 && &span==&parts.front(),finalEdge && &span==&parts.back())) { count=0; break; }
             }
+            if (count && std::any_of(parts.begin(),parts.end(),[&](const auto &s){return blocksDelivery(game,s);}))
+                count=WallProbe::delivery;
             checked.push_back({a,b,count,finalEdge});
         }
         const int n=checked[i-1].pieces;
         if (!n) return int(i);
+        if (n==WallProbe::delivery) return n;
         total+=n;
         if (total>350) return WallProbe::tooLong;
         if (total*price>budget) return WallProbe::budget;
@@ -466,8 +516,9 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     std::vector<spatial::BarrierSpan> spans;
     issue.reason=WallIssue::overlap;
     auto from=start;
-    auto extend=[&](Point to) {
-        const auto parts=walls::stroke(game,from,to);
+    prepare(game);
+    auto extend=[&](Point to,bool last=false) {
+        const auto parts=walls::stroke(game,from,to,spans.empty(),last);
         if (parts.empty()) return false;
         from=to;
         for (const auto &part:parts) {
@@ -491,7 +542,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
                 return false;
         }
     }
-    if (!extend(end)) return false;
+    if (!extend(end,true)) return false;
     if (spans.empty()) return false;
     const auto price=std::int64_t(spans.size())*m.price;
     if (price>budget) {
@@ -527,18 +578,23 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     }
     if (pieces.empty()) return false;
     const bool gate=walls::closesBoundary(game,pieces) || !walls::preservesAccess(access,barriers,remove);
-    if (gate && !walls::openPassage(game,pieces,access,remove,barriers)) {
-        issue.reason=WallIssue::passage;
+    // A relocated seam may pull an ordinary piece into an obstacle.
+    // Reject that gate candidate and keep searching on the same stroke.
+    auto fits=[&](size_t i,const spatial::BarrierSpan &span) {
+        neighborhood(span.at);
+        Plot plot(span.at,span.hull(.22));
+        WallIssue why;
+        return wallSite(game,span,plot,why,i==0,i+1==pieces.size());
+    };
+    if (gate && !walls::openPassage(game,pieces,access,remove,barriers,fits)) {
+        issue.reason=std::any_of(spans.begin(),spans.end(),[&](const auto &s){return blocksDelivery(game,s);})
+            ? WallIssue::delivery : WallIssue::passage;
         return false;
     }
     if (gate) {
         for (size_t i=0;i<pieces.size();++i) {
             const auto span=walls::physicalSpan(pieces[i]);
             points[i]={{"x",span.at[0]},{"z",span.at[1]}};
-            if (pieces[i].at("gate")==true || spatial::distance(span.at,spans[i].at)<1e-8) continue;
-            neighborhood(span.at);
-            Plot plot(span.at,span.hull(.22));
-            if (!wallSite(game,span,plot,issue,i==0,i+1==pieces.size())) return false;
         }
     }
     issue.reason=WallIssue::terrain;
@@ -572,6 +628,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     std::vector<int> handles;
     if (!barriers.commit(handles)) return false;
     commitProps(draft,remove);
+    if (gate) syncGates(draft);
     for (const auto &id:replaced) routes.releaseJobs(draft,id,true);
     game.swap(draft);
     return true;

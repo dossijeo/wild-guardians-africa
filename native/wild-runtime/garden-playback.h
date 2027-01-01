@@ -27,14 +27,17 @@ struct GardenPlayback {
     struct Timing {
         float minimum, afterPlant, hold, fade;
     };
-    GardenFrame advance(int w, int h, float dt, bool reduced, int biome, bool touch) {
+    GardenFrame advance(int w, int h, float dt, bool reduced, int biome, bool touch, float completed = -1.f) {
         // Use the short side for touch sizing in both orientations. Finger
         // coordinates are normalized, mouse coordinates use the same canvas as the UI.
         space.resize(std::max(w, h), std::min(w, h), touch);
         if (h > w) std::swap(space.width, space.height);
         garden.resize(space.width, space.height);
         if (presented) elapsed += dt;
-        const float target = ready ? .99f : std::min(.82f, .15f + elapsed * .25f);
+        // Android still reports only readiness. The browser also reports completed loading stages.
+        const float target = ready ? .99f : completed < 0 ? std::min(.82f, .15f + elapsed * .25f)
+                                                           : std::min(.98f, completed);
+        if (!presented && completed >= 0) garden.initialProgress(target);
         return animate(dt, biome, target, {1.6f, 1.f, 0.f, reduced ? .12f : .45f});
     }
     // Windows loads a disk snapshot before it can stage the world. Its UI

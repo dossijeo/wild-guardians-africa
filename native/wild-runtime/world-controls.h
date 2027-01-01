@@ -237,6 +237,7 @@ class WorldControls {
         case Issue::inactive: return en ? "Cannot build now" : "Ahora no se puede construir";
         case Issue::overlap: return en ? "Wall sections overlap" : "Hay tramos superpuestos";
         case Issue::crop: return en ? "A crop blocks the wall" : "Un cultivo bloquea el muro";
+        case Issue::delivery: return en ? "Leave room for deliveries" : "Deja paso a las entregas";
         case Issue::entrance: return en ? "Village entrance blocked" : "Bloqueas la entrada al poblado";
         case Issue::water: return en ? "The wall crosses water" : "El muro cruza el agua";
         case Issue::terrain: return en ? "Obstacle or steep slope" : "Obstáculo o pendiente excesiva";
@@ -916,9 +917,9 @@ class WorldControls {
         camera.yaw += (rotateKeys[1] - rotateKeys[0]) * dt;
         correctHeight();
     }
-    void draw(WildUI &ui, bool assetWarning = false, bool reading = false) const {
+    void draw(WildUI &ui, bool assetWarning = false, bool reading = false, int menuTool = 0) const {
         if (game && (live.active || live.hiring))
-            drawLive(ui, assetWarning, reading);
+            drawLive(ui, assetWarning, reading, menuTool);
     }
 
   private:
@@ -1951,7 +1952,7 @@ class WorldControls {
         }
         return active && modal();
     }
-    void drawLive(WildUI &ui, bool assetWarning, bool reading) const {
+    void drawLive(WildUI &ui, bool assetWarning, bool reading, int menuTool = 0) const {
         const float W = float(width), H = float(height);
         auto text = [&](const std::string &s, float x, float y, float size, float max,
                         uint32_t color = 0xfff4d2ff) { ui.text(s, x, y, size, max, color); };
@@ -2295,7 +2296,7 @@ class WorldControls {
             if (i.id == centerButton) button(i, english ? "Go home" : "Al centro");
             else if (actions.member(i.id)) {
                 actions.draw(ui,i.id,english,live.energy,live.canBless && !live.blessings.empty(),
-                             showFocus && liveFocus==i.id, liveArmed==i.id || (i.id==actions.energyId && tool==8));
+                             actions.guidedAction(menuTool)==i.id || (showFocus && liveFocus==i.id), liveArmed==i.id || (i.id==actions.energyId && tool==8));
             } else if (i.id == 11 || i.id == 12) {
                 wild::drawPlayerPart(ui, width, height, i.id, live.paused, live.speed);
                 if (showFocus && liveFocus == i.id)
@@ -2337,6 +2338,7 @@ class WorldControls {
         std::string message = !live.message.empty() ? live.message : feedback;
         if (tool==3 && !stroke.empty() && blockedEdge)
             message = blockedEdge==WallProbe::budget ? (english ? "Insufficient funds" : "Saldo insuficiente")
+                    : blockedEdge==WallProbe::delivery ? (english ? "Leave room for deliveries" : "Deja paso a las entregas")
                     : blockedEdge==WallProbe::tooLong ? (english ? "Wall too long" : "Muro demasiado largo")
                                                       : (english ? "Blocked path" : "Trazado bloqueado");
         if (message=="hiring-reserve") message=live.hiringNotice(english);

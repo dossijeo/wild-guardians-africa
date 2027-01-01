@@ -24,6 +24,11 @@ GuideInset guideInset(const Actions &actions) {
                         (right>.5f || (bottom<.405f && .5f-right < .25f*(rail-.5f)));
     return {right,bottom,header/std::max(1,h),rail,opposite};
 }
+// Camera-relative flight for a HUD target. The portrait pass stays in
+// front of the world even when a building crosses the line of sight.
+struct GuideMenuPose {
+    float yaw = 0, bank = 0, reach = 0, magic = 1;
+};
 struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
     float targetX, targetY, targetZ;
@@ -199,6 +204,10 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     // Start parallel to the portrait plane, including from steep overhead views.
     // Turn toward the viewer before the arm starts to reach.
     const float yaw = std::atan2(ex - x, ez - z);
+    // Fly away from the viewer, turning in the direction of travel.
+    // The camera-relative angle settles before the arm fully extends.
+    const float turn = reduced ? 0.f : (side > 0 ? -1.f : 1.f) * 2.67f *
+        smooth((age-.16f)/.20f) * (1-smooth((age-.38f)/.40f));
     // Look up on the return from a glance when a high orbit would
     // show mostly the crown. Measure from eye level, even on a slope.
     float viewerLift = 0;
@@ -211,7 +220,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     return {x,
             y,
             z,
-            yaw + align * std::remainder(cam.yaw - yaw, 6.2831853f),
+            yaw + align * std::remainder(cam.yaw - yaw, 6.2831853f) + turn,
             scale,
             reduced ? 0.f : elapsed,
             reduced ? 1.f : smooth((age - .3f) / .6f),

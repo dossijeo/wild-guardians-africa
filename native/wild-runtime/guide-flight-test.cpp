@@ -32,6 +32,26 @@ int main() {
     assert(near(r.x, b.x) && near(r.y, b.y) && near(r.z, b.z) && near(r.time, 0) && near(r.weight, 1));
     auto m = wild::guideFlight(0, 2, 0, c, 1280, 720, p, .425f, 7, false, height);
     assert(m.y > (a.y + b.y) * .5f && m.weight > 0 && m.weight < 1);
+    const auto away=wild::guideFlight(0,2,0,c,1280,720,p,.36f,7,false,height);
+    assert(std::abs(away.yaw)>2.f && std::abs(b.yaw)<.2f);
+    wild::render::GuidePresence presence;
+    wild::GuideMenuPose hand;
+    std::optional<wild::GuideFlight> field;
+    Rect box=p;
+    presence.draw(1,box,field,hand,false,false,1280,720,.05f);
+    assert(hand.magic>.16f && hand.magic<.56f);
+    for (int i=0;i<5;++i) presence.draw(1,box,field,hand,false,false,1280,720,.1f);
+    assert(hand.magic==1);
+    field=b;
+    box={};
+    presence.draw(0,box,field,hand,true,false,1280,720,.05f);
+    assert(field && hand.magic==1 && !box.w);
+    field.reset();
+    presence.draw(0,box,field,hand,false,false,1280,720,.05f);
+    assert(field && hand.magic>1.5f);
+    field.reset();
+    presence.draw(0,box,field,hand,false,true,1280,720,.05f);
+    assert(!field && !box.w);
     // At close zoom a world-sized guide used to cross the top of the
     // image halfway through the arc even when the target was centred.
     auto flat = [](float, float) { return 0.f; };

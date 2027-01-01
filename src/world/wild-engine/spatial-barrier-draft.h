@@ -6,6 +6,8 @@ float *spatial_barrier_batch_ptr(int);
 int *spatial_barrier_batch_ids_ptr();
 std::int32_t *spatial_overlay_prop_ptr(int);
 float *spatial_overlay_reach_input_ptr(int);
+float *spatial_overlay_reach_portal_ptr(int);
+int spatial_overlay_local_clear(float,float,float,float,int,int,int,int);
 std::int32_t *spatial_overlay_reach_result_ptr();
 int spatial_overlay_reach_batch(float,float,int,int,int,int,int,int,int,int,int);
 }
@@ -44,12 +46,26 @@ class BarrierDraft {
         ++passages;
     }
 
-    bool connects(Point source,const std::vector<Point> &targets,const std::vector<Removal> &remove) const {
+    bool connects(Point source,const std::vector<Point> &targets,const std::vector<Removal> &remove,
+                  const std::array<Point,2> *crossing=nullptr) const {
         if (shapes.empty() || shapes.size()>128 || remove.size()>128 || !write()) return false;
         if (!remove.empty()) {
             auto *p=spatial_overlay_prop_ptr(int(remove.size()));
             if (!p) return false;
             for (const auto &row:remove) { *p++=row.group; *p++=row.gx; *p++=row.gz; }
+        }
+        // Test the real opening between the posts, even when no metre
+        // grid line crosses it. Both directions must be physically clear.
+        if (crossing) {
+            const auto &[a,b]=*crossing;
+            auto clear=[&](Point p,Point q) {
+                return spatial_overlay_local_clear(float(p[0]),float(p[1]),float(q[0]),float(q[1]),
+                    0,int(shapes.size()),int(remove.size()),0)==1;
+            };
+            if (!clear(a,b) || !clear(b,a)) return false;
+            auto *p=spatial_overlay_reach_portal_ptr(1);
+            if (!p) return false;
+            for (auto v:{a,b}) { *p++=float(v[0]); *p++=float(v[1]); }
         }
         for (size_t i=0;i<targets.size();) {
             const int count=int(std::min<size_t>(256,targets.size()-i));
@@ -61,7 +77,7 @@ class BarrierDraft {
             }
             for (int reverse:{0,1}) {
                 if (spatial_overlay_reach_batch(float(source[0]),float(source[1]),count,0,
-                        int(shapes.size()),int(remove.size()),0,reverse,48,0,0)<0) return false;
+                        int(shapes.size()),int(remove.size()),crossing?1:0,reverse,48,0,0)<0) return false;
                 const auto *out=spatial_overlay_reach_result_ptr();
                 if (!out || !std::all_of(out,out+count,[](int status){return status==1;})) return false;
             }

@@ -57,7 +57,7 @@ class WorldRenderer {
     LoadStatus pollLoad(uint32_t byteBudget);
     void cancelLoad();
     // Pixel-space viewport for a presentation-only guide. Zero size hides it.
-    void tutorialPortrait(float x, float y, float size, float seconds);
+    void tutorialPortrait(float x, float y, float size, float seconds, wild::GuideMenuPose menu = {});
     // Temporary visual placement. Never inserted into the campaign actor list.
     using GuideFlight = wild::GuideFlight;
     void tutorialFlight(const GuideFlight &);

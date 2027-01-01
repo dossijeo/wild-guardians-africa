@@ -38,6 +38,7 @@ class TutorialPresentation {
         }
         current_ = std::move(view);
     }
+    std::uint64_t generation() const noexcept { return generation_; }
     const std::optional<TutorialView> &view() const noexcept { return current_; }
     // A nonzero token authorizes one playback. No audio device is required for text.
     std::uint64_t beginVoice(bool audioAvailable) noexcept {

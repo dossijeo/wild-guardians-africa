@@ -1,5 +1,5 @@
 cbuffer Camera : register(b0,space1) {float4x4 vp;float4 model;float4 transform;float4 particle;float4 bridgeDimensions;float4 bridgeState;};
-cbuffer Scene : register(b0,space3) {float4 scene;float4 exitInfo;float4 shadows[18];float4 shadowCount;};
+cbuffer Scene : register(b0,space3) {float4 scene;float4 exitInfo;float4 shadows[392];float4 shadowCount;};
 Texture2D map : register(t0,space2);SamplerState smp : register(s0,space2);
 struct Q{float4 p:SV_Position;float2 uv:TEXCOORD0;};
 Q screenVS(uint id:SV_VertexID){Q o;float2 p=float2((id<<1)&2,id&2);o.p=float4(p*float2(2,-2)+float2(-1,1),0,1);o.uv=p;return o;}
@@ -157,7 +157,13 @@ float4 groundPS(G i):SV_Target{float edge=1-gardenMist(i.world);
  float3 earth=map.Sample(smp,frac(i.world*.20)).rgb;
  clip(edge-.01);
  float3 soil=lerp(float3(.30,.18,.10),float3(.49,.31,.16),noise*.55)*lerp(.7,1.3,earth);
- float shade=0;[loop]for(int k=0;k<int(shadowCount.x);k++){float2 d=i.world-shadows[k].xy;float2 shadow=d-float2(.35,.22);shade=max(shade,exp(-dot(d,d)*6)*.36+exp(-dot(shadow,shadow)*1.45)*.26);}
+ float shade=0;[loop]for(int k=0;k<int(shadowCount.x);k++){
+  float4 pair=shadows[k/2];
+  float2 d=i.world-((k&1)==0 ? pair.xy : pair.zw);
+  if(dot(d,d)>9)continue;
+  float2 shadow=d-float2(.35,.22);
+  shade=max(shade,exp(-dot(d,d)*6)*.36+exp(-dot(shadow,shadow)*1.45)*.26);
+ }
  float2 screen=gardenScreen(i.p.xy/scene.xy);
  float pool=.85*beamLobe(screen.x,-.08,.55)*beamLobe(screen.y,-.37,.32);
  float lit=max(gardenBeam(screen),pool*(1-smoothstep(.04,.77,exitInfo.x)));

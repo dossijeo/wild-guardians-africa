@@ -5,6 +5,7 @@ export function resourceReader(manifest, base, request = globalThis.fetch) {
   // Keep compressed blobs only. Decode through the usual reader when the
   // selector, garden, labs or campaign actually needs an asset.
   const queue = menuQueue(assets, base, request);
+  const decoder = backgroundDecoder(base);
   const read = async function read(url, options) {
     const asset = assets.get(String(url));
     if (!asset) return queue.get(url, options);
@@ -12,10 +13,7 @@ export function resourceReader(manifest, base, request = globalThis.fetch) {
     const response = await queue.get(new URL(target, base), options);
     if (!response.ok || !length) return response;
     if (asset[2] === 'br') {
-      const [{default: ready}, packed] = await Promise.all([
-        import('./decoder/index.js'), response.arrayBuffer()
-      ]);
-      const bytes = (await ready).decompress(new Uint8Array(packed));
+      const bytes = await decoder.decode(await response.blob(), length, options?.signal);
       if (bytes.length !== length) throw Error('Incomplete model');
       return new Response(bytes, {headers: {'Content-Length': String(length)}});
     }
@@ -32,8 +30,67 @@ export function resourceReader(manifest, base, request = globalThis.fetch) {
     // normal streaming/size checks, including the Guardian face SHA-256.
     return new Response(body, {headers: {'Content-Length': String(length)}});
   };
-  read.preload = queue;
+  read.preload = {...queue, clear() {
+    queue.clear();
+    decoder.close();
+  }};
   return read;
+}
+
+// One decoder per game frame, released after loading. A blocked module worker
+// falls back to the original decoder using the same Blob, without another GET.
+function backgroundDecoder(base) {
+  let worker, disabled = typeof Worker === 'undefined', serial = 0, idle;
+  const pending = new Map();
+  function close() {
+    clearTimeout(idle);
+    worker?.terminate();
+    worker = undefined;
+    for (const task of pending.values()) task.resolve(null);
+    pending.clear();
+  }
+  function failed() {
+    disabled = true;
+    close();
+  }
+  function start() {
+    worker = new Worker(new URL('brotli-worker.js', base), {type:'module'});
+    worker.onerror = failed;
+    worker.onmessageerror = failed;
+    worker.onmessage = ({data}) => {
+      const task = pending.get(data.id);
+      if (!task) return;
+      pending.delete(data.id);
+      if (data.failed) failed();
+      task.resolve(data.bytes);
+    };
+  }
+  async function decode(blob, length, signal) {
+    signal?.throwIfAborted();
+    clearTimeout(idle);
+    if (!disabled) {
+      const id = ++serial;
+      try {
+        const packed = await blob.arrayBuffer();
+        signal?.throwIfAborted();
+        if (!worker) start();
+        const bytes = await new Promise(resolve => {
+          pending.set(id, {resolve});
+          worker.postMessage({id, packed, length}, [packed]);
+        });
+        if (bytes) return bytes;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        failed();
+      } finally {
+        if (!pending.size && worker) idle = setTimeout(close, 15000);
+      }
+    }
+    signal?.throwIfAborted();
+    const {default: ready} = await import('./decoder/index.js');
+    return (await ready).decompress(new Uint8Array(await blob.arrayBuffer()));
+  }
+  return {decode, close};
 }
 
 const garden = ['selector.wgu', 'garden.bin', 'soil.webp', 'mesa.webp'];

@@ -31,6 +31,11 @@ struct Passage {
         clearance=(source[1].left-source[0].right)*sx;
         portal=point((source[1].left+source[0].right)*.5*sx,0);
     }
+    std::array<Point,2> crossing() const {
+        const double reach=1.1*scale;
+        const double x=std::sin(span.angle)*reach,z=std::cos(span.angle)*reach;
+        return {Point{portal[0]+x,portal[1]-z},Point{portal[0]-x,portal[1]+z}};
+    }
     bool fits() const { return clearance>2*workerRadius+.01; }
     void add(spatial::BarrierDraft &draft) const {
         if (!fits()) throw std::invalid_argument("Narrow gate");
@@ -86,15 +91,16 @@ inline bool preservesAccess(const FarmAccess &access,const spatial::BarrierDraft
             continue;
         }
         auto targets=group.targets;
-        targets.push_back(opening->portal);
-        for (double sign:{-1.,1.}) targets.push_back(opening->point(0,sign*1.1*opening->scale));
-        if (!trial.connects(group.entry,targets,remove)) return false;
+        const auto crossing=opening->crossing();
+        targets.insert(targets.end(),crossing.begin(),crossing.end());
+        if (!trial.connects(group.entry,targets,remove,&crossing)) return false;
     }
     return true;
 }
 
+template<class Fits>
 inline bool openPassage(const Json &game,Json &pieces,const FarmAccess &access,
-                        std::vector<spatial::Removal> &remove,spatial::BarrierDraft &draft) {
+                        std::vector<spatial::Removal> &remove,spatial::BarrierDraft &draft,Fits fits) {
     std::vector<size_t> candidates;
     for (size_t i=0;i<pieces.size();++i) candidates.push_back(i);
     auto score=[&](size_t i) {
@@ -108,6 +114,12 @@ inline bool openPassage(const Json &game,Json &pieces,const FarmAccess &access,
         gate["gate"]=true;
         const Passage opening(gate);
         if (!opening.fits()) return false;
+        if (&layout!=&pieces) for (size_t j=0;j<layout.size();++j) {
+            if (j==i) continue;
+            const auto part=physicalSpan(layout[j]),prior=physicalSpan(pieces[j]);
+            if ((spatial::distance(part.at,prior.at)>1e-8 || std::abs(part.width-prior.width)>1e-8) &&
+                !fits(j,part)) return false;
+        }
         auto extras=remove;
         auto clear=[&](const BarrierSpan &s,double depth) {
             spatial::Plot plot(s.at,s.hull(depth));

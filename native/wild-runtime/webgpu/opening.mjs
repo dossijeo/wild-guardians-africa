@@ -1,6 +1,18 @@
 // Start on the selector's actual input event, before fetching the site.
 // Release the decoder on skip or end. Keep only the curtain until the first sky frame.
-export function opening({english, sound, signal, waiting}) {
+// A slow or stalled movie gets the connection back before another low-priority file starts.
+export function canPreload(video, active) {
+  if (video.paused || video.seeking || video.ended || video.readyState < 3) return false;
+  const {buffered, currentTime, duration} = video;
+  for (let i = 0; i < buffered.length; ++i) {
+    if (buffered.start(i) > currentTime || buffered.end(i) <= currentTime) continue;
+    const end = buffered.end(i);
+    return end >= duration - .1 || end - currentTime >= (active ? 4 : 8);
+  }
+  return false;
+}
+
+export function opening({english, sound, signal, waiting, preload}) {
   const section = document.createElement('div'), video = document.createElement('video');
   const controller = new AbortController(), options = {signal: controller.signal};
   const skip = document.createElement('button'), start = document.createElement('button');
@@ -64,6 +76,17 @@ export function opening({english, sound, signal, waiting}) {
       if (!e.repeat) finish();
     }
   }, options);
+  if (preload) {
+    let active = false;
+    const update = event => {
+      active = !document.hidden && event.type !== 'waiting' && canPreload(video, active);
+      if (active) preload.start();
+      else preload.pause();
+    };
+    for (const type of ['timeupdate', 'progress', 'playing', 'waiting', 'pause', 'seeking'])
+      video.addEventListener(type, update, options);
+    document.addEventListener('visibilitychange', update, options);
+  }
   play();
   // Do not move focus to a button on keydown: the initiating keyup must not skip the movie.
   return {

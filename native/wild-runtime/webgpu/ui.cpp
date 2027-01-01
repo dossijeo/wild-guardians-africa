@@ -1283,6 +1283,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     const bool modal = screen->player && screen->actors.actions.modal();
     const auto layout = tutorial.prepare(width, height, screen->reveal.moving() || modal, density);
     screen->guideViewport = layout.portrait();
+    screen->actors.menuPose = {};
     wild::WorldScene scene{};
     scene.eyeNight[3] = wild::worldNight(time, day);
     wild::render::visible_plan::Projection projection;
@@ -1356,7 +1357,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         // TutorialHud accepts a goal only for an active build or plant tool.
         const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
             modal || layout.reading, actors.summoned(), goal.has_value()},
-            delta, actors.reducedMotion());
+            delta, actors.reducedMotion(), goal && goal->instant);
+        screen->guideViewport = travel.menu(layout, wild::HudActions(sw,sh,false), width, height, delta,
+            modal ? 0 : tutorial.guidedTool());
         const auto inset = cue ? wild::guideInset(wild::HudActions(sw,sh,false))
                                : wild::GuideInset{};
         if (cue) {
@@ -1391,6 +1394,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->solids.present(cam, screen->biome, screen->current.items(), width, height);
         actors.flight = travel.flight(cue, cam, layout.origin, ground,
             screen->manualSequence == travel.sequence ? nullptr : &screen->guideFocus, inset);
+        travel.presence.draw(layout.ticket,screen->guideViewport,actors.flight,travel.menuPose,
+                             travel.fromMenu,travel.reduced,width,height,delta);
+        actors.menuPose = travel.menuPose;
         if (screen->refreshShadow && !screen->staged) {
             if (!screen->prepareSun()) screen->shadowsReady=false;
             screen->refreshShadow=false;
@@ -1417,7 +1423,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {
         drawHudHeader(ui, sw, sh, day, time, money, english != 0, actions.dayClock());
-        actions.guided(ui, sw, sh, english != 0, screen->actors.tutorial.guidedTool());
+        actions.guided(ui, sw, sh, english != 0, layout.menuTool ? layout.menuTool : tutorial.guidedTool());
     }
     screen->actors.played(layout, voiceSeconds);
     if (!layout.reading) tutorial.drawControls(ui, sw, sh, money);

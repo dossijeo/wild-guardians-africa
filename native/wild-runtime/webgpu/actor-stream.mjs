@@ -245,11 +245,12 @@ export function actorStream(
       latest = {state, binary};
     },
     present,
-    async settle() {
+    async settle(onModel) {
       while (!closed) {
         present();
         if (!active) return {...{models, bytes}, ...(motionBytes ? {motionBytes} : {}), ...(faceBytes ? {faceBytes} : {})};
         await active;
+        if (!closed) onModel?.(models);
       }
       return false;
     },

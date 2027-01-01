@@ -30,7 +30,7 @@ export function placementStream(module, refresh, request = fetch) {
     if (!module._wildCommitPlacement()) throw Error('Placement upload failed');
     previous = view;
   }
-  async function fetchPages(view, villages) {
+  async function fetchPages(view, villages, onPage) {
     for (;;) {
       const id = module._wildPage();
       if (id < 0) break;
@@ -48,6 +48,7 @@ export function placementStream(module, refresh, request = fetch) {
       if (!module._wildLoadPage(id)) throw Error('Invalid placement page ' + id);
       bytes += data.byteLength;
       ++pages;
+      onPage?.(pages);
       // The new page has no visible instances until all pages for a view are ready.
       if (latest) {
         view = latest;
@@ -58,7 +59,7 @@ export function placementStream(module, refresh, request = fetch) {
     commit(view);
     refresh();
   }
-  function begin(view, villages) {
+  function begin(view, villages, onPage) {
     if (previous && sameRows(view.villageLayout ?? [], previous.villageLayout ?? []) &&
         sameRows(view.structures, previous.structures) && sameRows(view.plants, previous.plants))
       return;
@@ -67,7 +68,7 @@ export function placementStream(module, refresh, request = fetch) {
       commit(view);
       return;
     }
-    active = fetchPages(view, villages)
+    active = fetchPages(view, villages, onPage)
                  .catch(error => {
                    if (!closed) failure = error;
                  })
@@ -95,10 +96,10 @@ export function placementStream(module, refresh, request = fetch) {
     return false;
   }
   return {
-    load({villages}, view) {
+    load({villages}, view, onPage) {
       if (initialized || closed || !Array.isArray(villages)) throw Error('Invalid placement session');
       initialized = true;
-      begin(view, villages);
+      begin(view, villages, onPage);
       return settle();
     },
     publish(view) {

@@ -94,14 +94,14 @@ class ActorScene {
             cue = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, false);
             face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, false);
         }
-        if (!plan.prepare(guide_, speech_ ? &speech_->rig : nullptr, cue ? &*cue : nullptr))
+        if (!plan.prepare(guide_, speech_ ? &speech_->rig : nullptr, cue ? &*cue : nullptr, menuPose))
             return false;
         wild::render::ActorPalettes palettes{{ActorPass::paletteLimit, worldFloats_}};
         Uint32 offset;
         if (!palettes.bind(guide_, 0, offset)) return false;
         wild::render::PreparedActor prepared;
         if (!prepared.prepare(guardianId, m.package, guide_, nullptr,
-                {m.lashSkin, m.lashLids, false, !flight, offset, &bank_, face ? &*face : nullptr}))
+                {m.lashSkin, m.lashLids, false, !flight, offset, &bank_, face ? &*face : nullptr, menuPose.magic}))
             return false;
         guidePasses_ = prepared.passes;
         appendMeshes(prepared);
@@ -174,6 +174,7 @@ class ActorScene {
             projectionDirty_ = true;
     }
     bool reducedMotion() const { return reduced_; }
+    wild::GuideMenuPose menuPose;
     std::optional<wild::GuideFlight> flight;
     const WorldActor *flying() const { return flight && guiding() ? &guide_ : nullptr; }
     bool guiding() const { return draws_.size() > worldCount_; }

@@ -471,7 +471,9 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  // La luz y la curva fílmica trabajan sobre el albedo lineal del modelo.
  float3 sun=normalize(float3(-.4,.8,.6)),view=normalize(eyeNight.xyz-i.world);
  // Tutorial portrait: stable warm key and cool fill, independent of world fog.
- if(actorPbr.w>5.5&&actorPbr.w<6.5){
+ bool portrait=actorPbr.w>5.5&&actorPbr.w<6.5;
+ float3 portraitColor=0;
+ if(portrait){
   float key=saturate(dot(n,normalize(float3(-2,3,4))));
   float fill=saturate(dot(n,normalize(float3(2,1,2))));
   float rim=pow(1-saturate(abs(n.z)),3);
@@ -479,12 +481,14 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
                key*float3(.96,.80,.66)+fill*float3(.32,.40,.48);
   float3 c=tex.rgb*light+float3(.28,.16,.045)*rim;
   if(actorPbr.z>.5)c=lerp(c*12.92,1.055*pow(max(0,c),1.0/2.4)-.055,step(.0031308,c));
-  return float4(saturate(c),tex.a);
+  portraitColor=c;
  }
  // Guardian reveal and breakup from webgpu-guardian-material.js. This actor
  // uses the PBR slots for cast time, origin height and gesture index.
  if(actorPbr.w>1.5){
   float age=actorPbr.x,h=saturate((i.world.y-actorPbr.y)/2.284+.5);
+  bool guide=actorPbr.w>5.5&&actorPbr.w<7.5;
+  if(guide)h=saturate((i.world.y-actorPbr.y)/(portrait?.96:3.85)+.5);
   bool attack=actorPbr.w<2.5;
   float3 tint=attack?float3(1,.624,.191):actorPbr.w<3.5?float3(.258,.807,.839):
               actorPbr.w<4.5?float3(.392,.847,.258):float3(.784,.456,1);
@@ -498,9 +502,10 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
    glow=.12+.65*exp(-pulse*pulse);
    reveal=1.12*smoothstep(.08,.48,age);
    dissolve=1.05*smoothstep(2.35,2.8,age);
-  }else if(actorPbr.w>6.5){tint=1;glow=.08;reveal=1.12;dissolve=0;}
+  }else if(guide){tint=float3(1,.624,.191);glow=.08;}
   float noise=frac(sin(dot(floor(i.world*55),float3(12.9898,78.233,37.719)))*43758.5453);
   if(ritual)clip(smoothstep(0,.25,age)*(1-smoothstep(2.35,2.8,age))-noise);
+  if(guide&&(age<.56||age>1.5))clip(smoothstep(.16,.56,age)*(1-smoothstep(1.5,2.2,age))-noise-.00001);
   float boundary=h*.75+noise*.25;
   clip(boundary+.02-dissolve);
   float shade=smoothstep(-.15,.75,dot(n,sun)),rim=pow(saturate(1-abs(dot(n,view))),2);
@@ -508,7 +513,9 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
                     float3(.3,.4,.48)+saturate(dot(n,sun))*.25,eyeNight.w);
   float breakup=smoothstep(boundary-.07,boundary,dissolve)*step(.001,dissolve);
   float3 c=lerp(tint*(rim*.55+shade*.16+.18),tex.rgb*(light+tint*glow),1-smoothstep(reveal-.06,reveal+.06,h));
+  if(portrait)c=lerp(tint*(rim*.55+shade*.16+.18),portraitColor,1-smoothstep(reveal-.06,reveal+.06,h));
   c+=tint*(exp(-abs(h-reveal)*35)*1.5+breakup*1.4);
+  if(portrait)return float4(saturate(c),tex.a);
   if(actorPbr.z>.5)c=lerp(c*12.92,1.055*pow(max(0,c),1.0/2.4)-.055,step(.0031308,c));
   return float4(lerp(saturate(c),skyColor(i.p.xy/visual.zw),fogAmount(i.world)),1);
  }

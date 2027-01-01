@@ -82,12 +82,13 @@ static void playback(bool desktop, bool reduced) {
     auto step = [&](bool loaded) {
         p.ready = loaded;
         return desktop ? p.desktop(1280, 720, .05f, reduced, 3, true, loaded)
-                       : p.advance(1280, 720, .05f, reduced, 3, true);
+                       : p.advance(1280, 720, .05f, reduced, 3, true, .43f);
     };
     const auto opening = step(false);
     check(opening.biome == 3 && opening.night > .999f && opening.plants.size() == 4, "shared garden opening");
     p.presented = true;
     for (int i = 0; i < 180; ++i) step(false);
+    if (!desktop) check(std::abs(p.garden.fraction() - .43) < .001, "waiting alone cannot advance load progress");
     check(!p.finishing && !p.transition, "no reveal before world is ready");
     SDL_Event e{};
     e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -137,6 +138,15 @@ int main() {
         check(std::abs(640+k*(.8*seed.x-.6*seed.z)/depth-66)<.02 &&
               std::abs(360-k*(-3.01*8-1.95*q)/h/depth-430)<.02, "soil contact under pointer");
         check(plot.frame().plants.size()==6, "only valid taps add plants");
+    }
+    {
+        auto plot = g;
+        plot.update(.4f, .81f, false);
+        for (int y = 300; y <= 490; y += 38)
+            for (int x = 70; x <= 1210; x += 95) click(plot, x, y);
+        const auto count = plot.frame().plants.size();
+        check(count > 24, "free soil remains plantable after the eighteenth plant");
+        check(!click(plot, 70, 300) && plot.frame().plants.size() == count, "dense garden rejects duplicate");
     }
     check(f.plants.size() == 4, "four initial plants");
     check(std::abs(f.plants[0].x + .96f) < .001f, "original positions");

@@ -26,6 +26,7 @@ export function campaignSession({
   back,
   onState,
   onGardenTime,
+  onLoad,
   setOptions,
   enterWorld,
   beforeResume,
@@ -243,21 +244,29 @@ export function campaignSession({
       throw Error('Missing tutorial projection');
     const ground = packet.ground;
     if (!ground) throw Error('Terrain unavailable');
+    // Weighted milestones, including work already completed behind the opening.
+    // Page and model counts vary by save, so only completing the stage releases its full weight.
+    onLoad?.(.15);
     let loaded = await hud.loadTerrain(ground);
     checkOpen();
     if (!loaded) throw Error('Terrain unavailable');
+    onLoad?.(.23);
     loaded = await hud.loadProps(ground);
     checkOpen();
     if (!loaded) throw Error('Props unavailable');
-    loaded = await hud.loadPlacement(ground, first.placed);
+    onLoad?.(.37);
+    loaded = await hud.loadPlacement(ground, first.placed, pages => onLoad?.(.37 + Math.min(pages, 4) * .055));
     checkOpen();
     if (!loaded) throw Error('Placement unavailable');
+    onLoad?.(.61);
+    const modelLoaded = count => onLoad?.(.61 + Math.min(count, 5) * .065);
     hud.lightScene();
     hud.startActors();
     if (!restoring && hud.prepareActors) {
       // Install bodies and speech under the garden. Keep the lesson hidden
       // until the camera arrives and tutorialPresent confirms the reading.
-      await hud.prepareActors({...first, tutorial: undefined}, binary, english);
+      await hud.prepareActors({...first, tutorial: undefined}, binary, english, undefined, modelLoaded);
+      onLoad?.(.95);
       checkOpen();
       if (sound && first.tutorial?.presentation && hud.prepareSpeech) await hud.prepareSpeech();
       checkOpen();
@@ -278,7 +287,8 @@ export function campaignSession({
       if (first.note) throw Error(first.note);
     }
     if (restoring && hud.prepareActors) {
-      await hud.prepareActors(first, binary, english, openingModels);
+      await hud.prepareActors(first, binary, english, openingModels, modelLoaded);
+      onLoad?.(.95);
       checkOpen();
     }
     // Install curves only after the guardian has registered its speech bones.

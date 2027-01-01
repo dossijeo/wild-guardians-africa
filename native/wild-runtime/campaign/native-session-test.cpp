@@ -703,6 +703,89 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+// This enclosure is diagonal to the metre grid. A route to its interior
+// must use the opening between the posts, also on a fresh spatial owner.
+extern "C" int spatial_world_route_cached(float,float,float,float);
+extern "C" int spatial_select_nav_profile_index(int);
+extern "C" int lazy_portal_count();
+static void diagonalGate() {
+    FarmReplay run;
+    const auto site=Json::parse(worldSites[0][0]);
+    run.start(site);
+    run.send({{"action","recommended"}});
+    run.send({{"action","plant"},{"crop",0},{"x",83},{"z",5}});
+    run.send({{"action","hire"},{"crew",{0,0,1,1}}});
+    const auto initial=run.save();
+    for (bool reverse:{false,true}) {
+        run.start(initial);
+        WallProbe p{1,1,0,{{16.72764f,-57.98494f},{14.64168f,-58.091f},{12.97998f,-57.63138f},
+            {11.1415f,-55.79291f},{10.8233f,-54.55547f},{10.08084f,-52.89377f},{11.63647f,-50.34818f},
+            {14.18206f,-49.49966f},{17.64688f,-51.83311f},{19.27323f,-54.87367f},{16.72764f,-57.98494f}}};
+        if (reverse) std::reverse(p.path.begin(),p.path.end());
+        if (run.engine->previewWall(p)) throw std::runtime_error("Diagonal stroke rejected");
+        const auto start=p.path.front();
+        Json bends=Json::array();
+        for (size_t i=1;i+1<p.path.size();++i) bends.push_back(p.path[i]);
+        const auto built=run.send({{"action","wall"},{"material",0},{"startX",start[0]},{"startZ",start[1]},
+                                   {"bends",bends},{"x",start[0]},{"z",start[1]}});
+        if (built.at("note")!="") throw std::runtime_error("No diagonal gate");
+        const auto saved=run.save();
+        for (bool restore:{false,true}) {
+            if (restore) run.start(saved);
+            if (!spatial_select_nav_profile_index(1) || lazy_portal_count()!=1 ||
+                spatial_world_route_cached(60,0,14,-54)<=0 || spatial_world_route_cached(14,-54,60,0)<=0)
+                throw std::runtime_error("Lost two-way crossing at diagonal gate");
+        }
+    }
+}
+
+static void enclosureAtFacade() {
+    FarmReplay run;
+    run.engine=std::make_unique<NativeSession>("engine",".");
+    run.send({{"action","start"},{"snapshot",worldSites[0][2]}});
+    run.send({{"action","recommended"}});
+    const auto center=run.save().at("structures").front();
+    const float x=center.at("x"),z=center.at("z");
+    run.send({{"action","plant"},{"crop",0},{"x",x},{"z",z+5}});
+    run.send({{"action","hire"},{"crew",{0,0,1,1}}});
+    const auto before=run.save();
+    WallProbe p{2,1,0,{{x-2.9f,z-.4f},{x-5.65f,z+.35f},{x-6.3f,z+1.15f},{x-7,z+4.6f},
+        {x-6.45f,z+7},{x-4.5f,z+8.5f},{x+.4f,z+9.3f},{x+5.4f,z+8},{x+6.3f,z+7.3f},
+        {x+6.25f,z+2},{x+5.65f,z+1.3f},{x+5.6f,z+.61f},{x+6.15f,z-1},{x+2.9f,z-1.2f}}};
+    auto tight=p;
+    tight.path[11]={x+6.35f,z+.85f};
+    tight.path[12]={x+6.9f,z-.4f};
+    tight.path[13]={x+2.9f,z-.6f};
+    if (run.engine->previewWall(tight)!=WallProbe::delivery)
+        throw std::runtime_error("Missing delivery clearance hint");
+    // Extending beyond the obstructed bend must not clear its warning.
+    auto bend=p;
+    bend.path[11]={x+5.1f,z+.61f};
+    bend.path[12]={x+5.65f,z-1};
+    const auto tip=bend.path.back();
+    bend.path.pop_back();
+    if (run.engine->previewWall(bend)!=WallProbe::delivery)
+        throw std::runtime_error("Missing delivery hint on bend");
+    bend.path.push_back(tip);
+    if (run.engine->previewWall(bend)!=WallProbe::delivery)
+        throw std::runtime_error("Delivery warning lost after bend");
+    if (run.engine->previewWall(p)) throw std::runtime_error("Wall ends buried in facade");
+    Json bends=Json::array();
+    for (size_t i=1;i+1<p.path.size();++i) bends.push_back(p.path[i]);
+    auto receipt=run.send({{"action","wall"},{"material",0},{"startX",p.path.front()[0]},
+        {"startZ",p.path.front()[1]},{"bends",bends},{"x",p.path.back()[0]},{"z",p.path.back()[1]}});
+    const auto saved=run.save();
+    const auto &parts=saved.at("structures");
+    if (receipt.at("note")!="" || parts.size()<p.path.size() ||
+        saved.at("plants")!=before.at("plants") ||
+        std::count_if(parts.begin(),parts.end(),[](const auto &s){return s.value("gate",false);})!=1)
+        throw std::runtime_error("Invalid wall around Swahili center");
+    run.start(saved);
+    if (run.save().at("structures")!=parts) throw std::runtime_error("Facade changed on reload");
+    p.path={{x-6,z},{x+6,z}};
+    if (run.engine->previewWall(p)!=1) throw std::runtime_error("Wall crossed whole center");
+}
+
 static void enclosureOnCenter() {
     FarmReplay run;
     run.engine=std::make_unique<NativeSession>("engine",".");
@@ -2222,7 +2305,7 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
-    if (argc==1) { wallPreviewControl(); enclosureOnCenter(); }
+    if (argc==1) { wallPreviewControl(); enclosureOnCenter(); enclosureAtFacade(); diagonalGate(); }
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {
         test::expansionTerrain<FarmReplay>();

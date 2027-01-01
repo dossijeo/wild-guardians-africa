@@ -17,6 +17,8 @@ struct TutorialPanelRect {
 struct TutorialLayout {
     TutorialPanelRect origin;
     bool reading;
+    int menuTool = 0;
+    std::uint64_t ticket = 0;
     TutorialPanelRect portrait() const { return reading ? origin : TutorialPanelRect{}; }
     // A voice can finish after the panel has yielded to a target or modal.
     // Keep playback independent from the gesture and face on the portrait.
@@ -204,7 +206,14 @@ class TutorialPanel {
     }
     TutorialLayout prepare(int width, int height, float dockLeft, bool obscured) {
         resize(width, height, dockLeft);
-        return {guardian(), !obscured && width >= 320 && height >= 240 && hasReading()};
+        const bool reading = !obscured && width >= 320 && height >= 240 && hasReading();
+        int tool = 0;
+        if (reading) {
+            const auto &id = presentation_.view()->id;
+            if (id == "basic.center") tool = 1;
+            if (id == "basic.plant") tool = 2;
+        }
+        return {guardian(), reading, tool, reading ? presentation_.generation() : 0};
     }
     bool canSkip() const { return presentation_.view() && presentation_.view()->canSkip; }
     bool hasReading() const { return presentation_.view().has_value(); }

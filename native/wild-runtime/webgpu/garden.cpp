@@ -9,10 +9,10 @@ using wild::garden::Scene;
 using wild::garden::Uniform;
 struct Commands {
     Scene scene;
-    Uniform view[19];
-    int mesh[18];
+    Uniform view[GardenFrame::capacity + 1];
+    int mesh[GardenFrame::capacity];
 };
-static_assert(sizeof(Commands) == 336 + 19 * 144 + 18 * 4);
+static_assert(sizeof(Commands) == 6320 + 785 * 144 + 784 * 4);
 struct Overlay {
     nlohmann::json rows = nlohmann::json::array();
     void sprite(const char *id, float x, float y, float w, float h, unsigned color = 0xffffffff) {
@@ -66,9 +66,9 @@ EMSCRIPTEN_KEEPALIVE int wildGardenInput(int action, float x, float y, int finge
     const bool planted = view.interact(e);
     return view.garden.cancelled ? -1 : int(planted);
 }
-EMSCRIPTEN_KEEPALIVE const Commands *wildGardenFrame(int w, int h, float dt, int ready) {
-    view.ready = ready;
-    const auto frame = view.advance(w, h, dt, view.reduced, 0, view.touch);
+EMSCRIPTEN_KEEPALIVE const Commands *wildGardenFrame(int w, int h, float dt, float completed) {
+    view.ready = completed >= 1.f;
+    const auto frame = view.advance(w, h, dt, view.reduced, 0, view.touch, completed);
     view.presented = true;
     auto &c = view.commands;
     c.scene = wild::garden::lighting(frame, w, h);

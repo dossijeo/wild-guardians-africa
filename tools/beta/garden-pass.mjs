@@ -55,11 +55,13 @@ export async function gardenPass(device, canvas, module, signal, heights) {
       const p=i<5 ? 24+96*i+52 : morph+64+16*(i-5), base=i<5 ? 0 : morph;
       return {offset:base+u(p+8),indices:base+u(p+12),count:u(p+4)};
     });
+    // C++ Commands packs two contact points per float4 and one uniform per plant.
+    const capacity=784, sceneBytes=48+capacity*8;
     const align=device.limits.minUniformBufferOffsetAlignment;
-    const stride=Math.ceil(144/align)*align, uniforms=buffer(19*stride,GPUBufferUsage.UNIFORM);
+    const stride=Math.ceil(144/align)*align, uniforms=buffer((capacity+1)*stride,GPUBufferUsage.UNIFORM);
     const view=bind(camera,{buffer:uniforms,size:144});
-    const light=buffer(336,GPUBufferUsage.UNIFORM), lighting=bind(scene,{buffer:light});
-    const upload=new Uint8Array(19*stride);
+    const light=buffer(sceneBytes,GPUBufferUsage.UNIFORM), lighting=bind(scene,{buffer:light});
+    const upload=new Uint8Array((capacity+1)*stride);
     function pipeline(vs,fs,bytes=0){
       const offsets=[0,12,24,32,44,56,72], widths=[3,3,2,3,3,4,4];
       const attributes=offsets.filter(offset=>offset<bytes).map((offset,i)=>
@@ -86,17 +88,18 @@ export async function gardenPass(device, canvas, module, signal, heights) {
     }
     context.configure({device,format,alphaMode:'opaque'});
     signal.addEventListener('abort',release,{once:true});
-    return function draw(dt,ready) {
+    return function draw(dt,completed) {
       const {width,height}=canvas;
       if(depth?.width!==width || depth.height!==height){
         depth?.destroy();
         depth=device.createTexture({size:[width,height],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT});
       }
-      const ptr=module._wildGardenFrame(width,height,dt,+ready), mem=module.HEAPU8;
-      const frame=new DataView(mem.buffer,ptr), n=frame.getFloat32(320,true);
-      device.queue.writeBuffer(light,0,mem,ptr,336);
+      const ptr=module._wildGardenFrame(width,height,dt,completed), mem=module.HEAPU8;
+      const frame=new DataView(mem.buffer,ptr), n=frame.getFloat32(sceneBytes-16,true);
+      if(!Number.isInteger(n)||n<0||n>capacity)throw Error("Invalid garden plant count");
+      device.queue.writeBuffer(light,0,mem,ptr,sceneBytes);
       for(let i=0;i<=n;i++){
-        const start=ptr+336+i*144;
+        const start=ptr+sceneBytes+i*144;
         upload.set(mem.subarray(start,start+144),i*stride);
       }
       device.queue.writeBuffer(uniforms,0,upload,0,(n+1)*stride);
@@ -112,7 +115,7 @@ export async function gardenPass(device, canvas, module, signal, heights) {
       pass.setPipeline(earth);pass.setBindGroup(2,ground);pass.draw(6);
       pass.setBindGroup(2,maize);
       for(let i=0;i<n;i++){
-        const id=frame.getInt32(336+19*144+i*4,true), mesh=meshes[id];
+        const id=frame.getInt32(sceneBytes+(capacity+1)*144+i*4,true), mesh=meshes[id];
         pass.setPipeline(id<5?stalk:bridge);
         pass.setBindGroup(1,view,[(i+1)*stride]);
         pass.setVertexBuffer(0,geometry,mesh.offset);

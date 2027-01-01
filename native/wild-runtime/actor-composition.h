@@ -132,13 +132,25 @@ struct GuidePlan {
         seconds = time;
         return true;
     }
-    bool prepare(WorldActor &guide, GuardianVoicePose *voice, const GuardianGestureSample *cue) const {
-        if (!clip || !guidePalette(guide.bones, *clip, pointing, voice, cue, seconds, flight, &guide.glance))
+    bool prepare(WorldActor &guide, GuardianVoicePose *voice, const GuardianGestureSample *cue, GuideMenuPose menu = {}) const {
+        // Aim the articulated hand at the control without relocating the
+        // portrait into world space or replacing the voice gesture.
+        const GuideFlight hand{0,0,0,0,1,seconds,menu.reach,.52f,-.135f,0};
+        const auto *aim = !flight && menu.reach > 0 && pointing ? &hand : flight;
+        if (!clip || !guidePalette(guide.bones, *clip, pointing, voice, cue, seconds, aim, &guide.glance))
             return false;
+        if (!flight && menu.bank != 0) {
+            const float c = std::cos(menu.bank), s = std::sin(menu.bank);
+            for (size_t i = 0; i < guide.bones.size(); i += 4) {
+                const float y = guide.bones[i+1], z = guide.bones[i+2];
+                guide.bones[i+1] = y*c - z*s;
+                guide.bones[i+2] = y*s + z*c;
+            }
+        }
         guide.x = flight ? flight->x : 0;
         guide.y = flight ? flight->y : 0;
         guide.z = flight ? flight->z : 0;
-        guide.yaw = flight ? flight->yaw : 0;
+        guide.yaw = flight ? flight->yaw : menu.yaw;
         guide.scale = flight ? flight->scale : 1;
         guide.time = seconds;
         return true;
@@ -158,6 +170,7 @@ struct ActorSurface {
     Uint32 offset;
     const GuardianFaceBank *face;
     const GuardianFaceFrame *speech;
+    float guideMagic = 1.f;
 };
 
 // Borrowed for one submission. Select the pose and facial inputs just once,
@@ -208,6 +221,8 @@ void actorMeshes(const PreparedActor &prepared, MaterialPass pass, Emit emit) {
         if (!actors::uniforms(asset, actor, sample, mesh, draw.pose, draw.material, surface.lashSkin,
                               surface.lashLids, surface.srgb, surface.portrait, surface.offset))
             continue;
+        // Keep the reveal clock independent of the sampled voice and idle pose.
+        if (surface.portrait || actor.id == "tutorial-guide") draw.material.pbr[0] = surface.guideMagic;
         if (surface.face && (prepared.cast || surface.speech)) {
             const auto pose = guardianFacialPose(*surface.face, mesh.name, prepared.cast, surface.speech, prepared.lidScale);
             draw.face = &pose;

@@ -2,7 +2,7 @@ import {gardenPass} from './garden-pass.mjs';
 
 // Canvas draws the atlas commands emitted by LoadingGarden::draw. All positions,
 // copy, input hit tests, animation and timing come from the C++ component.
-export function garden({module,device,english,sound,cancel,viewport,clock}) {
+export function garden({module,device,english,sound,cancel,viewport,clock,progress=()=>0}) {
   const box=document.createElement('section'), scene=document.createElement('canvas');
   const panel=document.createElement('canvas'), ctx=panel.getContext('2d');
   box.id='loading-garden';
@@ -85,7 +85,7 @@ export function garden({module,device,english,sound,cancel,viewport,clock}) {
   function pending(){
     if(signal.aborted||visible)return;
     resize();
-    module._wildGardenFrame(scene.width,scene.height,0,0);
+    module._wildGardenFrame(scene.width,scene.height,0,progress());
     previous=null;
     overlay(0);
   }
@@ -119,7 +119,7 @@ export function garden({module,device,english,sound,cancel,viewport,clock}) {
         }
         const dt=last===undefined||document.hidden?0:Math.min(.1,(now-last)/1000);
         last=now;
-        const transition=draw(dt,ready);
+        const transition=draw(dt,ready?1:progress());
         overlay(transition);
         visible=true;
         if(transition>=1)close();

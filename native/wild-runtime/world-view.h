@@ -702,7 +702,7 @@ class WorldView {
                                                      reveal.moving() || modal);
         const auto cue = travel.prepare(goal, {pixelWidth, pixelHeight, reveal.moving(),
             modal || layout.reading, wild::render::CastSource::published(published).present(),
-            !controls.guideTool().empty()}, dt, card.graphics.reduced);
+            !controls.guideTool().empty()}, dt, card.graphics.reduced, goal && goal->instant);
         if (cue && cue->started) {
             controls.focusCenter(cue->x, cue->z, false, true);
             if (SDL_getenv("WG_FRAME_TRACE"))
@@ -725,11 +725,15 @@ class WorldView {
         // The reveal looks at the sky. Never use it to validate a restored field offer.
         fieldCameraReady = !reveal.moving();
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
-        const auto guide = layout.portrait();
-        renderer.tutorialPortrait(guide.x, guide.y, guide.w, travel.seconds());
+        const int waiting = modal || controls.live.hiring ? 0 :
+            !controls.live.center ? 1 : controls.live.initialPreparation ? 2 : 0;
+        auto guide = travel.menu(layout, wild::HudActions(w,h,controls.live.extra), pixelWidth, pixelHeight, dt,waiting);
         const auto inset = cue ? wild::guideInset(wild::HudActions(w,h,controls.live.extra))
                                : wild::GuideInset{};
-        const auto flight = travel.flight(cue, camera, layout.origin, ground, &controls.guideFocus(), inset);
+        auto flight = travel.flight(cue, camera, layout.origin, ground, &controls.guideFocus(), inset);
+        travel.presence.draw(layout.ticket,guide,flight,travel.menuPose,travel.fromMenu,
+                             travel.reduced,pixelWidth,pixelHeight,dt);
+        renderer.tutorialPortrait(guide.x, guide.y, guide.w, travel.seconds(), travel.menuPose);
         if (flight) renderer.tutorialFlight(*flight);
         renderer.effects(wild::render::composeEffects(overlay, live.worldEffects(), card.active ? nullptr : &controls,
             travel, flight ? &*flight : nullptr, camera, pixelWidth, pixelHeight, ground));
@@ -800,7 +804,7 @@ class WorldView {
         else
         {
             live.feedbackHud.draw(ui,camera,w,h,controls.languageEnglish());
-            controls.draw(ui, renderer.assetWarning(), layout.reading);
+            controls.draw(ui, renderer.assetWarning(), layout.reading, layout.menuTool);
         }
         space.apply(ui, firstVertex);
         // Keep the reading and the 3D portrait in physical pixels.

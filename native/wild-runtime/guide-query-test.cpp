@@ -17,6 +17,12 @@ static J reply(const char *tool, int sequence, double x, double z) {
               {"position", J::array({x, 3.0, z})}}}};
 }
 int main() {
+    auto site=reply("center",5,83,0).at("target");
+    std::optional<GuideTarget> direct;
+    site["instant"]=true;
+    CHECK(readGuideTarget(site,"center",5,direct) && direct->instant);
+    site["instant"]="true";
+    CHECK(!readGuideTarget(site,"center",5,direct));
     GuideQuery q;
     CHECK(!q.begin() && !q.target());
     q.setTool("center");

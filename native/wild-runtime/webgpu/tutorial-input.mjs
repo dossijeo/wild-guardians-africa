@@ -467,7 +467,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
         crop = null;
       }
       const goal = state?.guide, p = goal?.target?.position;
-      // A manual dismissal suppresses the hint, but leaves the tool selectable.
+      // The authority can request a direct appearance or omit the target entirely.
       const wasActive = active;
       active = !!tool && (goal?.toolKind === tool || (tool === prior && active));
       const hadSite = !!site;

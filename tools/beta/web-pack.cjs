@@ -95,7 +95,8 @@ async function emit(files, dest, runtime = null) {
   const helper = fs.readFileSync(path.join(__dirname, 'web-fetch.mjs'), 'utf8');
   write('web-assets.js', helper + '\nexport const readAsset = resourceReader(' +
         JSON.stringify(manifest) + ', import.meta.url);\n');
-  return files.size + 1 + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl'), runtime) : 0);
+  if (full) write('brotli-worker.js', fs.readFileSync(path.join(__dirname, 'brotli-worker.mjs')));
+  return files.size + (full ? 2 : 1) + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl'), runtime) : 0);
 }
 
 module.exports = {emit};

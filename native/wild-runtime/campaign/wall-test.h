@@ -286,7 +286,13 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
         throw std::runtime_error("Blessing unavailable before removal");
     if (out) (*out)["wall"]=run.save();
     const auto released=remove(piece,left+spec.price,true);
-    if (run.start(released).at("money")!=left+spec.price || run.send(request).at("note")!="")
+    // A stroke is atomic. Replaying all four metres would also duplicate
+    // the surviving part. Rebuild only the span that was just refunded.
+    const auto missing=walls::physicalSpan(piece);
+    const auto a=missing.end(-1),b=missing.end(1);
+    const Json redoSpan={{"action","wall"},{"material",0},{"startX",a[0]},{"startZ",a[1]},{"x",b[0]},{"z",b[1]}};
+    if (run.start(released).at("money")!=left+spec.price ||
+        (count>1 && run.send(request).at("note")!="rejected") || run.send(redoSpan).at("money")!=left)
         throw std::runtime_error("Released plot unavailable after save");
     for (bool ruin:{false,true}) {
         auto scenario=built;
@@ -297,7 +303,7 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
         const Json repair{{"action","repair"},{"targetId",target.at("id")}};
         run.start(scenario);
         if (ruin) {
-            if (run.send(repair).at("note")!="" || run.send(request).at("note")!="")
+            if (run.send(repair).at("note")!="" || run.send(redoSpan).at("note")!="")
                 throw std::runtime_error("Cannot replace ruined wall");
             const Json replacement=run.save();
             if (replacement.at("structures").size()!=built.at("structures").size() ||

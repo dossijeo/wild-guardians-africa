@@ -11,6 +11,7 @@
 struct GuideTarget {
     double x = 0, z = 0, y = 0;
     std::uint64_t sequence = 0;
+    bool instant = false;
 };
 inline bool readGuideTarget(const nlohmann::json &target, const std::string &tool, std::uint64_t sequence,
                             std::optional<GuideTarget> &out) {
@@ -26,7 +27,8 @@ inline bool readGuideTarget(const nlohmann::json &target, const std::string &too
     const double x = p[0].get<double>(), y = p[1].get<double>(), z = p[2].get<double>();
     if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
         return false;
-    out = GuideTarget{x, z, y, sequence};
+    if (target.contains("instant") && !target.at("instant").is_boolean()) return false;
+    out = GuideTarget{x, z, y, sequence, target.value("instant", false)};
     return true;
 }
 struct GuideRequest {
