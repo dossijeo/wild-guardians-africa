@@ -505,11 +505,22 @@ static void resolutionOption() {
             }
         }
     }
-    menu.outputSizes={{0,0},{0,1},{1280,720}};
+    menu.outputSizes={{0,0},{1280,720}};
     menu.resize(1280,720);
+    check(menu.fullscreen, "desktop starts fullscreen");
+    click(menu,"displayMode");
+    check(!menu.fullscreen && menu.action=="output", "switch to windowed");
+    menu.action.clear();
     click(menu,"output");
-    click(menu,"mode-2");
+    click(menu,"mode-1");
     check(menu.outputW==1280 && menu.outputH==720 && !menu.worldMode, "independent window size");
+    menu.action.clear();
+    click(menu,"displayMode");
+    check(menu.fullscreen && menu.action=="output", "return to fullscreen");
+    menu.action.clear();
+    click(menu,"displayMode");
+    check(!menu.fullscreen && menu.outputW==1280 && menu.outputH==720 && !menu.worldMode,
+          "remember size across fullscreen");
     using namespace wild::render;
     check(worldSize(2424,1080,Wsr).w==1939 && worldSize(2424,1080,Wsr).h==864, "WSR rounding");
     check(worldSize(1920,1080,Linear75).w==1440 && worldSize(1920,1080,Linear50).h==540, "bilinear sizes");

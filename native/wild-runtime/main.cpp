@@ -206,7 +206,7 @@ struct App {
         const auto display = SDL_GetDisplayForWindow(window);
         const float density = std::max(1.f, SDL_GetWindowPixelDensity(window));
         auto &sizes = wildMenu.outputSizes;
-        sizes = {{0,0},{0,1}};
+        sizes = {{0,0}};
         if (!SDL_GetDisplayUsableBounds(display,&area)) return;
         for (const auto w : {960, 1280, 1366, 1600, 1920, 2560, 3200, 3840}) {
             const int h = w == 1366 ? 768 : w * 9 / 16;
@@ -220,7 +220,7 @@ struct App {
         auto &list = m.outputSizes;
         if (std::find(list.begin(),list.end(),std::make_pair(m.outputW,m.outputH)) == list.end())
             m.outputW = m.outputH = 0;
-        const bool full = !m.outputW && m.outputH;
+        const bool full = m.fullscreen;
         if (bool(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != full &&
             (!SDL_SetWindowFullscreen(window,full) || !SDL_SyncWindow(window))) return false;
         if (full) return true;
@@ -242,15 +242,18 @@ struct App {
     }
     void toggleFullscreen() {
         const bool on = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-        if (!SDL_SetWindowFullscreen(window, !on)) {
-            SDL_Log("Fullscreen: %s", SDL_GetError());
-            return;
-        }
-        if (!automated && !viewer()) {
-            wildMenu.outputW = 0;
-            wildMenu.outputH = on ? 0 : 1;
-            storeSettings();
-        }
+        wildMenu.fullscreen = !on;
+        applyOutput();
+        storeSettings();
+    }
+    void applyOutput() {
+        if (changeOutput()) return;
+        SDL_Log("Display mode: %s", SDL_GetError());
+        wildMenu.fullscreen = false;
+        wildMenu.outputW = wildMenu.outputH = 0;
+        if (!changeOutput())
+            wildMenu.fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+        wildMenu.showError(wildMenu.english ? "Display mode unavailable" : "Modo de pantalla no disponible");
     }
 
     bool viewer() const {
@@ -308,11 +311,7 @@ struct App {
                 wildMenu.showError("No se pudieron leer los ajustes. Se usarán los iniciales.");
             }
             saved.apply(wildMenu);
-            outputs();
-            if ((saved.outputW || saved.outputH) && !changeOutput()) {
-                wildMenu.outputW = wildMenu.outputH = 0;
-                changeOutput();
-            }
+            applyOutput();
             refresh();
         }
         audio();
@@ -485,7 +484,8 @@ bool initialize(App &app) {
         return fail("SDL_Init");
     app.initialized = true;
     app.window =
-        SDL_CreateWindow("Wild Guardians", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        SDL_CreateWindow("Wild Guardians", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                         (app.automated ? 0 : SDL_WINDOW_HIDDEN));
     if (!app.window)
         return fail("SDL_CreateWindow");
 
@@ -610,6 +610,8 @@ bool initialize(App &app) {
         return false;
     }
     app.configure();
+    if (!app.automated && (!SDL_ShowWindow(app.window) || !SDL_SyncWindow(app.window)))
+        return fail("SDL_ShowWindow");
 #ifdef WILD_GAMEPLAY_MUSIC
     app.world.prepareMusic();
 #endif
@@ -923,12 +925,7 @@ int main(int argc, char **argv) {
                         app.outputs();
                     if (app.wildMenu.action == "output") {
                         app.wildMenu.action.clear();
-                        if (!app.changeOutput()) {
-                            app.wildMenu.outputW = app.wildMenu.outputH = 0;
-                            app.changeOutput();
-                            app.wildMenu.showError(app.wildMenu.english ? "Display size unavailable" :
-                                                                         "Resolución no disponible");
-                        }
+                        app.applyOutput();
                     }
                     app.storeSettings();
                     if (beforeEvent.screen != "cinema" && app.wildMenu.screen == "cinema")

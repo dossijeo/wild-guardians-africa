@@ -23,6 +23,7 @@ struct Preferences {
     int fieldRate = 2;
     bool fieldHold = false;
     int worldMode = 0, outputW = 0, outputH = 0;
+    bool fullscreen = true;
     template <class Menu> void apply(Menu &m) const {
         m.english = english;
         m.musicOn = musicOn;
@@ -43,11 +44,12 @@ struct Preferences {
         m.worldMode = worldMode;
         m.outputW = outputW;
         m.outputH = outputH;
+        m.fullscreen = fullscreen;
     }
     template <class Menu> static Preferences from(const Menu &m) {
         return {m.english, m.musicOn,   m.reduced, m.fireflies, m.music,   m.sfx,        m.sun,
                 m.glow,    m.firePower, m.biome,   m.culture,   m.quality, m.resolution, m.menuQuality, m.fieldRate,
-                m.fieldHold, m.worldMode, m.outputW, m.outputH};
+                m.fieldHold, m.worldMode, m.outputW, m.outputH, m.fullscreen};
     }
     bool operator==(const Preferences &p) const;
 };

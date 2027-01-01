@@ -33,7 +33,7 @@ struct WildMenu {
         else if (screen == "resolution")
             title = tr("Resolución 3D", "3D resolution");
         else if (screen == "output")
-            title = tr("Resolución de salida", "Output resolution");
+            title = tr("Tamaño de ventana", "Window size");
         else if (screen == "options")
             title = tr("Opciones", "Options");
         else if (screen == "credits")
@@ -68,9 +68,10 @@ struct WildMenu {
     bool fieldHold = false;
     int worldMode = wild::render::Native;
     int outputW = 0, outputH = 0;
+    bool fullscreen = true;
     std::vector<std::pair<int,int>> outputSizes;
     std::string sizeLabel(int w, int h) const {
-        if (!w) return h ? tr("Pantalla completa", "Fullscreen") : tr("Automática", "Auto");
+        if (!w) return tr("Automático", "Auto");
         return std::to_string(w) + " x " + std::to_string(h);
     }
     bool quit = false, fireflies = true, reduced = false;
@@ -681,11 +682,11 @@ struct WildMenu {
         } else if (screen == "options" || screen == "light" || screen == "micro") {
             const bool light = screen == "light";
             const bool micro = screen == "micro";
-            const int count = micro ? 2 : light ? 7 : browserOptions ? 6 : outputSizes.empty() ? 8 : 9, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
+            const int count = micro ? 2 : light ? 7 : browserOptions ? 6 : outputSizes.empty() ? 8 : 10, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
             const float areaW = std::min(pw * .88f, 580.f), areaH = ph * .58f, x = cx - areaW * .5f,
                         y = py + ph * .22f;
             const float cw = (areaW - gap * (cols - 1)) / cols, rh = (areaH - gap * (rows - 1)) / rows;
-            const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light", "micro", "output"};
+            const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light", "micro", "displayMode", "output"};
             const char *browser[] = {"language", "voice", "micro", "resolution", "sound", "light"};
             const char *lnames[] = {"sun",     "glow",        "firePower", "fireflies",
                                     "reduced", "menuQuality", "reset"};
@@ -710,8 +711,11 @@ struct WildMenu {
                 } else if (id == "resolution") {
                     label = std::string(tr("Resolución 3D", "3D resolution")) + "  ·  " +
                             wild::render::resolutionName(worldMode, english);
+                } else if (id == "displayMode") {
+                    label = std::string(tr("Modo", "Mode")) + "  ·  " +
+                            (fullscreen ? tr("Pantalla completa", "Fullscreen") : tr("Ventana", "Windowed"));
                 } else if (id == "output") {
-                    label = std::string(tr("Salida", "Output")) + "  ·  " + sizeLabel(outputW,outputH);
+                    label = std::string(tr("Tamaño de ventana", "Window size")) + "  ·  " + sizeLabel(outputW,outputH);
                 } else if (id == "sound")
                     label = std::string(tr("Música del menú", "Menu music")) + "  ·  " +
                             (musicOn ? tr("Sí", "On") : tr("No", "Off"));
@@ -1065,7 +1069,10 @@ struct WildMenu {
                 quality = (quality + 1) % 4;
             else if (id == "resolution")
                 go("resolution", "mode-" + std::to_string(worldMode));
-            else if (id == "output" && !outputSizes.empty()) {
+            else if (id == "displayMode" && !outputSizes.empty()) {
+                fullscreen = !fullscreen;
+                action = "output";
+            } else if (id == "output" && !outputSizes.empty()) {
                 auto i = std::find(outputSizes.begin(), outputSizes.end(), std::make_pair(outputW,outputH));
                 go("output","mode-" + std::to_string(i==outputSizes.end()?0:i-outputSizes.begin()));
             }

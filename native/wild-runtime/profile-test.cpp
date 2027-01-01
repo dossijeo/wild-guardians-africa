@@ -31,7 +31,7 @@ int main() {
     } cleanup{temp};
     Profile p{temp / u8"partidas de prueba · día uno"}, copy{temp / "copy"};
     check(p.read() == Preferences{});
-    check(p.read().worldMode == 0);
+    check(p.read().worldMode == 0 && p.read().fullscreen);
     Preferences settings{true, false, true, false, .47f, .2f, 1.15f, .7f, 2.4f, 5, 4, 0, 3, 2};
     settings.fieldRate = 0;
     settings.fieldHold = true;
@@ -52,6 +52,7 @@ int main() {
     }
     for (int i = 0; i < 4; ++i) {
         settings.worldMode = i;
+        settings.fullscreen = (i % 2 == 0);
         settings.outputW = 1280;
         settings.outputH = 720;
         p.write(settings);
