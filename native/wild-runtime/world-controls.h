@@ -2271,7 +2271,7 @@ class WorldControls {
                 else if (i.id == 203) button(i,std::string(english?"Voice and effects · ":"Voz y efectos · ")+toggle(effectsOn));
                 else if (i.id == 204) button(i,std::string(english?"Music · ":"Música · ")+toggle(musicOn));
                 else if (i.id >= 210 && i.id <= 213)
-                    button(i,std::string(i.id-210==graphicsMode?"•  ":"")+wild::render::resolutionName(i.id-210,english));
+                    button(i,wild::render::resolutionName(i.id-210,english),i.id-210==graphicsMode);
                 else if (i.id == 17) button(i, english ? "Back to menu" : "Volver al menú");
                 else if (i.id == 81) button(i,page==1?(english?"Close":"Cerrar"):(english?"Back":"Volver"));
             }
