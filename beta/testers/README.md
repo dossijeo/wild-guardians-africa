@@ -23,6 +23,8 @@ Sustituye los dos campos entre corchetes antes de enviarlo. La lista de correos 
 | Cámara | Mueve la cámara durante la primera locución. Tras construir, aleja la cámara y usa **Al centro** para volver al edificio. |
 | Herramientas y magias | Prueba dos objetivos seguidos, el botón de cancelar y la salida tras diez segundos. |
 | Cierre con un edificio | Dibuja hasta el borde de un edificio. Retrocede ligeramente desviado de tu línea, corrige el trazo y comprueba el importe cobrado al soltar. |
+| Guardar | Guarda dos veces en la misma partida. Comprueba en **Continuar** que se ha actualizado una sola ranura y que recuperas el último progreso. |
+| Opciones en partida | Cambia de WSR a Nativa, silencia la música y retoma la partida. Al volver a entrar, comprueba los ajustes. |
 | Primer centro | Al confirmar la construcción, observa si la cámara se mantiene donde la dejaste. |
 | Cultivar | Elige una semilla distinta de la primera y planta dos brotes seguidos. Prueba **Cancelar** y, en otra ocasión, deja pasar diez segundos. |
 | Contratación | Comprueba si puedes seguir oyendo la voz del guía mientras eliges al equipo. |

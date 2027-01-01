@@ -4,6 +4,17 @@
 
 Las mediciones de desarrollo sirven para localizar incidencias y comparar cambios. Se indican por separado las revisiones de Git y los números de las pruebas de laboratorio. Una instalación de laboratorio con recursos locales no reproduce la descarga real de Google Play.
 
+## Candidata v0.2.0-beta.6
+
+[Windows, WebGPU y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131) desde [`1cd5d7679`](https://github.com/dossijeo/wild-guardians-africa/commit/1cd5d767905fd7648cb49e2b8b5dc7a9e25ccc6b). Android usa el código de versión 8.
+
+- **Murallas.** Se reprodujo el rechazo de un recinto apoyado en un centro musgum. Al mover las uniones entre tramos rectos se obtuvo una puerta, sin cambiar las esquinas ni las 16 piezas. La prueba nativa verifica el coste de 160 monedas y vuelve a abrir la ranura para comprobar las estructuras. En el contraste web con diez cultivos y dos granjeros pasaron dos trazados antes rechazados. El caso se reconstruyó a partir de la imagen. Se desconocen los puntos originales.
+- **Controles y persistencia.** Pasaron siete pruebas de Windows que cubren menú, perfil, jardín, controles, sesión, resultados y reloj. También pasaron 129 pruebas de JavaScript. En Edge se verificaron los ajustes desde la partida, el guardado tras continuar con el mismo identificador y la protección frente a una versión anterior abierta en otra pestaña.
+- **Primera colocación.** En Edge con pantalla táctil emulada de 844 × 390 y escala 2, el navegador recibió el modelo musgum mientras cargaba. Al pulsar **Lugar recomendado** el centro apareció en el lugar indicado sin descargar otra página de construcción. El saldo pasó de 1.500 a 700. Las capturas de la guía corresponden a esta prueba.
+- **Distribución.** Se comprobaron los SHA-256 de los cuatro paquetes de Actions. En Windows se probó el ZIP portátil con un perfil temporal. El instalador carece de firma de editor. Se validó el AAB con bundletool y se verificó la firma de subida. La prueba en el navegador usa el ZIP descargado. Quedan pendientes el teléfono físico, la distribución desde Play y el alojamiento en itch.io para esta revisión.
+
+[Mediciones de carga y límites de la prueba](carga.md)
+
 ## Candidata v0.2.0-beta.5
 
 [Windows y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53157371544) desde [`dfbd6216d`](https://github.com/dossijeo/wild-guardians-africa/commit/dfbd6216da57dfea902107c492cd37379ea5fbd2). Android usa el código de versión 7. [WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53158825079) se regeneró desde [`cfdc3b877`](https://github.com/dossijeo/wild-guardians-africa/commit/cfdc3b877a5ea25e36f501d30b30a036439ab87b) para incluir el arranque ilustrado.

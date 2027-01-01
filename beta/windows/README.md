@@ -8,7 +8,7 @@ El juego es para Windows x64, con una tarjeta y un controlador compatibles con D
 
 Al abrir el juego por primera vez se usa **Pantalla completa** sin bordes a la resolución del escritorio. En **Opciones → Modo** puedes alternar entre **Ventana** y **Pantalla completa**. La tecla **F** hace el mismo cambio. **Tamaño de ventana** conserva tu elección al cambiar de modo y al reiniciar el juego.
 
-**Resolución 3D** empieza en **Nativa**. WSR reconstruye la imagen desde el 80 % del ancho y el alto. Las dos opciones bilineales usan un 75 % o un 50 % en cada eje. La interfaz conserva la resolución de salida.
+**Resolución 3D** empieza en **WSR** si el perfil no tiene un ajuste guardado. WSR reconstruye la imagen desde el 80 % del ancho y el alto. Las dos opciones bilineales usan un 75 % o un 50 % en cada eje. La interfaz conserva la resolución de salida.
 
 ## Instalar
 

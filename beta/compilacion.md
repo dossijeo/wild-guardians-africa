@@ -17,7 +17,7 @@ Si necesitas solo las fichas, ejecuta [Store materials](https://github.com/dossi
 Desde la raíz del código de la misma versión, con JDK 21, ejecuta el [verificador de la clave de subida](../tools/beta/VerifyUpload.java). Sustituye la ruta por la de tu descarga.
 
 ```powershell
-java tools/beta/VerifyUpload.java "$HOME/Downloads/Wild-Guardians-Africa-0.2.0-7.aab"
+java tools/beta/VerifyUpload.java "$HOME/Downloads/Wild-Guardians-Africa-0.2.0-8.aab"
 ```
 
 El control lee cada entrada y comprueba su firma con la huella pública del certificado de subida. También exige las dos arquitecturas y los 37 grupos de recursos. Funciona sin acceso al almacén de claves. Si falla, detén la subida y contrasta el SHA-256 del archivo con el resumen de la ejecución.

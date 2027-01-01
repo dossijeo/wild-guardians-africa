@@ -4,34 +4,43 @@
 
 ## Descargas de la beta
 
-**[v0.2.0-beta.5](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.5)** · [Windows y Android](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53157371544) · [WebGPU](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53158825079) · [Huellas SHA-256](SHA256SUMS)
+**[v0.2.0-beta.6](https://github.com/dossijeo/wild-guardians-africa/tree/v0.2.0-beta.6)** · [Compilación de las tres plataformas](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131) · [Huellas SHA-256](SHA256SUMS)
 
 Inicia sesión en GitHub para descargar los archivos. Los enlaces de Actions caducan el **31 de enero de 2027**. Las guías, los textos y las imágenes se conservan aquí en el repositorio.
 
 | Descarga | Tamaño | Archivo |
 |---|---:|---|
-| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53157371544/artifacts/18409002873) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
-| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53157371544/artifacts/18409123353) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
-| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53158825079/artifacts/18409234079) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
-| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53157371544/artifacts/18409999682) | 618,7 MB | `Wild-Guardians-Africa-0.2.0-7.aab` |
-| [**Fichas, capturas e invitaciones**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53162486930/artifacts/18411460154) | 82,6 MB | `Wild-Guardians-Africa-Fichas.zip` |
+| [**Instalador para Windows x64**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18414970241) | 732,8 MB | `Wild-Guardians-Africa-0.2.0-Windows-x64-Setup.exe` |
+| [**Windows portátil**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18414710566) | 733,0 MB | `Wild-Guardians-Africa-Windows-x64.zip` |
+| [**Juego web para itch.io**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18414751579) | 491,6 MB | `Wild-Guardians-Africa-WebGPU.zip` |
+| [**Android para Google Play**](https://github.com/dossijeo/wild-guardians-africa/actions/runs/53170651131/artifacts/18415681104) | 618,8 MB | `Wild-Guardians-Africa-0.2.0-8.aab` |
 
-Windows y Android se compilaron desde [`dfbd6216d`](https://github.com/dossijeo/wild-guardians-africa/commit/dfbd6216da57dfea902107c492cd37379ea5fbd2). El ZIP de WebGPU incorpora también la pantalla de arranque de [`cfdc3b877`](https://github.com/dossijeo/wild-guardians-africa/commit/cfdc3b877a5ea25e36f501d30b30a036439ab87b). Para Google Play usa el **AAB firmado** con código de versión 7. Para itch.io sube el ZIP de WebGPU intacto.
+Las tres plataformas se compilaron desde [`1cd5d7679`](https://github.com/dossijeo/wild-guardians-africa/commit/1cd5d767905fd7648cb49e2b8b5dc7a9e25ccc6b). Para Google Play usa el **AAB firmado** con código de versión 8. Para itch.io sube el ZIP de WebGPU intacto.
 
 ## Qué probar en esta revisión
 
+- **Guardar.** Abre el menú de la partida y elige **Guardar**. Al volver a guardar se actualiza la misma ranura. Las copias de versiones anteriores se conservan. En web, si otra pestaña ha cambiado la partida, se rechaza la escritura para proteger el progreso más reciente.
+- **Opciones en partida.** Cambia la resolución 3D, activa o silencia la música y ajusta las voces y los efectos sin salir del campo. **Volver** te devuelve al menú de partida.
 - **Tótem y biblioteca.** La web incluye el menú 3D, los ajustes, los tres laboratorios, las dos galerías y las cinemáticas que hayas desbloqueado.
 - **Jardín.** Toca la tierra donde quieras plantar, incluso en los bordes con bruma. Si ya hay una planta demasiado cerca, el toque se descarta. **Cancelar** vuelve al menú.
-- **Inicio en web.** Durante la preparación del motor verás el valle y un brote iluminado. El jardín permanece disponible mientras se cargan el guardián, los cuatro perfiles de granjero y las etapas y transiciones de los cultivos. La primera carga puede tardar más según la conexión.
-- **Cámara.** Puedes moverla durante la narración del tutorial. Cuando el centro de trabajo sale de la vista, pulsa **Al centro** para regresar al primero que siga en pie. También puedes pulsar **R**. Si aún no tienes centro, volverás al poblado.
+- **Inicio en web.** Durante la preparación del motor verás el valle y un brote iluminado. El jardín permanece disponible mientras se cargan el guardián, el centro de trabajo de la cultura elegida, los cuatro perfiles de granjero y las etapas y transiciones de los cultivos. La primera carga puede tardar más según la conexión.
+- **Cámara.** Puedes moverla durante la narración del tutorial. Cuando el centro de trabajo sale de la vista, pulsa **Al centro** para regresar al primero que siga en pie. También puedes pulsar **R**. Si aún no tienes centro, volverás al poblado. Si saltas la indicación del tutorial y construyes con **Lugar recomendado**, el edificio puede quedar fuera de la vista. Pulsa **Al centro** para localizarlo.
 - **Siembra.** Al colocar el centro se conserva la cámara. **Cultivar** abre las ocho semillas. Elige una y coloca varios brotes hasta pulsar **Cancelar** o dejar pasar diez segundos.
 - **Contratación.** En el tutorial, el guardián explica primero cómo elegir el equipo. Cuando termina la voz o avanzas hasta el final del mensaje se abre la contratación.
 - **Reloj.** De día, si aún no has contratado personal para la jornada, el tiempo se detiene aunque pulses pausa y reanudes. Al confirmar la contratación, los granjeros ya caminan mientras el guardián habla. La falta de personal por sí sola no detiene la noche.
 - **Acciones y magias.** Tras usar una herramienta o lanzar una magia, puedes elegir otro objetivo hasta cancelar o dejar pasar diez segundos de inactividad. Cada uso vuelve a comprobar el coste y la disponibilidad. Las acciones que piden confirmación la siguen pidiendo.
 - **Murallas.** Elige un material y dibuja con un dedo. «Máx.» indica cuántos tramos puedes pagar descontando la reserva para jornales. Vuelve al inicio para cerrar un recinto de forma libre. Los extremos pueden entrar ligeramente en un edificio para aprovecharlo como parte del cierre. Para quitar una sección o corregir una esquina, retrocede sin levantar el dedo. El trazo admite un margen lateral al deshacer. Un segundo dedo cancela el trazo y permite mover la cámara. Con ratón puedes marcar los dos extremos.
-- **Color y compra.** La línea se vuelve roja cuando se detecta un obstáculo o falta presupuesto. En verde aún queda pendiente la comprobación del paso de los granjeros y, si hace falta, de la puerta. Al soltar, se construye todo el trazado que conservaste o se rechaza entero sin cobrar. El aviso indica el motivo. Si falta oro, muestra el coste y el importe disponible.
-- **Resolución 3D.** En Windows, Android y web se empieza en **Nativa**. En **Opciones** también puedes elegir **WSR (80 %)**, **Bilineal (75 %)** o **Bilineal (50 %)**. La interfaz mantiene la resolución de salida.
+- **Color y compra.** La línea se vuelve roja cuando se detecta un obstáculo o falta presupuesto. En verde aún queda pendiente la comprobación del paso de los granjeros y, si hace falta, de la puerta. Si las divisiones de una recta son demasiado cortas para la puerta, el juego intenta redistribuirlas sin mover las esquinas ni cambiar el precio. Deja espacio para caminar a ambos lados de la puerta. Al soltar, se construye todo el trazado que conservaste o se rechaza entero sin cobrar. El aviso indica el motivo. Si falta oro, muestra el coste y el importe disponible.
+- **Resolución 3D.** En Windows, Android y web el valor inicial es **WSR (80 %)**. Se respeta la selección guardada. En **Opciones** también puedes elegir **Nativa**, **Bilineal (75 %)** o **Bilineal (50 %)**. La interfaz mantiene la resolución de salida.
 - **Windows.** El juego empieza en pantalla completa a la resolución del escritorio. Para alternar con ventana pulsa **F** o usa **Opciones → Modo**. Puedes elegir y guardar el tamaño de ventana por separado.
+
+| Menú de partida | Ajustes sin salir del campo | Resolución activa |
+|---|---|---|
+| ![Menú de partida](recorrido/menu-partida.png) | ![Opciones durante la campaña](recorrido/opciones-partida.png) | ![WSR seleccionado en verde](recorrido/resolucion-partida.png) |
+
+| Lugar recomendado durante el tutorial | Centro musgum recién construido |
+|---|---|
+| ![El guardián señala dónde construir](recorrido/lugar-centro.png) | ![El centro aparece sin mover la cámara](recorrido/centro-musgum.png) |
 
 | Resolución 3D | Jardín de carga | Selección de semilla |
 |---|---|---|
@@ -46,6 +55,8 @@ La carpeta de publicación reúne los textos, 18 capturas de tienda, el icono, l
 | Maíz en el borde del jardín de día | Maíz en la bruma nocturna |
 |---|---|
 | ![Jardín durante la carga de día](recorrido/bruma-dia.png) | ![Jardín con luz nocturna](recorrido/bruma-noche.png) |
+
+[Tiempos de carga y pruebas de descarga en web](carga.md)
 
 ## Guías de publicación
 

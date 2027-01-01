@@ -1,0 +1,9 @@
+orden,variante,cache,entrada_menu_ms,salto_jardin_interactivo_ms,jardin_interactivo_juego_ms,salto_juego_ms,inicio_MB,nueva_partida_MB
+1,beta6,fria,6238,2806,28258,31064,23.8,124.87
+1,beta6,reutilizada,1098,1185,4091,5276,2.25,6.93
+2,ensayo,fria,5097,2838,24906,27744,23.8,124.91
+2,ensayo,reutilizada,1077,1268,3861,5129,2.25,7.43
+3,ensayo,fria,5049,2825,24890,27715,23.8,124.87
+3,ensayo,reutilizada,1086,1021,3983,5004,2.25,7.39
+4,beta6,fria,6286,2822,28188,31010,23.8,124.89
+4,beta6,reutilizada,1264,1212,4084,5296,2.25,7.05
