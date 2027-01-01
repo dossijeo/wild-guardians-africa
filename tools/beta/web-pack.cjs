@@ -10,7 +10,8 @@ const {resources} = require('../../native/wild-runtime/campaign-physics/web-reso
 const readers = new Set(['play.mjs', 'hud.mjs', 'slot-menu.mjs', 'actor-stream.mjs',
                          'placement-stream.mjs', 'campaign-cinematic.mjs']);
 
-async function emit(files, dest, full = false) {
+async function emit(files, dest, runtime = null) {
+  const full = !!runtime;
   const sharp = require('sharp');
   sharp.concurrency(1);
   const manifest = Object.create(null);
@@ -25,7 +26,7 @@ async function emit(files, dest, full = false) {
     if (!bytes.length) throw Error('Empty web resource ' + name);
     if (/\.(?:wga|wgf|wgl|wgu|rgba)$/.test(name) ||
         /^engine\/motion-packs\/.*\.(?:wgm2|wgs1|wgc1|bin)$/.test(name)) {
-      if (full && /\.(wga|wgl)$/.test(name)) {
+      if (runtime && /\.(wga|wgl)$/.test(name)) {
         const br = zlib.brotliCompressSync(bytes, {params: {[zlib.constants.BROTLI_PARAM_QUALITY]: 6}});
         if (!zlib.brotliDecompressSync(br).equals(bytes)) throw Error('Brotli mismatch ' + name);
         manifest[name] = [name + '.bin', bytes.length, 'br'];
@@ -80,7 +81,7 @@ async function emit(files, dest, full = false) {
   const helper = fs.readFileSync(path.join(__dirname, 'web-fetch.mjs'), 'utf8');
   write('web-assets.js', helper + '\nexport const readAsset = resourceReader(' +
         JSON.stringify(manifest) + ', import.meta.url);\n');
-  return files.size + 1 + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl')) : 0);
+  return files.size + 1 + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl'), runtime) : 0);
 }
 
 module.exports = {emit};
@@ -97,6 +98,6 @@ if (require.main === module) {
       if (!fs.lstatSync(file).isFile()) throw Error('Invalid notice: ' + name);
       files.set(name, file);
     }
-    return emit(files, out, true);
+    return emit(files, out, runtime);
   }).then(n => console.log('Prepared', n, 'itch.io files'));
 }

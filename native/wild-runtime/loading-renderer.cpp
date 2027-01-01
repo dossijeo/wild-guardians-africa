@@ -4,7 +4,7 @@
 #endif
 #include "loading-renderer.h"
 #include "resources/sdl-root.h"
-#include "growth-sample.h"
+#include "garden-draw.h"
 #include "shader-library.h"
 #include "gpu-options.h"
 #ifdef WILD_ASTC_TEXTURES
@@ -21,66 +21,6 @@
 #include <vector>
 
 namespace {
-struct V3 {
-    float x, y, z;
-};
-struct Matrix {
-    float x[16]{};
-};
-float dot(V3 a, V3 b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-V3 sub(V3 a, V3 b) {
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-V3 cross(V3 a, V3 b) {
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-V3 unit(V3 v) {
-    float l = std::sqrt(dot(v, v));
-    return l > 1e-8f ? V3{v.x / l, v.y / l, v.z / l} : V3{0, 1, 0};
-}
-Matrix multiply(const Matrix &a, const Matrix &b) {
-    Matrix c;
-    for (int x = 0; x < 4; x++)
-        for (int y = 0; y < 4; y++)
-            for (int k = 0; k < 4; k++)
-                c.x[x * 4 + y] += a.x[k * 4 + y] * b.x[x * 4 + k];
-    return c;
-}
-Matrix camera(const GardenFrame &f, float aspect) {
-    float portrait = aspect < .8f ? 1.65f : 1.f, vertical = aspect < .8f ? 1.45f : 1.f;
-    float a = f.angle, s = std::sin(a), c = std::cos(a), trip = std::clamp(f.transition, 0.f, 1.f);
-    if (f.reduced)
-        trip = 0;
-    trip = trip * trip * (3 - 2 * trip);
-    V3 eye = {(4.8f * c + 6.4f * s) * portrait, 3.1f * vertical + trip * 12.f,
-              (6.4f * c - 4.8f * s) * portrait};
-    V3 look = {0, 1.15f + trip * 27.f, 0};
-    V3 forward = unit(sub(look, eye)), right = unit(cross(forward, {0, 1, 0})), up = cross(right, forward);
-    Matrix view;
-    view.x[0] = right.x;
-    view.x[4] = right.y;
-    view.x[8] = right.z;
-    view.x[12] = -dot(right, eye);
-    view.x[1] = up.x;
-    view.x[5] = up.y;
-    view.x[9] = up.z;
-    view.x[13] = -dot(up, eye);
-    view.x[2] = forward.x;
-    view.x[6] = forward.y;
-    view.x[10] = forward.z;
-    view.x[14] = -dot(forward, eye);
-    view.x[15] = 1;
-    Matrix p;
-    const float nearZ = .1f, farZ = 80.f, k = 1 / std::tan(20.f * 3.14159265f / 180.f);
-    p.x[0] = k / aspect;
-    p.x[5] = k;
-    p.x[10] = farZ / (farZ - nearZ);
-    p.x[11] = 1;
-    p.x[14] = -nearZ * farZ / (farZ - nearZ);
-    return multiply(p, view);
-}
 SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShaderStage stage,
                        Uint32 uniforms, Uint32 samplers) {
     return wild::shaders::create(gpu, "loading", entry,
@@ -661,61 +601,22 @@ bool LoadingRenderer::prepare(SDL_GPUCommandBuffer *cmd, const GardenFrame &fram
         error = SDL_GetError();
         return false;
     }
-    struct Scene {
-        float scene[4], exit[4], shadows[18][4], count[4];
-    } scene{};
-    scene.scene[0] = float(w);
-    scene.scene[1] = float(h);
-    scene.scene[2] = frame.reduced ? 0.f : frame.elapsed;
-    scene.scene[3] = frame.night;
-    scene.exit[0] = frame.transition;
-    scene.exit[1] = frame.reduced ? 1.f : 0.f;
-    scene.exit[2] = frame.angle;
-    for (size_t i = 0; i < frame.plants.size(); i++) {
-        scene.shadows[i][0] = frame.plants[i].x;
-        scene.shadows[i][1] = frame.plants[i].z;
-    }
-    scene.count[0] = float(frame.plants.size());
+    auto scene = wild::garden::lighting(frame, w, h);
     SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
     SDL_BindGPUGraphicsPipeline(pass, p.sky);
     SDL_GPUTextureSamplerBinding mesa{p.textures.back().gpu, p.sampler};
     SDL_BindGPUFragmentSamplers(pass, 0, &mesa, 1);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
-    struct Uniform {
-        Matrix vp;
-        float model[4], transform[4], particle[4], bridgeDimensions[4], bridgeState[4];
-    } u{};
-    u.vp = camera(frame, float(w) / h);
-    u.particle[0] = float(h) / w;
-    u.particle[1] = scene.scene[2];
-    u.particle[2] = scene.exit[1];
+    auto u = wild::garden::view(frame, scene, w, h);
     SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
     SDL_BindGPUGraphicsPipeline(pass, p.ground);
     SDL_GPUTextureSamplerBinding soil{p.textures[p.textures.size() - 2].gpu, p.sampler};
     SDL_BindGPUFragmentSamplers(pass, 0, &soil, 1);
     SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
     for (const auto &plant : frame.plants) {
-        const MaizeGrowthSample sample = sampleMaize(plant.growth, p.heights, p.radii);
-        const bool bridged = sample.bridge >= 0;
-        const auto &m = bridged ? p.bridges[sample.bridge] : p.meshes[sample.stage];
-        u.transform[0] = plant.x;
-        u.transform[1] = plant.z;
-        u.transform[2] = plant.rotation;
-        u.transform[3] = 1;
-        u.model[0] = sample.sy;
-        u.model[1] = sample.sr;
-        u.model[2] = sample.open;
-        u.model[3] = p.heights[sample.stage];
-        if (bridged) {
-            const int a = sample.bridge;
-            u.bridgeDimensions[0] = p.heights[a];
-            u.bridgeDimensions[1] = p.heights[a + 1];
-            u.bridgeDimensions[2] = p.radii[a];
-            u.bridgeDimensions[3] = p.radii[a + 1];
-            u.bridgeState[0] = sample.t;
-            u.bridgeState[1] = sample.e;
-        }
-        u.bridgeState[2] = 0;
+        const int mesh = wild::garden::pose(u, plant, p.heights, p.radii);
+        const bool bridged = mesh >= 5;
+        const auto &m = bridged ? p.bridges[mesh - 5] : p.meshes[mesh];
         SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
         SDL_BindGPUGraphicsPipeline(pass, bridged ? p.bridgePipeline : p.plants);
         SDL_GPUBufferBinding vb{bridged ? p.bridgeVertices : p.vertices, m.voffset},

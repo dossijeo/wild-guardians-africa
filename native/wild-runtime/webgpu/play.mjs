@@ -119,14 +119,20 @@ async function play() {
       active.resize(w, h);
     });
   };
-  let movie, garden;
+  let movie, garden, cancelled, cancelRun, gardenTime;
+  function cancelGarden() {
+    cancelled = true;
+    cancelMovie();
+    active?.close();
+    cancelRun?.();
+  }
   function loading() {
     announce('loading', tr('Preparando el mundo…', 'Preparing the world…'));
     if (document.documentElement.hasAttribute('data-sanctuary')) {
       const current = garden = import('./sanctuary.js').then(api => {
         if (stopped || garden !== current) return;
         announce('garden');
-        return api.garden(english);
+        return api.garden({module,device,english,sound,cancel:cancelGarden,viewport,clock:()=>gardenTime});
       }).catch(e => console.warn('Garden unavailable', e));
     }
   }
@@ -184,10 +190,12 @@ async function play() {
       try {
         const {sanctuary} = await import('./sanctuary.js');
         return await sanctuary({
-          signal, store, english, settings: {sound, economy: !!stored.economy},
+          module, signal, store, english, settings: {sound, fieldRate, fieldHold, economy: !!stored.economy},
           fields: () => fieldOpen.click(),
           save(en, options) {
             stored.economy = options.economy;
+            fieldRate = options.fieldRate;
+            fieldHold = options.fieldHold;
             preferences(en, options.sound);
           },
           ready: () => announce('home', message)
@@ -237,25 +245,27 @@ async function play() {
           }),
           resume ? 'continue' : 'new', slotError);
       if (stopped) return;
+      if (cancelled) return {};
       if (result) return resume ? {slotId: result} : result;
     }
   }
 
   async function run(choice) {
+    if (cancelled) return;
     if (!movie) loading();
     hud = await createHud(module, bgra);
-    if (stopped) {
+    if (stopped || cancelled) {
       closeView();
       return;
     }
     if (sound) void hud.enableGuide();
-    if (!await hud.loadSky() || stopped) return;
+    if (!await hud.loadSky() || stopped || cancelled) return;
     module._wildFieldSettings(fieldRate, +fieldHold);
     [canvas.width, canvas.height] = viewport();
     if (!movie) canvas.focus({preventScroll: true});
     let back, failed;
     const exit = new Promise((resolve, reject) => {
-      back = resolve;
+      cancelRun = back = resolve;
       failed = reject;
     });
     signal.addEventListener('abort', back, {once: true});
@@ -263,13 +273,14 @@ async function play() {
       async function enterWorld(state) {
         await movie.finished;
         await (await garden)?.finish();
-        if (stopped) return;
+        if (stopped || cancelled) return;
         announce('reveal');
         await hud.reveal(state, canvas, matchMedia('(prefers-reduced-motion: reduce)').matches, movie.fade);
         cancelMovie();
         if (!stopped) canvas.focus({preventScroll: true});
       }
       active = campaignSession({
+        onGardenTime: state => { gardenTime = state; },
         beforeResume: async () => (await garden)?.finish(),
         firstSubmitted: () => device.queue.onSubmittedWorkDone(),
         module,
@@ -285,11 +296,12 @@ async function play() {
         ...choice
       });
       const ready = active.ready.then(() => {
-        if (!stopped) announce('game');
+        if (!stopped && !cancelled) announce('game');
       });
       await Promise.race([ready, exit]);
       await exit;
     } finally {
+      cancelRun = null;
       signal.removeEventListener('abort', back);
     }
   }
@@ -297,6 +309,8 @@ async function play() {
   let message = '';
   try {
     while (!stopped) {
+      cancelled = false;
+      gardenTime = {day:1,time:0};
       const choice = await choose(message);
       if (!choice || stopped) break;
       closeView();
@@ -304,7 +318,7 @@ async function play() {
       try {
         await run(choice);
       } catch (error) {
-        if (!stopped) {
+        if (!stopped && !cancelled) {
           console.error(error);
           message = tr('No se pudo continuar la partida.', 'Could not open the campaign.');
         }

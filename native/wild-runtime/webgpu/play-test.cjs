@@ -252,13 +252,13 @@ async function run() {
     if (rich) {
       await click(655,410);
       await page.waitForTimeout(2100);
-      await click(640,205);
+      await click(450,240);
     } else await click(1215, 35);
     await wait(() => document.documentElement.lang === 'en');
     if (rich) {
-      await click(640,255);
+      await click(830,240);
       await wait(() => !JSON.parse(localStorage['wild.play.preferences']).sound);
-      await click(640,255);
+      await click(830,240);
       await key('Escape');
       await page.waitForTimeout(2100);
     } else {

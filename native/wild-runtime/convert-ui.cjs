@@ -81,6 +81,28 @@ function help() {
 function cardFrame() {
   return svg(320, 160, `${defs}<rect x="2" y="2" width="316" height="156" rx="14" fill="none" stroke="#25140b" stroke-width="4"/><rect x="6" y="6" width="308" height="148" rx="10" fill="none" stroke="url(#gold)" stroke-width="4"/><path d="M12 122h296v27H12z" fill="#1d0d06" opacity=".55"/>`);
 }
+async function loadingArt(src, sharp, raw) {
+  // Original loading artwork. The screen places the garden at 3:1;
+  // the cancel frame is composed once at four times the 150x56 reference.
+  await raw("loading-garden", await sharp(src.loadingGarden).resize(960,320,{fit:"fill"}).png().toBuffer());
+  const fw=600,fh=224,cw=168,ch=Math.round(cw*330/400),frameX=cw*.966;
+  const frameParts=[
+    ["frame_top",frameX,cw*.22,fw-frameX*2,cw*.19],
+    ["frame_bottom",frameX,fh-cw*.45,fw-frameX*2,cw*.1975],
+    ["frame_left",cw*.245,cw*.79,cw*.19,Math.max(4,fh-cw*1.58)],
+    ["frame_right",fw-cw*.4325,cw*.79,cw*.19,Math.max(4,fh-cw*1.58)],
+    ["frame_tl",0,0,cw,ch],["frame_tr",fw-cw,0,cw,ch],
+    ["frame_bl",0,fh-ch,cw,ch],["frame_br",fw-cw,fh-ch,cw,ch]
+  ];
+  const overlays=[];
+  for(const [id,left,top,width,height] of frameParts) {
+    const w=Math.max(1,Math.round(width)),h=Math.max(1,Math.round(height));
+    overlays.push({input:await sharp(src.loadingFrames[id]).resize(w,h,{fit:"fill"}).png().toBuffer(),left:Math.round(left),top:Math.round(top)});
+  }
+  const cancelBase=svg(fw,fh,'<defs><linearGradient id="b" x2="0" y2="1"><stop stop-color="#9b683c"/><stop offset="1" stop-color="#55321c"/></linearGradient></defs><rect x="58" y="52" width="484" height="116" rx="46" fill="url(#b)"/>');
+  await raw("loading-frame",await sharp(cancelBase).composite(overlays).png().toBuffer());
+}
+
 async function main() {
   let [arg, outArg] = process.argv.slice(2);
   const selftest = arg === "--selftest";
@@ -226,25 +248,7 @@ async function main() {
   for(let i=0;i<defenseWalls.length;i++)await raw("defense-wall"+i,await art.medal(sharp,defenseWalls[i],null,1.12));
   const runes=[['#599eae','#103e57'],['#77a13a','#234319'],['#9867af','#441f53'],['#e87928','#7a2814']];
   for(let i=0;i<defenseSpells.length;i++)await raw('spell'+i,await art.medal(sharp,defenseSpells[i],runes[i],.8));
-  // Original loading artwork. The screen places the garden at 3:1;
-  // the cancel frame is composed once at four times the 150x56 reference.
-  await raw("loading-garden", await sharp(src.loadingGarden).resize(960,320,{fit:"fill"}).png().toBuffer());
-  const fw=600,fh=224,cw=168,ch=Math.round(cw*330/400),frameX=cw*.966;
-  const frameParts=[
-    ["frame_top",frameX,cw*.22,fw-frameX*2,cw*.19],
-    ["frame_bottom",frameX,fh-cw*.45,fw-frameX*2,cw*.1975],
-    ["frame_left",cw*.245,cw*.79,cw*.19,Math.max(4,fh-cw*1.58)],
-    ["frame_right",fw-cw*.4325,cw*.79,cw*.19,Math.max(4,fh-cw*1.58)],
-    ["frame_tl",0,0,cw,ch],["frame_tr",fw-cw,0,cw,ch],
-    ["frame_bl",0,fh-ch,cw,ch],["frame_br",fw-cw,fh-ch,cw,ch]
-  ];
-  const overlays=[];
-  for(const [id,left,top,width,height] of frameParts) {
-    const w=Math.max(1,Math.round(width)),h=Math.max(1,Math.round(height));
-    overlays.push({input:await sharp(src.loadingFrames[id]).resize(w,h,{fit:"fill"}).png().toBuffer(),left:Math.round(left),top:Math.round(top)});
-  }
-  const cancelBase=svg(fw,fh,'<defs><linearGradient id="b" x2="0" y2="1"><stop stop-color="#9b683c"/><stop offset="1" stop-color="#55321c"/></linearGradient></defs><rect x="58" y="52" width="484" height="116" rx="46" fill="url(#b)"/>');
-  await raw("loading-frame",await sharp(cancelBase).composite(overlays).png().toBuffer());
+  await loadingArt(src, sharp, raw);
   const roundIcon = inner => svg(112,112,defs + '<circle cx="56" cy="56" r="53" fill="#24130b"/><circle cx="56" cy="56" r="49" fill="url(#gold)"/><circle cx="56" cy="56" r="44" fill="url(#wood)"/>' + inner);
   const note = '<path fill="#fff1c6" d="M47 36l32-9v44a11 9 0 1 1-7-8V43l-18 5v30a11 9 0 1 1-7-8Z"/>';
   await raw("sound-on",roundIcon(note));
@@ -378,7 +382,8 @@ async function main() {
   }
   console.log(JSON.stringify({ version: 2, width, height, count: items.length, bangaWeight: 700, fallback, output: path.resolve(outArg) }));
 }
-main().catch((e) => {
+module.exports = {sources, loadingArt};
+if (require.main === module) main().catch((e) => {
   console.error(e.stack || e);
   process.exitCode = 1;
 });

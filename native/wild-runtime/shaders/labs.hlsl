@@ -1,9 +1,17 @@
 cbuffer Model : register(b0,space1) { float4x4 vp; float4 centerScale; float4 translation; float4 options; };
 Texture2D map : register(t0,space2); SamplerState smp : register(s0,space2);
 cbuffer Contact : register(b0,space3) { float4 shadows[16]; float4 shadowCount; };
+#include "crop-pose.hlsli"
 struct V {float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;};
 struct O {float4 p:SV_Position;float3 n:TEXCOORD0;float2 uv:TEXCOORD1;float height:TEXCOORD2;float damage:TEXCOORD3;float3 original:TEXCOORD4;};
-O meshVS(V v){O o;float3 p=(v.p-centerScale.xyz)*centerScale.w;
+O meshVS(V v){O o;
+ [branch] if(translation.w<=-131072.0){
+  PropIn crop=(PropIn)0;
+  crop.p=v.p;crop.n=v.n;crop.uv=v.uv;crop.details.w=translation.w;
+  cropPose(crop);
+  v.p=crop.p;v.n=crop.n;v.uv=crop.uv;
+ }
+ float3 p=(v.p-centerScale.xyz)*centerScale.w;
  float3 original=p;
  float collapse=smoothstep(.79,1,options.x);
  float3 normal=v.n;

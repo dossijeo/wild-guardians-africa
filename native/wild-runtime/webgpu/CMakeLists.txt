@@ -95,7 +95,7 @@ set(WILD_ACTIONS_DIR "${WILD_RULES_DIR}/.." CACHE PATH "Native build containing 
 if(NOT EXISTS "${WILD_ACTIONS_DIR}/actions-data.h")
   message(FATAL_ERROR "Generate actions-data.h in the native build before configuring the actor pass")
 endif()
-add_executable(wild-webgpu ui.cpp session.cpp "${catalog}" ${pages} "${hud}" "${home}" "${selector}" ${previews} ${tiles})
+add_executable(wild-webgpu ui.cpp garden.cpp menu-host.cpp session.cpp "${catalog}" ${pages} "${hud}" "${home}" "${selector}" ${previews} ${tiles})
 # Only the standalone stage needs a second copy of the large WGA files.
 set(actor_files)
 foreach(model youngMale youngFemale olderMale olderFemale buffalo hyena lion rhino warthog guardian)

@@ -176,7 +176,7 @@ export async function createLab({
       z: p.z,
       rotation: p.rotation,
       alive: true,
-      growth: bridgeGrowth(p.growth, duration(p.crop), gameDuration, lab.morphSeconds)
+      growth: (assetUrl.labGrowth ?? bridgeGrowth)(p.growth, duration(p.crop), gameDuration, lab.morphSeconds)
     };
   }
   function sync() {

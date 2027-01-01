@@ -72,7 +72,7 @@ $emcmake = "$emsdk/upstream/emscripten/emcmake.py"
 $common = @('-G','Ninja','-DCMAKE_BUILD_TYPE=Release',"-DWILD_JSON_DIR=$JsonDir","-DWILD_NODE=$node")
 
 & $cmake -S "$src/shaders" -B "$work/shaders" -G Ninja -DWILD_SHADER_FORMATS=WGSL "-DWILD_WGSL_DXC=$Tools/dxc/bin/x64/dxc.exe" "-DWILD_TINT=$Tools/tint/tint.exe"
-& $cmake --build "$work/shaders" --parallel $Jobs --target wild-shaders-geometry wild-shaders-world wild-shaders-vortex wild-shaders-ui
+& $cmake --build "$work/shaders" --parallel $Jobs --target wild-shaders-geometry wild-shaders-world wild-shaders-vortex wild-shaders-ui wild-shaders-loading
 & $py $emcmake $cmake -S "$src/campaign-physics" -B "$work/rules" @common -DWILD_CPP_WORKER=ON "-DWILD_GENERATED_DIR=$NativeBuild"
 & $cmake --build "$work/rules" --parallel $Jobs --target wild-native-worker
 

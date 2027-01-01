@@ -1,7 +1,7 @@
 #pragma once
 #include "android-campaign.h"
 #include "../background-job.h"
-#include "../loading-garden.h"
+#include "../garden-playback.h"
 #include "../loading-renderer.h"
 #include "../loading-sound.h"
 #include "../ui-space.h"
@@ -9,15 +9,12 @@
 namespace wild::engine {
 // The movie and package delivery stay in Java. Only the interactive part
 // borrows the campaign atlas and the SDL swapchain.
-class AndroidGarden {
+class AndroidGarden : private GardenPlayback {
     using Renderer = std::unique_ptr<LoadingRenderer>;
     BackgroundJob<Renderer> worker;
     Renderer renderer;
-    LoadingGarden garden;
     LoadingSound sound;
-    UiSpace space;
-    float elapsed = 0, lastPlant = 0, transition = 0, night = 0;
-    bool waiting = false, presented = false, ready = false, finishing = false;
+    bool waiting = false;
 
     void cancelTouch() {
         SDL_Event lost{};
@@ -27,11 +24,7 @@ class AndroidGarden {
 
   public:
     void begin(SDL_GPUDevice *device, SDL_GPUTextureFormat format, const Campaign &snapshot, const WildMenu &menu) {
-        elapsed = lastPlant = transition = 0;
-        presented = ready = finishing = false;
-        const double t = snapshot.time;
-        night = float(t >= 300 ? 1 - std::exp(-(t - 300) * 2.4) : snapshot.day > 1 ? std::exp(-t * 2.4) : 0);
-        garden.reset(menu.english, menu.reduced, true);
+        resetGarden(menu.english, menu.reduced, true, snapshot.day, snapshot.time);
         sound.warm();
         // The worker never owns the session, a JNI ref or a swapchain image.
         // Cancelling a selection discards even a late result without a join.
@@ -80,24 +73,7 @@ class AndroidGarden {
     }
     void prepare(SDL_GPUCommandBuffer *cmd, AndroidCampaign &world, const WildMenu &menu, int w, int h, float dt) {
         sound.poll();
-        // Use the short side for touch sizing in both orientations. Finger
-        // coordinates are normalized, mouse coordinates use the same canvas as the UI.
-        space.resize(std::max(w, h), std::min(w, h), true);
-        if (h > w) std::swap(space.width, space.height);
-        garden.resize(space.width, space.height);
-        if (presented) elapsed += dt;
-        // Count only visible time. A slow load already gives the player time
-        // to sow, so it needs no further delay when the world becomes ready.
-        if (ready && !garden.interacting() &&
-            (garden.proceed || (elapsed >= 1.6f && elapsed - lastPlant >= 1.f)))
-            finishing = true;
-        garden.update(dt, ready ? .99f : std::min(.82f, .15f + elapsed * .25f), finishing);
-        if (garden.mature())
-            transition = std::min(1.f, transition + dt / (menu.reduced ? .12f : .45f));
-        auto frame = garden.frame();
-        frame.biome = menu.biome;
-        frame.night = night;
-        frame.transition = transition;
+        const auto frame = advance(w, h, dt, menu.reduced, menu.biome, true);
         if (!renderer->prepare(cmd, frame, w, h)) throw std::runtime_error(renderer->error);
         world.ui.begin();
         if (transition < .35f) {

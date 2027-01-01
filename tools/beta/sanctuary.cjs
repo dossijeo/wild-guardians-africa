@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '../..');
 const pub = path.join(root, 'public');
 const json = name => JSON.parse(fs.readFileSync(path.join(pub, name)));
 
-async function pack(dest, placed) {
+async function pack(dest, placed, runtime) {
   const files = new Set();
   function write(name, bytes) {
     name = name.replace(/^\//, '');
@@ -19,11 +19,30 @@ async function pack(dest, placed) {
   const copy = name => write(name, fs.readFileSync(path.join(pub,name)));
   // The garden is interactive before the rest of the placement pages arrive.
   const source = require('../../native/wild-runtime/webgpu/wgl.cjs').openPack(placed);
-  const maize = source.entries.filter(e=>/^crop:maiz:[1-5]$/.test(e.name));
-  if (maize.length !== 5) throw Error('Missing maize models');
-  write('garden.bin',require('node:zlib').deflateSync(source.subset(maize)));
-  const soil = json('content/ground-materials.json').canyons.base;
-  write('soil.webp',await require('sharp')(path.join(pub,soil)).resize(1024,1024).webp({quality:90}).toBuffer());
+  const maize = Array.from({length:5}, (_,i)=>source.entries.find(e=>e.name==='crop:maiz:'+(i+1)));
+  if (maize.some(e=>!e || e.texture!==maize[0].texture)) throw Error('Invalid maize models');
+  const loading=name=>fs.readFileSync(path.join(runtime,'loading',name));
+  const shaders={};
+  for (const id of ['screenVS','skyPS','groundVS','groundPS','plantVS','bridgeVS','plantPS','sparkleVS','sparklePS'])
+    shaders[id]=fs.readFileSync(path.resolve(path.dirname(placed),'../shaders/generated/loading-'+id+'.wgsl'),'utf8');
+  const models=source.subset(maize);
+  const morph=loading('maize-morph.wgm');
+  if (morph.readUInt32LE(16)!==morph.length) throw Error('Invalid garden transitions');
+  write('garden.bin',require('node:zlib').deflateSync(Buffer.concat([models,morph,Buffer.from(JSON.stringify(shaders))])));
+  for(const name of ['amb_birds','amb_night','farm_crop_interact']) write(name+'.opus',loading(name+'.opus'));
+  const {sources,loadingArt}=require('../../native/wild-runtime/convert-ui.cjs');
+  const sharp=require('sharp');
+  const art=sources(root);
+  for(const {id,file} of art.library){
+    write('shelf-'+id+'.webp',await sharp(file).resize(480,240,{fit:'cover'}).webp({quality:90}).toBuffer());
+  }
+  await loadingArt(art,sharp,async(id,png)=>{
+    write(id+'.webp',await sharp(png).webp({lossless:true}).toBuffer());
+  });
+  for(const [name,height] of [['soil',1024],['mesa',400]]) {
+    const raw={width:1024,height,channels:4};
+    write(name+'.webp',await sharp(loading(name+'.rgba'),{raw}).webp({lossless:true}).toBuffer());
+  }
   const menu = json('content/menu.json');
   copy(menu.logo);
   copy(menu.music);

@@ -1,6 +1,7 @@
 import {mountWildUI} from '../../src/ui/wild-ui/index.js';
 import {setLanguage,getLanguage} from '../../public/i18n/runtime.js';
 export {garden} from './garden.mjs';
+import {browserMenu} from './browser-menu.mjs';
 import {cropPages} from './lab-pages.mjs';
 
 function assetUrl(src) {
@@ -10,7 +11,8 @@ function assetUrl(src) {
 }
 assetUrl.cropPages=cropPages;
 
-export async function sanctuary({signal,store,english,settings,fields,save,ready}) {
+export async function sanctuary({module,signal,store,english,settings,fields,save,ready}) {
+  assetUrl.labGrowth=module._wildLabGrowth;
   const host=document.createElement('div'), life=new AbortController();
   host.style.cssText='position:fixed;inset:0;background:#20130e';
   const cancel=()=>life.abort();
@@ -28,6 +30,7 @@ export async function sanctuary({signal,store,english,settings,fields,save,ready
     document.body.append(host);
     ui=await mountWildUI({host,assetUrl,settings,signal:life.signal,selector:{biomes:[],cultures:[]},
       actions:{
+        menu: options=>browserMenu(module,options),
         route, fields, settings(next){ Object.assign(settings,next);persist(); },
         list:async()=> (await store.list()).map(s=>({unlockedCinematicAct: Math.min(10,Math.floor(s.nights/10))})),
         manifest:async()=>({acts:WG_ACTS}),

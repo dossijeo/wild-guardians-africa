@@ -1,3 +1,4 @@
+#include "lab-growth.h"
 #include "world-mesh-pack.h"
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -159,7 +160,7 @@ struct WildLabs::Impl {
     void layout(int w, int h);
     void activate(const std::string &id);
     void drawMesh(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, const Matrix &, const Mesh &, Vec3, float,
-                  float, float angle = 0);
+                  float, float angle = 0, float cropTag = 0);
     void tapGround(float x, float y, bool drawStroke = false);
     void appendStroke(float x, float z);
     void wallHistory() {
@@ -204,9 +205,6 @@ bool WildLabs::Impl::load() {
         wild::wgl::MeshSpan row;
         if (!table.mesh(data.data(), i, row) || !row.validIndices(data.data()))
             return SDL_SetError("Malla WGL inválida");
-        // Campaign morphs follow the 68 originals and use a different vertex
-        // decoder. The gallery only draws the original stage meshes.
-        if (i >= 68) continue;
         Mesh m;
         m.name = row.name;
         if (!byName.emplace(m.name, meshes.size()).second) return SDL_SetError("Malla WGL duplicada");
@@ -682,8 +680,8 @@ void WildLabs::Impl::advance(float delta) {
     if (playing) {
         clock += delta;
         if (kind == "crops") {
-            static constexpr float seconds[] = {90, 120, 80, 150, 85, 70, 130, 100};
-            static constexpr float speeds[] = {1, 2, 5, 10, 25};
+            using wild::lab::seconds;
+            using wild::lab::speeds;
             for (auto &plant : plants)
                 plant.growth = std::min(1.f, plant.growth + delta * speeds[speed] / seconds[plant.crop]);
             if (selectedPlant >= 0)
@@ -756,7 +754,7 @@ void WildLabs::Impl::layout(int w, int h) {
                 ? (plants.empty() ? (english ? "Samples" : "Muestra") : (english ? "Clear" : "Vaciar"))
                 : (english ? "Reset" : "Reiniciar"),
             1, 1);
-    static const int speeds[] = {1, 2, 5, 10, 25};
+    using wild::lab::speeds;
     add("effects",
         kind == "crops" ? ""
         : kind == "walls"
@@ -1322,7 +1320,7 @@ void WildLabs::event(const SDL_Event &ev) {
 }
 
 void WildLabs::Impl::drawMesh(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, const Matrix &vp,
-                              const Mesh &m, Vec3 at, float desired, float deform, float angle) {
+                              const Mesh &m, Vec3 at, float desired, float deform, float angle, float cropTag) {
     const float dx = m.bounds[3] - m.bounds[0], dy = m.bounds[4] - m.bounds[1],
                 dz = m.bounds[5] - m.bounds[2];
     const float extent = std::max(.001f, std::max(dy, std::max(dx, dz)));
@@ -1338,6 +1336,7 @@ void WildLabs::Impl::drawMesh(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass
     u.translation[0] = at.x;
     u.translation[1] = at.y;
     u.translation[2] = at.z;
+    u.translation[3] = cropTag;
     u.options[0] = deform;
     u.options[1] = clock;
     u.options[2] = float(height) / width;
@@ -1487,13 +1486,22 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
     const auto &m = p.meshes[it->second];
     if (p.kind == "crops") {
         for (const auto &plant : p.plants) {
-            const int stage = cropStage(plant.growth);
-            const std::string name =
-                std::string("crop:") + crops[plant.crop].id + ":" + std::to_string(stage + 1);
-            auto found = p.byName.find(name);
-            if (found != p.byName.end())
-                p.drawMesh(cmd, pass, vp, p.meshes[found->second], plant.position, .85f + .35f * plant.growth,
-                           0);
+            const auto pose = wild::lab::pose(plant.crop, plant.growth);
+            const auto prefix = std::string("crop:") + crops[plant.crop].id + ":";
+            auto found = p.byName.find(prefix + (pose.bridge ? "b" : "") + std::to_string(pose.stage));
+            float tag = wild::render::cropTag(pose.key);
+            if (found == p.byName.end() && pose.bridge) {
+                // Older 68-mesh libraries have only the five original stages.
+                found = p.byName.find(prefix + std::to_string(cropStage(plant.growth) + 1));
+                tag = 0;
+            }
+            const auto mature = p.byName.find(prefix + "5");
+            if (found != p.byName.end() && mature != p.byName.end()) {
+                // One reference extent keeps roots stationary across all stages.
+                auto mesh = p.meshes[found->second];
+                std::copy_n(std::begin(p.meshes[mature->second].bounds), 6, std::begin(mesh.bounds));
+                p.drawMesh(cmd, pass, vp, mesh, plant.position, 1.20f, 0, 0, tag);
+            }
         }
     } else if (p.kind == "walls") {
         static const char *suffix[] = {"intacto", "puerta", "danado", "destruido"};

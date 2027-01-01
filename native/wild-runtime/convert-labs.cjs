@@ -196,8 +196,8 @@ async function main(){
  const bridges=require('./crop-bridges.cjs');
  const balance=JSON.parse(fs.readFileSync(path.join(root,'content/balance/balance_confirmado.json'),'utf8'));
  const dimensions=bridges.dimensions(cg.doc,balance.crops);
- if(!fs.readFileSync(path.join(__dirname,'shaders/world.hlsl'),'utf8').replaceAll('\r','').includes(dimensions))
-   throw Error('Update cropStages in world.hlsl with crop-bridges.cjs dimensions');
+ if(!fs.readFileSync(path.join(__dirname,'shaders/crop-pose.hlsli'),'utf8').replaceAll('\r','').includes(dimensions))
+   throw Error('Update cropStages in crop-pose.hlsli with crop-bridges.cjs dimensions');
  bridges.appendBridges(glb(catalogue.bakedAsset),meshes,append);
  // Header 24 bytes; each mesh 96 bytes, each texture 16 bytes, LE offsets absolute.
  const header=Buffer.alloc(24+meshes.length*96+textures.length*16);header.write('WGL1');header.writeUInt32LE(1,4);header.writeUInt32LE(meshes.length,8);header.writeUInt32LE(textures.length,12);

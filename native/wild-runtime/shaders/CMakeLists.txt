@@ -46,6 +46,17 @@ file(MAKE_DIRECTORY "${art}")
 
 function(wild_module module source)
   set(input "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
+  # FXC and shadercross cannot always resolve includes. Inline the same
+  # decoder for every target, including the offline WebGPU compiler.
+  if(module STREQUAL "world" OR module STREQUAL "labs")
+    set(crop "${CMAKE_CURRENT_SOURCE_DIR}/crop-pose.hlsli")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}" "${crop}")
+    file(READ "${crop}" shared_pose)
+    file(READ "${input}" program)
+    string(REPLACE "#include \"crop-pose.hlsli\"" "${shared_pose}" program "${program}")
+    set(input "${art}/${source}")
+    file(CONFIGURE OUTPUT "${input}" CONTENT "${program}" @ONLY)
+  endif()
   set(products)
   cmake_parse_arguments(ENT "" "" "VS;PS;CS" ${ARGN})
   foreach(entry IN LISTS ENT_VS ENT_PS ENT_CS)

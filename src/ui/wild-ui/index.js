@@ -206,7 +206,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   renderer.shadowMap.enabled=true;
   signal.throwIfAborted();
   listen(signal,'abort',dispose);
-  menu=createMenu({selector,storage,settings,language,refresh,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  menu=(actions.menu??createMenu)({selector,storage,settings,language,refresh,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
    actions:{...actions,open:external,music(value){musicOn=value;audio();},
     license(id){window.open(new URL('./licenses/'+id+'.txt',location.href),'_blank','noopener');}}});
   const fonts=Promise.allSettled([document.fonts.load('30px "Ga Maamli"'),document.fonts.load('700 23px Banga')]);

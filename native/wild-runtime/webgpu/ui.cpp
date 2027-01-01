@@ -672,6 +672,7 @@ size_t slotBytes = 0;
 } // namespace
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE unsigned wildSowingTimeout() { return WorldControls::sowingTimeoutMs; }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     upload.reset();
     bytes = 0;

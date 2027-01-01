@@ -17,6 +17,48 @@ struct WildSlot {
 
 struct WildMenu {
     friend struct MenuInspection;
+    friend struct WildWebMenu;
+    bool browserOptions = false;
+    std::string pageTitle() const {
+        std::string title;
+        if (screen == "continue")
+            title = tr("Continuar", "Continue");
+        else if (screen == "biome")
+            title = tr("Elige tu bioma", "Choose your biome");
+        else if (screen == "culture")
+            title = tr("Elige tu cultura", "Choose your culture");
+        else if (screen == "summary")
+            title = tr("Tu elección", "Your selection");
+        else if (screen == "options")
+            title = tr("Opciones", "Options");
+        else if (screen == "credits")
+            title = tr("Créditos y licencias", "Credits and licenses");
+        else if (screen == "library")
+            title = tr("Biblioteca", "Library");
+        else if (screen == "library-biome")
+            title = tr("Biomas", "Biomes");
+        else if (screen == "library-culture")
+            title = tr("Culturas", "Cultures");
+        else if (screen == "help")
+            title = tr("Ayuda", "Help");
+        else if (screen == "exit")
+            title = tr("Salir", "Exit");
+        if (screen == "micro")
+            title = tr("Microeventos", "Field events");
+        else if (screen == "light")
+            title = tr("Luz del santuario", "Sanctuary lighting");
+        else if (screen == "preview")
+            title = previewScreen == "biome" ? biomeName(biome) : cultureName(culture);
+        else if (screen == "delete")
+            title = tr("Eliminar partida", "Delete save");
+        else if (screen == "cinema")
+            title = tr("Cinemáticas", "Cinematics");
+        else if (screen == "error")
+            title = tr("Error", "Error");
+        else if (screen == "busy")
+            title = tr("Preparando", "Preparing");
+        return title;
+    }
     int fieldRate = 2;
     bool fieldHold = false;
     bool supportsReducedResolution = false, reducedResolution = false;
@@ -213,43 +255,7 @@ struct WildMenu {
                     ph = panelHeight(h, margin), px = (w - pw) * .5f, py = (h - ph) * .5f;
         ui.sprite("panel", px, py, pw, ph);
         const float scale = std::min(1.f, std::max(.84f, h / 700.f));
-        std::string title;
-        if (screen == "continue")
-            title = tr("Continuar", "Continue");
-        else if (screen == "biome")
-            title = tr("Elige tu bioma", "Choose your biome");
-        else if (screen == "culture")
-            title = tr("Elige tu cultura", "Choose your culture");
-        else if (screen == "summary")
-            title = tr("Tu elección", "Your selection");
-        else if (screen == "options")
-            title = tr("Opciones", "Options");
-        else if (screen == "credits")
-            title = tr("Créditos y licencias", "Credits and licenses");
-        else if (screen == "library")
-            title = tr("Biblioteca", "Library");
-        else if (screen == "library-biome")
-            title = tr("Biomas", "Biomes");
-        else if (screen == "library-culture")
-            title = tr("Culturas", "Cultures");
-        else if (screen == "help")
-            title = tr("Ayuda", "Help");
-        else if (screen == "exit")
-            title = tr("Salir", "Exit");
-        if (screen == "micro")
-            title = tr("Microeventos", "Field events");
-        else if (screen == "light")
-            title = tr("Luz del santuario", "Sanctuary lighting");
-        else if (screen == "preview")
-            title = previewScreen == "biome" ? biomeName(biome) : cultureName(culture);
-        else if (screen == "delete")
-            title = tr("Eliminar partida", "Delete save");
-        else if (screen == "cinema")
-            title = tr("Cinemáticas", "Cinematics");
-        else if (screen == "error")
-            title = tr("Error", "Error");
-        else if (screen == "busy")
-            title = tr("Preparando", "Preparing");
+        const auto title = pageTitle();
         // Leave the zoom hit area and a matching left margin clear on portrait screens.
         const bool selectable = screen == "biome" || screen == "culture";
         const float titleWidth = selectable ? std::max(1.f, std::min(pw * .88f, 780.f) -
@@ -651,20 +657,26 @@ struct WildMenu {
         } else if (screen == "options" || screen == "light" || screen == "micro") {
             const bool light = screen == "light";
             const bool micro = screen == "micro";
-            const int count = micro ? 2 : light ? 7 : 8, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
+            const int count = micro ? 2 : light ? 7 : browserOptions ? 6 : 8, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
             const float areaW = std::min(pw * .88f, 580.f), areaH = ph * .58f, x = cx - areaW * .5f,
                         y = py + ph * .22f;
             const float cw = (areaW - gap * (cols - 1)) / cols, rh = (areaH - gap * (rows - 1)) / rows;
             const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light", "micro"};
+            const char *browser[] = {"language", "voice", "micro", "density", "sound", "light"};
             const char *lnames[] = {"sun",     "glow",        "firePower", "fireflies",
                                     "reduced", "menuQuality", "reset"};
             for (int i = 0; i < count; i++) {
-                std::string id = micro ? (i ? "fieldHold" : "fieldRate") : light ? lnames[i] : names[i], label;
+                std::string id = micro ? (i ? "fieldHold" : "fieldRate") : light ? lnames[i] : browserOptions ? browser[i] : names[i], label;
                 float xx = x + (i % cols) * (cw + gap), yy = y + (i / cols) * (rh + gap);
                 auto pct = [](float v) { return std::to_string(int(std::round(v * 100))) + " %"; };
                 if (id == "language")
                     label =
                         std::string(tr("Idioma", "Language")) + "  ·  " + (english ? "English" : "Español");
+                else if (id == "voice")
+                    label = std::string(tr("Sonidos", "Sounds")) + "  ·  " + (sfx > 0 ? tr("Sí","On") : tr("No","Off"));
+                else if (id == "density")
+                    label = std::string(tr("Resolución", "Resolution")) + "  ·  " +
+                            (resolution ? tr("Ahorro","Low") : tr("Nativa","Native"));
                 else if (id == "sfx")
                     label = std::string(tr("Sonidos", "Sounds")) + "  ·  " + pct(sfx);
                 else if (id == "music")
@@ -1013,7 +1025,11 @@ struct WildMenu {
                      (id.find("-minus") != std::string::npos || id.find("-plus") != std::string::npos)) {
                 const auto cut = id.rfind('-');
                 adjust(id.substr(0, cut), id.substr(cut) == "-minus" ? -.1f : .1f);
-            } else if (id == "quality")
+            } else if (browserOptions && id == "density")
+                resolution = !resolution;
+            else if (browserOptions && id == "voice")
+                sfx = sfx > 0 ? 0.f : 1.f;
+            else if (id == "quality")
                 quality = (quality + 1) % 4;
             else if (id == "resolution" && supportsReducedResolution)
                 reducedResolution = !reducedResolution;

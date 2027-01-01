@@ -35,7 +35,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   }
   function armTimer() {
     stopTimer();
-    sowTimer = setTimeout(finishSowing, 10000);
+    sowTimer = setTimeout(finishSowing, host.sowingTimeout ?? 10000);
   }
   function pick(id) {
     if (!choosing || (id !== 81 && !(id >= 40 && id < 48))) return;

@@ -1,7 +1,7 @@
 #pragma once
 #include "campaign-loader.h"
 #include "opening-player.h"
-#include "loading-garden.h"
+#include "garden-playback.h"
 #include "loading-renderer.h"
 #include "loading-sound.h"
 #include <algorithm>
@@ -24,10 +24,7 @@ class LoadingScreen {
     float gain = 1;
     bool reduced = false, presented = false, ready = false;
     static float nightLevel(const Campaign &state) {
-        const double t = state.time;
-        const double value = t >= 300        ? 1 - std::exp(-(t - 300) * 2.4)
-                             : state.day > 1 ? std::exp(-t * 2.4)
-                                             : 0;
+        const double value = wild::engine::gardenNight(state.day, state.time);
         return value < .0001 ? 0.f : value > .9999 ? 1.f : float(value);
     }
 

@@ -326,7 +326,7 @@ class LoadingGarden {
         f.reduced = reduced;
         return f;
     }
-    void draw(WildUI &ui, float night) const {
+    template<class UI> void draw(UI &ui, float night) const {
         (void)night;
         bool shortView = height < 480, portrait = height >= width;
         float w = std::min({760.f, float(width - 20), portrait ? float(width) : std::max(374.f, width * .55f),

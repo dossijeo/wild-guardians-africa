@@ -213,12 +213,13 @@ class WorldControls {
     std::string guideTool() const { return tool == 1 ? "center" : tool == 2 ? "plant" : ""; }
     // Measure real inactivity after a confirmed planting, independently of
     // simulation speed. A rejected pick does not restart this interval.
+    static constexpr Uint64 sowingTimeoutMs = 10000;
     Uint64 lastSowing = 0;
     bool finishSowing(Uint64 now) {
         if (!lastSowing || live.busy || modal() || live.paused ||
             mouse || touchCount() || livePointer || groundGesture || !action.empty())
             return false;
-        if (tool && (tool != 2 || now < lastSowing || now - lastSowing < 10000)) return false;
+        if (tool && (tool != 2 || now < lastSowing || now - lastSowing < sowingTimeoutMs)) return false;
         if (tool == 2) choose(19);
         lastSowing = 0;
         if (!live.initialPreparation) return false;

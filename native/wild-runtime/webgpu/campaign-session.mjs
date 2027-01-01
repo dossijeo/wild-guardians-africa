@@ -25,6 +25,7 @@ export function campaignSession({
   onSaveError = console.error,
   back,
   onState,
+  onGardenTime,
   enterWorld,
   beforeResume,
   firstSubmitted,
@@ -144,6 +145,7 @@ export function campaignSession({
   }
   function attachInput() {
     controls = tutorialInput(canvas, hud, guide, playback, {
+      sowingTimeout: module._wildSowingTimeout?.(),
       save: save || store ? saveCopy : undefined,
       back() {
         close();
@@ -209,6 +211,7 @@ export function campaignSession({
     const packet = await pending;
     checkOpen();
     let first = visibleLesson(packet.state);
+    onGardenTime?.({day:first.day,time:first.time});
     command = {action: 'start'};
     binary = packet.binary.length ? packet.binary : undefined;
     if (first.note) throw Error(first.note);
