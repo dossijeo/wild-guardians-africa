@@ -93,12 +93,13 @@ class Director {
         const bool attempted=touched==t.at("id") || claim;
         const char *reason=forced;
         Json *target=nullptr;
-        if (!reason) {
-            if (interrupted(game) || blocked || !bound) reason="interrupted";
-            else if (!(target=anchor(game,d,t.at("targetId")))) reason="target";
-            else if (const auto *why=unavailable(game,m,d.effect,*target,bool(notify),m.value("waterIndex",-1)))
-                reason=why;
-            else if (!shown(t.at("targetId"))) reason="target";
+        // Visibility controls admission and input, never the deadline. Do not
+        // discard a ticket on an empty observation, a camera pan or a menu.
+        if (!reason && claim) {
+            if (!visibleTicket(game)) return false;
+            target=anchor(game,d,t.at("targetId"));
+            if (!target) reason="target";
+            else reason=unavailable(game,m,d.effect,*target,bool(notify),m.value("waterIndex",-1));
         }
         if (!reason && !claim && !expired) return true;
         const bool success=!reason && claim;
@@ -207,17 +208,16 @@ class Director {
         auto &m=state(game);
         m["economy"]=bound;
         m["losses"]=false;
-        if (m.contains("ticket") && (!bound || (!frozen && !paused(game)))) resolve(game,false);
+        if (!bound && m.contains("ticket")) resolve(game,false,"interrupted");
         return true;
     }
     void advance(Json &game,Tick consumed) {
         const auto done=std::exchange(completed,std::string{});
-        if (!bound) {
-            if (consumed && game.contains("wildMicro")) cancel(game.at("wildMicro"),spacing);
-            return;
-        }
-        if (frozen || paused(game)) return;
+        // Restoring an existing ticket waits for a real view. Explicitly
+        // switching events off is handled separately by command().
+        if (!bound || frozen || paused(game)) return;
         auto &m=state(game);
+        if (m.contains("ticket") && (blocked || interrupted(game))) return;
         const auto scaled=consumed*(10/speed)+m.at("tenths").get<int>();
         const Tick dt=scaled/10;
         m["tenths"]=scaled%10;
@@ -229,7 +229,7 @@ class Director {
             if (!done.empty() && m.at("ticket").at("id")==done) { resolve(game,true);return; }
             auto &t=m.at("ticket");
             reduce(t.at("remainingMicros"),dt);
-            resolve(game,false,nullptr,t.at("remainingMicros")==0);
+            if (t.at("remainingMicros")==0) resolve(game,false,nullptr,true);
             return;
         }
         if (!dt || !receipt.is_null()) return;
@@ -248,10 +248,7 @@ class Director {
         if (!game.contains("wildMicro")) return;
         auto &m=state(game);
         if (coreAction) { m["idle"]=0; stable=0; }
-        if (m.contains("ticket")) {
-            if (interrupted(game) || coreAction) resolve(game,false,"interrupted");
-            else if (bound && !paused(game) && !frozen) resolve(game,false);
-        }
+        // Core actions delay new invitations but keep a previously issued one.
     }
 };
 } // namespace wild::campaign::micro

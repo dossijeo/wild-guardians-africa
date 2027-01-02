@@ -62,8 +62,15 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     hidden["visible"]=Json::array();
     auto unseen=run.send({{"action","advance"},{"seconds",.25},{"microView",hidden}});
     require(!unseen.contains("microevent") && !unseen.at("defense").contains("microevent") &&
-            unseen.at("microReceipt").at("result")=="cancelled" &&
-            coins(run.save().at("ledger"))==balance,"Hidden ticket still displayed");
+            !unseen.contains("microReceipt") && run.save().at("wildMicro").at("ticket").at("id")==id &&
+            coins(run.save().at("ledger"))==balance,"Hidden ticket was displayed or cancelled");
+    hidden["moving"]=true;
+    hidden["completed"]=id;
+    const auto pan=run.send({{"action","advance"},{"seconds",.25},{"microView",hidden}});
+    require(!pan.contains("microReceipt") && pan.at("money")==balance,"Offscreen claim accepted");
+    const auto back=run.send({{"action","advance"},{"seconds",.25},{"microView",observation}});
+    require(back.at("microevent").at("id")==id && back.at("microevent").at("remainingMicros")==11900000,
+            "Pan restarted the offer or changed its natural deadline");
     run.start(active);
     auto gesture=touch;
     gesture["completed"]=id;
@@ -107,8 +114,8 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     require(timeout.at("microReceipt").at("result")=="expired" &&
         !timeout.contains("microevent") && run.send(hit).at("note")=="rejected","Late completion");
     run.start(last);
-    require(!advance(1).contains("microevent") && !run.save().at("wildMicro").contains("ticket"),
-            "Unsupported display retained a stale ticket");
+    require(!advance(1).contains("microevent") && run.save().at("wildMicro").at("ticket").at("remainingMicros")==1,
+            "An absent first view consumed the offer");
     run.start(last);view["blocked"]=true;
     require(!run.send(view).contains("microevent") && !run.save().at("plants").front().contains("microLoss"),
             "Blocked display penalized");

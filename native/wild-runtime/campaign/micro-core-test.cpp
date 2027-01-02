@@ -224,7 +224,29 @@ void countersAndClock() {
     m["rewards"]=3;m["growth"]=2;m["watering"]=1;
     check(!available(m,Effect::coin) && !available(m,Effect::awakening),"six total");
     income(g,250);g["day"]=2;dawn(g);
-    check(used(m)==0 && cap(m,true)==2 && !m.contains("ticket"),"dawn quota");
+    check(used(m)==0 && cap(m,true)==2 && m.contains("ticket"),"dawn quota and unfinished offer");
+    auto nextDay=saveRead(g);
+    check(finish(nextDay).at("result")=="success","offer lost at dawn");
+    for (const auto &def:catalogue) {
+        auto slot=scenario(def);
+        Director owner;
+        const auto key=state(slot).at("ticket").at("id");
+        auto camera=view(slot);
+        camera["visible"]=Json::array();
+        camera["moving"]=true;
+        owner.observe(slot,camera);
+        owner.advance(slot,100000);
+        owner.reconcile(slot,true);
+        const auto ticket=state(slot).at("ticket");
+        camera["blocked"]=true;
+        owner.observe(slot,camera);
+        owner.advance(slot,second);
+        check(!owner.visibleTicket(slot) && ticket==state(slot).at("ticket"),"modal dropped offer");
+        owner.observe(slot,view(slot,true));
+        owner.advance(slot,100000);
+        const auto receipt=response(owner).at("microReceipt");
+        check(receipt.at("ticket")==key && receipt.at("result")=="success","pan interrupted gesture");
+    }
     auto original=scenario(*find("seeds"),0);
     auto pausedGame=original;
     Director d;

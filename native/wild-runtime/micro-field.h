@@ -158,7 +158,8 @@ class Field {
         card.resize(float(width),float(height));
         scratch.clear();reduced=reducedMotion;located=false;
         const bool active=!paused && !suspended && !changed && frequency!="off";
-        if(active && (!plants.empty() || !walls.empty() || anchored)){
+        const bool tracking=live() && !paused && !suspended && frequency!="off";
+        if((active||tracking) && (!plants.empty() || !walls.empty() || anchored)){
             WorldScene scene{};
             float vp[16];
             if(worldView(cam.x,cam.y,cam.z,cam.yaw,cam.pitch,cam.distance,width,height,scene,vp)){
@@ -175,24 +176,29 @@ class Field {
                     }
                     return true;
                 };
+                bool present=false;
                 for(const auto *rows:{&plants,&walls})for(const auto &row:*rows){
                     const bool current=!ticket.empty()&&row.id==target;
-                    if((!row.eligible&&!current) || (!current&&scratch.size()>=256))continue;
-                    if(!project(row.x,row.y+.85f,row.z,current&&(!live()||(published&&row.eligible))))continue;
-                    if(!row.eligible)continue;
+                    if(current)present=true;
+                    if(!current && (!active || !row.eligible || scratch.size()>=256))continue;
+                    if(!project(row.x,row.y+.85f,row.z,current&&(!live()||published)))continue;
+                    if(!row.eligible && !(current&&live()))continue;
                     if(scratch.size()<256)scratch.push_back(row.id);
                     else if(current)scratch.back()=row.id;
                 }
                 // A serving worker, a harvest or removal may already have
                 // consumed the anchor. Retain its world position for the notice.
-                if(!live()&&!located&&anchored)project(wx,wy,wz,true);
+                if(!present && anchored && project(wx,wy,wz,!live()||published) && live()) {
+                    if(scratch.size()<256)scratch.push_back(target);
+                    else scratch.back()=target;
+                }
             }
         }
-        if(!located || !live()) {
+        if(!located || !live() || changed) {
             gesture.cancel();keyboard=touching=false;
             if(!active)card.promptCancel();
         }
-        if(phase==CardPhase::Offer && located)gesture.update(dt,reduced);
+        if(phase==CardPhase::Offer && located && active)gesture.update(dt,reduced);
         auto completion=phase==CardPhase::Offer&&located ? gesture.takeCompletion():std::string{};
         if(!completion.empty()){change(CardPhase::Pending);keyboard=false;}
         const bool contact=std::exchange(touching,false)&&located;
@@ -206,13 +212,14 @@ class Field {
                 if(!live()&&age>=2 && !card.promptVisible() && active)clearEvent();
             }
         }
+        // Keep the exact visible observation that finished the gesture until
+        // the owner takes it, even if a camera frame intervenes.
+        if(pending && pending->contains("completed")){dirty=true;return;}
         if(!dirty&&!contact&&completion.empty()&&scratch==visible&&rate==speed&&
            moving==changed&&blocked==suspended&&paused==wasPaused)return;
         if(!dirty&&!speed&&scratch.empty()&&ticket.empty()&&!paused)return;
         speed=rate;moving=changed;blocked=suspended;wasPaused=paused;dirty=false;
         visible.swap(scratch);
-        if(completion.empty() && pending && !ticket.empty() && pending->value("completed","")==ticket)
-            completion=ticket;
         const bool prior=located&&pending&&!ticket.empty()&&pending->value("contact","")==ticket;
         pending=Json{{"speed",rate},{"moving",moving},{"blocked",blocked},{"visible",visible},
                      {"frequency",frequency},{"paused",paused}};
@@ -221,7 +228,7 @@ class Field {
     }
     std::optional<Json> observation(){return std::exchange(pending,std::nullopt);}
     bool holdMode()const{return hold;}
-    bool selectable()const{return located&&phase==CardPhase::Offer;}
+    bool selectable()const{return !moving&&located&&phase==CardPhase::Offer;}
     bool offering(const std::string &id) const { return selectable() && ticket == id; }
     bool hit(float u,float v)const{return card.promptHit(u,v)||(selectable()&&gesture.hit(u-x,v-y));}
     bool begin(float u,float v){

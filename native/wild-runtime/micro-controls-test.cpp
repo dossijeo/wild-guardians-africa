@@ -63,6 +63,11 @@ void pauseAndBlock(){
     s.f.read({{"fieldGestures",true}});
     s.step(2,true);
     s.f.read(s.d);s.step(.1f);
+    s.camera.yaw+=.15f;
+    s.step(.05f);
+    check(!s.f.selectable() && s.draw().sprites>0,"camera motion should track the active icon");
+    s.f.read({{"fieldGestures",true}});s.step(.1f,false,false,true);
+    s.f.read(s.d);s.step(.1f);
     check(std::abs(s.f.testProgress()-1.f/3)<1.e-5f&&s.f.confirm(true),"partial progress lost");
     s.rate=5;s.step(.79f);
     check(s.f.testPhase()==CardPhase::Offer,"accelerated");
@@ -88,6 +93,31 @@ void pauseAndBlock(){
     check(moving&&moving->at("moving")==true&&!s.f.selectable(),"camera motion");
     s.step(.04f);s.f.observation();s.f.settings("off",false,false);s.step(.04f);
     const auto off=s.f.observation();check(off&&off->at("frequency")=="off"&&!s.f.held()&&!s.f.selectable(),"off");
+}
+void offscreenResume(){
+    Fixture s;
+    s.open("after-pan","seeds",true);
+    check(s.f.confirm(true),"hold before pan");
+    s.step(.4f);s.f.observation();
+    const float progress=s.f.testProgress();
+    s.camera.x=80;s.step(.1f);
+    const auto away=s.f.observation();
+    check(away && away->at("visible").empty()&&!s.f.selectable(),"distant offer stole camera input");
+    Json omitted={{"fieldGestures",true}};
+    s.f.read(omitted);s.step(.1f);s.f.observation();
+    s.camera.x=0;s.step(.1f);
+    const auto back=s.f.observation();
+    check(back && back->at("visible")==Json::array({"plant-1"}),"target not reported on return");
+    s.f.read(s.d);s.step(.1f);s.f.observation();
+    check(s.f.testProgress()==progress&&progress>0&&s.f.confirm(true),"progress lost outside view");
+    for(int i=0;i<9;i++)s.step(.1f);
+    s.camera.x=80;s.step(.1f);
+    const auto completed=s.f.observation();
+    check(completed&&completed->at("completed")=="after-pan"&&completed->at("visible").size()==1,
+          "camera replaced pending completion");
+    s.step(.1f);
+    const auto next=s.f.observation();
+    check(next&&next->at("visible").empty()&&!next->contains("completed"),"stale completion replay");
 }
 void nearFooter(){
     // Mapungubwe, crop near the lower edge at the initial orbit.
@@ -227,7 +257,7 @@ void responses(){
 }
 }
 int main()try{
-    pauseAndBlock();responses();nearFooter();
+    pauseAndBlock();offscreenResume();responses();nearFooter();
     std::cout<<"field: 40 hold receipts and expiries, pause, camera, occlusion, prompts, rejection paths passed\n";
     return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}

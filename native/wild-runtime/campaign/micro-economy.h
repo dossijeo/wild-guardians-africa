@@ -82,7 +82,9 @@ inline void dawn(Json &game) {
     auto &m=state(game);
     if (m.at("ignored")>=2) m["remaining"]=m.at("remaining").get<Tick>()/2;
     counters(m);
-    cancel(m);
+    // Daily balances roll over independently of the current interaction.
+    if (m.contains("ticket") && !m.at("ticket").contains("issuedDay"))
+        m["ticket"]["issuedDay"]=m.at("day");
     m["day"]=game.at("day");
     m["previousIncome"]=m.at("income");
     for (auto k:{"income","rewards","reserved","settled"}) m[k]=0;

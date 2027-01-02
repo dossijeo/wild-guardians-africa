@@ -16,14 +16,14 @@ inline std::string compact(std::uint64_t number) {
 }
 // The save operation allocates a new slotId each time. Bind the campaign
 // namespace once, and retain it across all further saves of this farm.
-inline std::string ticketId(const Json &m,std::string_view type,std::string_view target) {
+inline std::string ticketId(const Json &m,std::string_view type,std::string_view target,int issuedDay=0) {
     std::uint64_t hash=14695981039346656037ull;
     const auto mix=[&](std::string_view s) {
         for (unsigned char c:s) hash=(hash^c)*1099511628211ull;
         hash=(hash^255)*1099511628211ull;
     };
     mix(m.at("scope").get_ref<const std::string &>());
-    mix(m.at("day").dump());mix(type);mix(target);
+    mix(issuedDay ? std::to_string(issuedDay) : m.at("day").dump());mix(type);mix(target);
     return "micro:"+compact(m.at("serial").get<std::uint64_t>())+":"+compact(hash);
 }
 inline std::string scopeOf(const Json &game) {
@@ -134,7 +134,10 @@ inline void checkCheckpoint(Json &game) {
             t.at("intro").is_boolean() && t.at("status")=="active" && t.at("targetId").is_string());
     const auto &id=t.at("id").get_ref<const std::string &>();
     if (m.contains("legacyTicket")) require(m.at("legacyTicket")==true && d->id=="seeds" && id=="micro:"+m.at("serial").dump());
-    else require(id==ticketId(m,d->id,t.at("targetId").get_ref<const std::string &>()));
+    else {
+        if (t.contains("issuedDay")) bounded(t.at("issuedDay"),m.at("day").get<int>(),1);
+        require(id==ticketId(m,d->id,t.at("targetId").get_ref<const std::string &>(),t.value("issuedDay",0)));
+    }
     require(!game.at("ledger").at("entries").contains(id));
     require(t.at("durationMicros")==d->duration*second || t.at("durationMicros")== (d->duration+3)*second);
     bounded(t.at("remainingMicros"),t.at("durationMicros").get<Tick>(),1);
@@ -142,6 +145,6 @@ inline void checkCheckpoint(Json &game) {
     else require(!m.contains("waterIndex"));
     // The pending ticket remains hidden until a fresh visual observation.
     t["intro"]=false;
-    if (interrupted(game) || !anchor(game,*d,t.at("targetId"))) cancel(m);
+    // A combat or hidden target can outlive a save. Only settlement checks the benefit.
 }
 } // namespace wild::campaign::micro
