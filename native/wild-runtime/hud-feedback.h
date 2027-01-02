@@ -1,5 +1,6 @@
 #pragma once
 #include "hud-header.h"
+#include "hud-atmosphere.h"
 #include "spell-overlay.h"
 #include "world-camera.h"
 #include <json.hpp>
@@ -163,8 +164,21 @@ class HudFeedback {
             static const char *names[]={"","hud-nightfall","hud-dawn","hud-raid-edge",
                                         "hud-critical","hud-victory","hud-defeat"};
             const float p=float((time-start)/duration(active));
-            const float opacity=2*smooth(p/.15f)*(1-smooth((p-.6f)/.4f));
-            ui.sprite(names[int(active)],0,0,w,h,alpha(0xffffffff,opacity));
+            const float opacity=2*smooth(p/(reduced?.22f:.105f))*(1-smooth((p-.56f)/.44f));
+            const float zoom=reduced?1.f:1.04f+.025f*std::sin(p*3.14159265f);
+            const float shift=reduced?0.f:.008f*std::sin(p*2.4f);
+            ui.sprite(names[int(active)],w*(.5f-.5f*zoom+shift),h*(1-zoom)*.5f,w*zoom,h*zoom,
+                      alpha(0xffffffff,opacity));
+            if(!reduced && opacity>.001f){
+                hud::Atmosphere art(ui.vertices,ui.whiteVertex(),float(w),float(h),p,opacity);
+                switch(active){
+                    case Layer::nightfall: art.night();break;
+                    case Layer::dawn: case Layer::victory: art.gold(active==Layer::victory);break;
+                    case Layer::raid: case Layer::critical: art.danger(active==Layer::critical);break;
+                    case Layer::defeat: art.defeat();break;
+                    case Layer::none: break;
+                }
+            }
         }
         if (hidden) return;
         bool projected=false;

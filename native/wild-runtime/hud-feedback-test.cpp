@@ -7,6 +7,8 @@ using J=nlohmann::json;
 namespace {
 struct Camera { float x=0,y=0,z=0,yaw=0,pitch=.68f,distance=22; };
 struct Painter {
+    std::vector<UiVertex> vertices;
+    UiVertex whiteVertex() const { return {}; }
     std::string layer,labels;
     float size=0,x=0;
     void sprite(const std::string &id,float left,float,float w,float,uint32_t=0xffffffff) {
@@ -79,6 +81,18 @@ static void chain(int hz,int speed) {
 }
 
 int main() {
+    for(const char *event:{"nightfall","raid","critical","victory","defeat","dawn"}) {
+        wild::HudFeedback fx;
+        fx.accept({{event,1}},100);
+        frame(fx,100);
+        const auto p=frame(fx,800);
+        check(!p.layer.empty() && p.vertices.size()>500 && p.vertices.size()%3==0,event);
+        for(const auto &v:p.vertices)
+            check(std::isfinite(v.x)&&std::isfinite(v.y)&&v.a>=0&&v.a<=1,event);
+        const auto quiet=frame(fx,900,true);
+        check(!quiet.layer.empty() && quiet.vertices.empty(),"reduced motion");
+        check(frame(fx,4600).layer.empty(),"expired overlay");
+    }
     for (int hz:{30,60,120}) for (int speed:{1,5}) chain(hz,speed);
     wild::campaign::presentation::HudEvents source;
     J game={{"day",1},{"plants",J::array({{{"id","p"},{"x",0},{"z",0}}})}};

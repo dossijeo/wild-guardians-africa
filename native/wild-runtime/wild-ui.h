@@ -171,6 +171,11 @@ struct WildUI {
         }
         return data + static_cast<size_t>(offset);
     }
+    UiVertex whiteVertex() const {
+        const auto &e=entries.at("white");
+        const float u=(e.x+e.w*.5f)/width,v=(e.y+e.h*.5f)/height;
+        return {0,0,u,v,1,1,1,1,float(e.x)/width,float(e.y)/height,float(e.x+e.w)/width,float(e.y+e.h)/height};
+    }
     void begin() { vertices.clear(); }
     // Fade the complete composed UI, including panels, text and the veil.
     void fade(float opacity) {
