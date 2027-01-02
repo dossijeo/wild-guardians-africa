@@ -1830,7 +1830,15 @@ int main() {
         check(sample && sample->value("completed","")=="micro:5" && !sample->contains("contact") && !display.held(),
             "hold submits only the observed ticket");
         field.observeField(.1f,false);
-        check(!display.observation() && field.sessionHit(640,360)!=180,"no reissue on retained frame");
+        // A held completion keeps its original visibility until the owner
+        // takes it. The next frame synchronizes the view, never the gesture.
+        auto refreshed=display.observation();
+        if (sample) sample->erase("completed");
+        check(refreshed && refreshed==sample && !refreshed->contains("completed") &&
+              !refreshed->contains("contact") && field.sessionHit(640,360)!=180,
+              "only the current visibility may follow a retained completion");
+        field.observeField(.1f,false);
+        check(!display.observation(),"stationary field reissued the synchronized frame");
         message["microevent"]["id"]="micro:star";
         message["microevent"]["type"]="star";
         message["microevent"]["effect"]="D";
@@ -1882,12 +1890,15 @@ int main() {
         field.camera.yaw+=.15f;
         field.observeField(.05f,false);
         sample=display.observation();
-        check(sample && sample->at("moving")==true && sample->at("visible").empty(),"motion invalidates old target");
+        check(sample && sample->at("moving")==true && sample->at("visible")==Json::array({"ripe"}) &&
+              !display.selectable() && !sample->contains("contact") && !sample->contains("completed"),
+              "orbit tracks an active target without accepting accidental input");
         field.live.crops.clear();
         field.live.wood={{"wood",0,0,0,.6f,true}};
         field.observeField(.05f,false);
         sample=display.observation();
-        check(sample && sample->at("visible")==Json::array({"wood"}),"wood visible after motion");
+        check(sample && sample->at("moving")==false && sample->at("visible")==Json::array({"wood","ripe"}) &&
+              display.offering("micro:6"),"wood and the retained crop position must coexist after motion");
         field.live.crops={{"ripe",0,0,0,.6f,true}};
         field.fieldSettings(1,true);
         field.observeField(.05f,false);
