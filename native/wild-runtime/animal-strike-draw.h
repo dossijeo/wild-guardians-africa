@@ -62,9 +62,11 @@ void draw(const WorldEffect &e, const Terrain &terrain, std::vector<Vertex> &out
         const float b=art->x-.02f/e.radius, a=art->x-(e.chargeLength-.02f)/e.radius;
         const float w=halfWidth(e.chargeLength)/e.radius;
         quad({a,.024f,-w},{b,.024f,-w},{b,.024f,w},{a,.024f,w},warning,.085f,true);
-        line(a,-w,b,-w,.028f,.62f);
-        line(a,w,b,w,.028f,.62f);
-        line(b,-w,b,w,.025f,.60f);
+        // Thickness in metres, within the 2 cm end inset and the 2.5 cm
+        // bank guard regardless of the authored scale of this animal.
+        line(a,-w,b,-w,.048f/e.radius,.62f);
+        line(a,w,b,w,.048f/e.radius,.62f);
+        line(b,-w,b,w,.04f/e.radius,.60f);
         if (e.reducedMotion) return;
         const float x=a+(b-a)*progress;
         quad({a,.026f,-w},{x,.026f,-w},{x,.026f,w},{a,.026f,w},warning,.08f,true);
