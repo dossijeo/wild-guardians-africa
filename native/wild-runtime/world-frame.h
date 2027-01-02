@@ -66,6 +66,10 @@ struct WorldActor {
         std::int8_t farewell = 0; // side of the outgoing look, not an active conversation
         bool lowered = false;
     } step{};
+    struct Water {
+        float level=0, depth=0, wet=0, phase=0;
+        bool inlinePose=false, physical=false;
+    } water{};
     float sociability() const { return (temperament & 255) / 255.f; }
     float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }
     float energy() const { return ((temperament >> 16) & 255) / 255.f; }

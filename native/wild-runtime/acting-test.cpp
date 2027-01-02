@@ -17,6 +17,7 @@
 #include "worker-step.h"
 #include "worker-seed.h"
 #include "actor-composition.h"
+#include "actor-prepare.h"
 #include "world-effects.h"
 #include "older-lids.h"
 #include <chrono>
@@ -4499,6 +4500,72 @@ static void lashes(const fs::path &path) {
         check(chart.pixels[4*(156*512+col)+3]==0,"iris transferred");
     }
 }
+static void swimming(const fs::path &root) {
+    for(int id=0;id<9;++id){
+        const auto &rig=swim::rigs[id];
+        const std::string name(rig.model);
+        ActorPackage data;
+        ActorUpload source;
+        std::string error;
+        if(!readActorPackage(root/(name+".wga"),data,source,error))throw std::runtime_error(error);
+        actors::Preparation prepared;
+        prepared.prepare(name,data,source);
+        const auto bones=data.clips.front().bones.size();
+        check(name==actors::actorNames[id] && rig.count==bones && bones<=96,"swimming rig mismatch");
+        std::cerr<<"Swim "<<name;
+        for(auto clip:{"walk","run","carry"}) {
+            const bool box=std::string_view(clip)=="carry";
+            if(id>=4 && box)continue;
+            WorldActor a{"swimmer",name,clip,2,3,4,.63f,.2f,1,0,{}};
+            a.water.level=3.62f;
+            a.water.wet=1;
+            const auto renderAt=[&](float t,float depth){
+                a.water.phase=t;
+                a.time=.2f+t;
+                a.water.depth=depth;
+                auto row=a;
+                render::swimActor(0,id,a,row,data,prepared.poses,nullptr);
+                return row;
+            };
+            check(renderAt(.2f,0).bones.empty(),"Dry palette changed");
+            const auto first=renderAt(0,2);
+            check(first.water.inlinePose && render::validInlinePose(first,bones),"Invalid swim pose");
+            check(renderAt(0,2).bones==first.bones,"Swim drift while paused");
+            actors::Sample sample;
+            check(actors::sample(data,first,sample,&prepared.poses),"Bad swim sample");
+            int pieces=0;
+            for(const auto &mesh:data.meshes){
+                actors::Pose p{}; actors::Material m{};
+                if(!actors::uniforms(data,first,sample,mesh,p,m))continue;
+                if(!mesh.rigged)++pieces;
+                else check(m.pbr[3]==(id<4?1.25f:.25f),"Missing wet material");
+            }
+            check(pieces==(box?9:0),"Crate detached in water");
+            float peak=0,partial=0,low=10;
+            for(float ratio:{.70f,1.f}){
+                const float d=ratio*rig.depth;
+                auto previous=renderAt(0,d);
+                for(int f=1;f<=78;++f){
+                    auto frame=renderAt(f/60.f,d);
+                    check(render::validInlinePose(frame,bones),"Shore blend");
+                    for(size_t j=0;j<bones;++j){
+                        const auto &joint=rig.joints[j];
+                        const auto current=swim::point(frame.bones.data()+j*16,joint.pivot);
+                        const auto delta=current-swim::point(previous.bones.data()+j*16,joint.pivot);
+                        const auto distance=std::sqrt(delta.x*delta.x+delta.y*delta.y+delta.z*delta.z);
+                        auto &bound=ratio==1?peak:partial;
+                        bound=std::max(bound,distance);
+                        if(joint.channel==5 && ratio==1)low=std::min(low,current.y+frame.y-a.water.level);
+                    }
+                    previous=std::move(frame);
+                }
+            }
+            std::cerr<<" "<<clip<<" head="<<low<<" step="<<peak<<" shore="<<partial;
+            check(low>0 && peak<.30f && partial<.25f,"Submerged head or discontinuous stroke");
+        }
+        std::cerr<<"\n";
+    }
+}
 int main(int argc,char **argv) {
     try {
         {
@@ -4582,7 +4649,11 @@ int main(int argc,char **argv) {
         {
             // The first actor has no model. Sampling must still use publication
             // index 2, not its compacted position or the preceding inline pose.
-            struct Model { WorkerPoses poses; } model;
+            struct Model {
+                WorkerPoses poses;
+                ActorPackage asset;
+                const ActorPackage &swimAsset() const { return asset; }
+            } model;
             std::array<const Model *, std::size(actors::actorNames)> models{};
             models[actors::actorIndex("lion")] = &model;
             models[actors::actorIndex("youngFemale")] = &model;
@@ -4658,6 +4729,7 @@ int main(int argc,char **argv) {
             }
         }
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
+        swimming(fs::u8path(argv[3]).parent_path());
         guardianSockets(fs::u8path(argv[3]).parent_path() / "guardian.wga");
         followPalmTest();guardianTracksTest(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");

@@ -92,7 +92,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     if (entity.scale <= 0)
         return false;
     const bool live = entity.motionId || !entity.bones.empty();
-    const auto *clip = live ? &asset.clips.front() : actorClip(asset, entity.model, entity.clip);
+    const auto *clip = live && !(entity.water.inlinePose && personModel(entity.model)) ? &asset.clips.front() : actorClip(asset, entity.model, entity.clip);
     if (!clip || clip->frames < 2 || clip->times.size() != clip->frames || !clip->layers ||
         !std::isfinite(clip->duration) || clip->duration <= 0)
         return false;
@@ -236,7 +236,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     const auto &clip = *s.clip;
     Uint32 attachment = 0;
     if (!mesh.rigged) {
-        if (live || s.skeletonOnly)
+        if ((live && !entity.water.inlinePose) || s.skeletonOnly)
             return false;
         auto found = std::find(clip.attachments.begin(), clip.attachments.end(), mesh.attachment);
         if (found == clip.attachments.end())
@@ -327,7 +327,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     material.pbr[0] = mat.metallic;
     material.pbr[1] = mat.roughness;
     material.pbr[2] = srgb ? 0.f : 1.f;
-    material.pbr[3] = s.person ? 1.f : 0.f;
+    material.pbr[3] = (s.person ? 1.f : 0.f) + (mesh.rigged ? .25f*entity.water.wet : 0.f);
     if (live) {
         pose.timing[1] = pose.timing[2] = 0;
         pose.offsets[0] = pose.offsets[1] = pose.offsets2[0] = pose.offsets2[1] = liveOffset;

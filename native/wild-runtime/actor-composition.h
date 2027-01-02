@@ -1,6 +1,7 @@
 #pragma once
 #include "world-composition.h"
 #include "actor-sample.h"
+#include "actor-swim.h"
 #include "guardian-facial-pose.h"
 #include "guide-palette.h"
 #include "motion/sample-rows.h"
@@ -15,8 +16,11 @@ inline bool livePose(const WorldActor &a) { return a.motionId || !a.bones.empty(
 // Both hosts use the first clip's canonical skeleton for live animal poses.
 // The tutorial guide has its own rig and never enters this path.
 inline bool validInlinePose(const WorldActor &a, size_t joints) {
+    if(a.water.inlinePose && actors::personModel(a.model))
+        return !a.motionId && joints==28 && a.bones.size()==16*(joints+(a.clip=="carry"?9:0)) &&
+               std::all_of(a.bones.begin(),a.bones.end(),[](float v){return std::isfinite(v);});
     return !a.motionId && !actors::personModel(a.model) && joints && a.bones.size() % 16 == 0 &&
-           a.bones.size() / 16 == joints && a.yaw == 0 && a.scale == 1 &&
+           a.bones.size() / 16 == joints && (a.yaw == 0 || (a.water.inlinePose && std::isfinite(a.yaw))) && a.scale == 1 &&
            std::all_of(a.bones.begin(), a.bones.end(), [](float v) { return std::isfinite(v); });
 }
 // Reserve the batch prefix only when a resident actor draws from it. Retained
@@ -72,7 +76,7 @@ bool sceneActors(const std::vector<WorldActor> &source, const Models &models,
         const bool seed = planting(a);
         const bool sample = a.sampleId && rows;
         if (a.sampleId && !rows && missing == MissingPose::wait) continue;
-        auto *copy = store(sample || seed);
+        auto *copy = store(sample || seed || a.water.depth>0);
         if (copy) *copy = a;
         if (sample) {
             if (!copy || !rows->apply(i, *copy)) return false;
@@ -82,6 +86,8 @@ bool sceneActors(const std::vector<WorldActor> &source, const Models &models,
             if (!copy) return false;
             models[id]->poses.project(*copy, items);
         }
+        if (copy && a.water.depth>0)
+            swimActor(i,id,a,*copy,models[id]->swimAsset(),models[id]->poses,rows);
         const WorldActor &row = copy ? *copy : a;
         if (!emit(i, id, row)) return false;
     }
@@ -189,7 +195,7 @@ struct PreparedActor {
         if (!actors::sample(asset, actor, sample, poses)) return false;
         model = id;
         live = livePose(actor);
-        passes = (live || sample.skeletonOnly) ? asset.passes.rigged : asset.passes.all;
+        passes = ((live && !actor.water.inlinePose) || sample.skeletonOnly) ? asset.passes.rigged : asset.passes.all;
         if (!passes.includes(MaterialPass::all)) return false;
         surface = options;
         if (!live) surface.offset = 0;

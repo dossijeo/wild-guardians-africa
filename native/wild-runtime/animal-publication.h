@@ -15,6 +15,7 @@ inline bool animalRow(const nlohmann::json &row, double elapsed, WorldActor &act
         if (!motion::readLiveHit(row, actor.sampleId, hit) ||
             std::any_of(hits.begin(), hits.end(), [&](const auto &prior) { return prior.id == hit.id; }))
             return false;
+        actor.water.physical=row.value("magicStunUntil",0.)>elapsed;
         hits.push_back(hit);
     } else if (animate) {
         const auto &status = row.at("status").get_ref<const std::string &>();

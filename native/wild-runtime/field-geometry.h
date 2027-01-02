@@ -58,6 +58,44 @@ void fieldGeometry(const WorldEffect &e,const Terrain &terrain,Vertex vertex,Tri
         }
         return;
     }
+    if (e.kind=="field-foam") {
+        // Two ragged crests roll away from the shoulders and dissolve astern.
+        // Leave an opening behind the feet and alternate the hand splashes.
+        const float phase=e.reducedMotion?.22f:e.age/1.3f;
+        const float alpha=e.toY*e.toZ;
+        for(int bank=0;bank<2;++bank){
+            const float side=bank?1.f:-1.f;
+            const float cycle=phase+.5f*bank;
+            auto cell=[&](float lateral,float along,float y,float a){
+                return vertex(e.x+e.radius*(side*lateral*cs+along*sn),e.y+.025f+y,
+                              e.z+e.radius*(along*cs-side*lateral),.82f,.96f,1.f,a*alpha);
+            };
+            for(int i=0;i<17;++i){
+                const float u=std::fmod(cycle+i*.381966f,1.f);
+                const float spread=.67f+.72f*u+.13f*std::sin(2.4f*i+tau*phase);
+                const float forward=1.07f-u*2.7f;
+                const float k=std::sin(u*tau*.5f), size=.10f+.12f*k;
+                const auto center=cell(spread,forward,.017f,.85f*k);
+                auto prev=cell(spread+size,forward,0,0);
+                for(int n=1;n<=6;++n){
+                    const float angle=n*tau/6;
+                    auto edge=cell(spread+size*std::cos(angle),forward+size*1.6f*std::sin(angle),0,0);
+                    tri(center,prev,edge);
+                    prev=edge;
+                }
+            }
+            if(!e.reducedMotion)for(int i=0;i<6;++i){
+                const float u=std::fmod(cycle+.031f*i,1.f)*3.2f;
+                if(u>=1)continue;
+                const float l=.84f+u*(.5f+.09f*i), f=.77f-.19f*i;
+                const float h=e.radius*1.9f*u*(1-u), a=.78f*(1-u);
+                auto top=cell(l,f,h+.041f,a),low=cell(l,f,h-.02f,0),
+                     left=cell(l-.048f,f-.03f,h,a),right=cell(l+.048f,f+.03f,h,a);
+                tri(top,left,right);tri(low,right,left);
+            }
+        }
+        return;
+    }
     if (e.kind=="field-ripple") {
         const float u=e.age/.85f;
         ring(e.x,e.y+.015f,e.z,.06f+.43f*u,.48f*(1-u)*(1-u),24);

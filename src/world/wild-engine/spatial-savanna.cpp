@@ -751,17 +751,18 @@ void buildWaterMesh(int cx,int cz){
     for(size_t i=1;i+1<outline.size();i++)waterTriangle(outline[0],outline[i+1],outline[i],p.level);
   }
 }
-bool terrainValid(double x,double z,float radius,bool worker){
+bool terrainValid(double x,double z,float radius,bool /*worker*/){
   auto travelSurface=[&](double px,double pz){
     const double ground=surface(px,pz);
-    return worldBiome==4||worker?std::max(ground,workerTravelFloor()):ground;
+    return std::max(ground,workerTravelFloor());
   };
 #ifdef WILD_ROUTE_SIMD
   double dx[2],dz[2];
 #endif
   for(int i=0;i<5;i++){
     const double px=x+(i==1?radius:i==2?-radius:0),pz=z+(i==3?radius:i==4?-radius:0);
-    if(worldBiome!=4&&!(worldBiome==5&&worker)&&fluid(px,pz))return false;
+    // Travel profiles share the water surface. Volcanic fluid is lava.
+    if(worldBiome==3&&fluid(px,pz))return false;
 #ifdef WILD_ROUTE_SIMD
     const int lane=i&1;
     dx[lane]=travelSurface(px+.8,pz)-travelSurface(px-.8,pz);

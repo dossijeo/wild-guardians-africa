@@ -89,6 +89,10 @@ class SampleRows {
         return lo < size_ && rows_[lo].source == sourceIndex ? &rows_[lo] : nullptr;
     }
   public:
+    const JointMatrix *palette(std::size_t sourceIndex, std::size_t count) const noexcept {
+        const auto *r=lookup(sourceIndex);
+        return r && current(*r) && r->count==count ? batch_->data()+r->offset : nullptr;
+    }
     bool contains(std::size_t sourceIndex) const noexcept { return lookup(sourceIndex) != nullptr; }
     bool apply(std::size_t sourceIndex, WorldActor &destination) const noexcept {
         const auto *row = lookup(sourceIndex);

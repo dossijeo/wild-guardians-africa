@@ -17,6 +17,7 @@ namespace wild::webgpu {
 class ActorScene {
     struct Model {
         ActorPackage package;
+        const ActorPackage &swimAsset() const { return package; }
         std::uint64_t lastSeen = 0;
         wild::acting::WorkerPoses poses;
         int lashSkin = -1, lashLids = -1;

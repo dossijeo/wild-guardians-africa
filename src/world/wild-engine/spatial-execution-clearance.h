@@ -322,9 +322,9 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
   const bool canyonAnimal=animalAttack&&worldBiome==5&&!workerNow;
   const bool inlandWorker=workerFlight&&workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
   const bool wadingWorker=workerWading&&workerNow&&std::isfinite(workerTravelFloor());
-  // Navigation already allows animals to wade in Mangroves. Its slope
-  // predicate samples the same floor as the worker's in that biome.
-  const double floor=wadingWorker||mangroveAnimal?workerTravelFloor():-std::numeric_limits<double>::infinity();
+  // Match the route search floor for both swimmers. Lava retains its
+  // continuous dry sweep, including the full radius around the segment.
+  const double floor=wadingWorker||mangroveAnimal||canyonAnimal?workerTravelFloor():-std::numeric_limits<double>::infinity();
   if((workerWading&&!wadingWorker)||(worldBiome!=1&&!inlandAnimal&&!mangroveAnimal&&!canyonAnimal&&!inlandWorker&&!wadingWorker))return -2;
   if(!gateCandidate&&spatialIntentGateUnsupported(x,z,nx,nz,radius))return -2;
   const double length=std::hypot(nx-x,nz-z);if(length>10000)return -2;
@@ -336,9 +336,9 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
   for(int i=0;i<pieces;i++){
     const double from=double(i)/pieces,to=double(i+1)/pieces;
     const ExecutionPoint a{x+(nx-x)*from,z+(nz-z)*from},b{x+(nx-x)*to,z+(nz-z)*to};
-    if(inlandAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius,inlandAnimal&&worldBiome==0);if(dry!=1)return dry;}
+    if(worldBiome==3){const int dry=executionInlandDry(a,b,effectiveRadius,false);if(dry!=1)return dry;}
     const int solid=executionSolids(a,b,effectiveRadius,gateCandidate);if(solid!=1)return solid;
-    const int terrain=checkedExecutionTerrain(a,b,radius,rounding,floor,canyonAnimal);if(terrain!=1)return terrain;
+    const int terrain=checkedExecutionTerrain(a,b,radius,rounding,floor,false);if(terrain!=1)return terrain;
   }
   return 1;
 }

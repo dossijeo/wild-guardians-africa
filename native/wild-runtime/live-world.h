@@ -479,6 +479,15 @@ class LiveWorld {
                 std::hypot(a.x - prev->x, a.z - prev->z) > 4)
                 continue;
             const float tail = 1 - blend;
+            if(a.water.depth>0 && prev->water.depth>0) {
+                a.water.phase+=std::remainder(prev->water.phase-a.water.phase,1.3f)*tail;
+                if(a.water.phase<0)a.water.phase+=1.3f;
+            } else if(prev->water.depth>0) {
+                a.water.level=prev->water.level;
+                a.water.phase=prev->water.phase;
+            }
+            a.water.depth+=(prev->water.depth-a.water.depth)*tail;
+            a.water.wet+=(prev->water.wet-a.water.wet)*tail;
             if (prev->clip == a.clip && a.recoveryExit == 0) a.blink += (prev->blink-a.blink)*tail;
             if (prev->clip == a.clip && a.recoveryExit == 0) {
                 a.gazeX += (prev->gazeX-a.gazeX)*tail;

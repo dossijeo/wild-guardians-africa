@@ -35,6 +35,23 @@ int main(int argc, char **argv) {
     try {
         wild::webgpu::ActorView v;
         auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
+        {
+            wild::webgpu::ActorView swim;
+            J state={{"elapsed",12.5},{"actors",J::array({J::array({"worker-8","youngFemale","walk",1,2,0,.2})})},
+                     {"immersion",{{"worker-8",J::array({3.6,1.2})}}}};
+            check(swim.build(state,{},height) && find(swim,"worker-8").water.wet==1 && swim.effects.size()==1 &&
+                  swim.effects.front().kind=="field-foam" && swim.effects.front().y==3.6f,"river surface");
+            const auto phase=find(swim,"worker-8").water.phase;
+            check(swim.build(state,{},height,true,1,true) && find(swim,"worker-8").water.phase==phase,"stroke while paused");
+            state.erase("immersion");
+            state["elapsed"]=15.;
+            check(swim.build(state,{},height) && find(swim,"worker-8").water.wet==.5f &&
+                  !find(swim,"worker-8").water.depth && swim.effects.empty(),"wet coat after leaving river");
+            state["elapsed"]=17.5;
+            check(swim.build(state,{},height) && !find(swim,"worker-8").water.wet,"coat did not dry");
+            state["immersion"]={{"worker-8",J::array({3.6,-.2})}};
+            check(!swim.build(state,{},height),"invalid channel depth");
+        }
         for (int speed : {1, 5}) {
             wild::webgpu::ActorView farm;
             struct Hud {

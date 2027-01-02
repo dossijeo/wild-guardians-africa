@@ -314,6 +314,7 @@ struct ActorGpu {
 #endif
     Uint64 lastSeen = 0;
     ActorPackage data;
+    const ActorPackage &swimAsset() const { return data; }
     wild::acting::WorkerPoses poses;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *matrices = nullptr;
     std::vector<ActorGpuImage> images;

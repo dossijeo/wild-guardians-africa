@@ -33,6 +33,7 @@
 #include <chrono>
 
 extern "C" float spatial_fluid_level_anywhere(float,float);
+extern "C" float spatial_wetland_mask_anywhere(float,float);
 extern "C" float spatial_surface_anywhere(float,float);
 extern "C" int spatial_pending_nav_chunks(int,float,int);
 extern "C" int spatial_prepare_nav_chunk(int,float,int,int);
@@ -618,6 +619,22 @@ struct NativeSession::State {
         if (const auto it=reply.find("microReceipt"); it!=reply.end())
             reply.at("defense")["microReceipt"]=*it;
         fieldEffects.project(reply,game,events,spatial_fluid_level_anywhere);
+        const auto &biome=game.at("biome");
+        if (biome!="volcanes" && biome!="desierto") {
+            for(const auto &row:reply.at("actors")) {
+                const bool animal=row.is_object();
+                const float x=animal?row.at("x").get<float>():row.at(3).get<float>();
+                const float z=animal?row.at("z").get<float>():row.at(4).get<float>();
+                const float level=spatial_fluid_level_anywhere(x,z);
+                if(!(level>0))continue;
+                // The wetland has a shallow visual substrate. Its channel mask
+                // gives a continuous cross section from bank to open water.
+                const float depth=biome=="manglares" ?
+                    1.94f*std::clamp((spatial_wetland_mask_anywhere(x,z)-.61f)/.34f,0.f,1.f) :
+                    std::min(2.f,(biome=="gran-canon"?2.1f:2.8f)*(level-spatial_surface_anywhere(x,z)));
+                if(depth>0)reply["immersion"][(animal?row.at("id"):row.at(0)).get<std::string>()]={level,depth};
+            }
+        }
         // Consume this command's confirmed events once. FieldEffects owns
         // arrival and repair notices, including their expiry times.
         villageSignals.publish(game,events,gesture,reply,!query && note.empty(),workforce::model::temperament);

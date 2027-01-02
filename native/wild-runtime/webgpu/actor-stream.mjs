@@ -211,7 +211,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, emotions, village, fieldFx, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, raidModels, workers, placed, note}, binary, english = false, openingModels) {
+    publish({actors, emotions, village, fieldFx, immersion, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, raidModels, workers, placed, note}, binary, english = false, openingModels) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -236,6 +236,7 @@ export function actorStream(
       if (openingModels?.length) state.openingModels = openingModels;
       if (Number.isInteger(raidModels) && raidModels > 0) state.raidModels = raidModels;
       if (fieldFx?.length) state.fieldFx = fieldFx;
+      if (immersion) state.immersion = immersion;
       if (placed?.crates?.length) state.crates = placed.crates.map(({id,profile,x,z})=>({id,profile,x,z}));
       if (pauses?.length) state.paused = true;
       if (reduced?.matches) state.reducedMotion = true;

@@ -524,6 +524,10 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float visibility=night>.999?1:sunVisibility(i.world,ns);
  float3 albedo=max(0,tex.rgb),lit;
  bool worker=actorPbr.w>.5;
+ float wet=4*frac(actorPbr.w);
+ roughness=lerp(roughness,min(roughness,.23),wet);
+ metallic=lerp(metallic,1-(1-metallic)*.68,wet);
+ albedo*=1-.14*wet;
  if(worker){
   // Broad three-quarter light. Keep the far cheek in soft skylight under the brim.
   float3 side=float3(-view.z,0,view.x);
@@ -562,6 +566,8 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float3 grade=pow(saturate(lit*(lit*2.51+.03)/(lit*(lit*2.43+.59)+.14)),1/2.2);
  float lum=dot(grade,float3(.299,.587,.114)),edge=actorEdge;
  grade=lerp(lum.xxx,grade,worker?1.12:1.08);
+ grade+=wet*(.12*pow(1-nv,3)+.26*pow(saturate(dot(n,normalize(sun+view))),42)*visibility)
+            *lerp(float3(.83,.94,1),float3(.46,.60,.92),night);
  if(worker){
   float ink=max(max(1-smoothstep(.10,.36,nv),smoothstep(.26,.58,edge)),smoothstep(.30,.62,actorAlbedoEdge)*.35);
   grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.08);

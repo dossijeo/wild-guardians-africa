@@ -141,6 +141,8 @@ struct ActorPackage {
     std::vector<ActorClip> clips;
     std::unique_ptr<GuardianRig> pointing;
     std::array<float, 3> crateFoot{};
+    // Only the ordinary locomotion layer is needed for the bank-to-water blend.
+    std::vector<std::vector<float>> waterRows;
     std::array<Uint32, 4> lookJoints{};
     Uint32 upperBody = 0, lowerSpine = 0;
     float eyeY = 0, mouthY = 0;

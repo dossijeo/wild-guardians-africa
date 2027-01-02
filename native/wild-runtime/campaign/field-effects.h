@@ -131,9 +131,9 @@ class FieldEffects {
         elapsed=now;
         prune(contacts,now);
         prune(tracks,now);
-        const bool canyon=game.at("biome")=="gran-canon";
+        const bool waterBiome=game.at("biome")!="volcanes" && game.at("biome")!="desierto";
         const bool raid=workforce::present(game,"raid");
-        const auto water=[&](double x,double z){ return canyon ? double(waterAt(x,z)):0.; };
+        const auto water=[&](double x,double z){ return waterBiome ? double(waterAt(x,z)):0.; };
         Json field=Json::array();
         std::unordered_map<std::string,Pose> next;
         const auto &rows=reply.at("actors");

@@ -709,6 +709,36 @@ struct FarmReplay {
 extern "C" int spatial_world_route_cached(float,float,float,float);
 extern "C" int spatial_select_nav_profile_index(int);
 extern "C" int lazy_portal_count();
+extern "C" float spatial_fluid_level(float,float);
+extern "C" int spatial_walkable(int,int);
+extern "C" int spatial_crop_placement_valid(float,float);
+extern "C" int spatial_local_clear(float,float,float,float);
+extern "C" int spatial_generate_biome(uint32_t,int,int,int);
+extern "C" int spatial_add_chunk(int,int);
+extern "C" int spatial_build_nav(float,int);
+static void swimmerRoutes() {
+    for(int biome:{0,2,3,4,5,6,7,8}) {
+        if(spatial_generate_biome(7123,biome,0,0)<0)throw std::runtime_error("River terrain");
+        for(int z=-1;z<=1;++z) for(int x=-1;x<=1;++x)
+            if((x || z) && spatial_add_chunk(x,z)<0)throw std::runtime_error("River neighbors");
+        const bool lava=biome==3;
+        for(int profile:{1,0}) {
+            if(!spatial_build_nav(profile?.28f:.46f,profile))throw std::runtime_error("Missing travel profile");
+            int water=0,passed=0;
+            for(int z=-100;z<=100;z+=2)for(int x=-100;x<=100;x+=2) {
+                if(!(spatial_fluid_level(float(x),float(z))>0))continue;
+                ++water;
+                if(spatial_crop_placement_valid(float(x),float(z))==1)
+                    throw std::runtime_error("Water treated as farmland");
+                if(lava && spatial_walkable(x,z))throw std::runtime_error("Lava is walkable");
+                if(spatial_walkable(x,z) && spatial_local_clear(float(x),float(z),x+.5f,float(z))==1)
+                    ++passed;
+            }
+            std::cerr<<"Swimmer "<<biome<<" profile "<<profile<<" "<<passed<<"/"<<water<<"\n";
+            if(!water || (lava ? passed!=0 : passed==0))throw std::runtime_error("Water traversal");
+        }
+    }
+}
 static void diagonalGate() {
     FarmReplay run;
     const auto site=Json::parse(worldSites[0][0]);
@@ -864,9 +894,9 @@ static void wallPreviewControl() {
     throw std::runtime_error("No permitted wall tip against center");
 }
 
-// The Swahili center in Gran Cañón could not admit the nine animals from
-// night 52 simultaneously. Use the generated site, without a device save.
-static void narrowRaid(bool fullBudget) {
+// The original nine can now use the river. Keep a second, more crowded
+// formation to exercise the ordered split and resume on the same banks.
+static void narrowRaid(bool fullBudget, bool crowd=false) {
     Json game=Json::parse(worldSites[4][2]);
     test::prepareCollapse(game,true,false);
     game.at("structures").front()["hp"]=600;
@@ -879,21 +909,28 @@ static void narrowRaid(bool fullBudget) {
         group.push_back(group.empty()?"hyena":"warthog");
         roster.push_back({{"species",group.back()},{"hits",fullBudget?budget:1+budget%2}});
     }
+    if(crowd) {
+        while(group.size()<14){
+            group.push_back("warthog");
+            roster.push_back({{"species","warthog"},{"hits",1}});
+        }
+        for(auto &a:roster)a["hits"]=1;
+    }
     auto &plan=game.at("nightPlan");
     plan["group"]=group;
     plan["actors"]=roster;
     plan["waves"]=Json::array({roster});
     FarmReplay run;
     run.start(game);
-    size_t admissions=0;
-    for (int step=0;step<600;++step) {
+    size_t admissions=0,count=0,admitted=0;
+    for (int step=0;step<900;++step) {
         const auto frame=run.send({{"action","advance"},{"seconds",.15},{"requestId",step+1}});
         if (!frame.at("raid").get<bool>()) {
             if (!admissions) continue;
-            if (admissions!=(fullBudget?1u:2u) || frame.at("center")==fullBudget ||
+            if (admissions!=(fullBudget?1u:count) || frame.at("center")==fullBudget ||
                 spatial_body_count() || nav_intent_route_reservation_count())
                 throw std::runtime_error("Incomplete narrow raid");
-            std::cout<<"Narrow raid: 8+1, restored "<<admissions<<" wave(s)"<<std::endl;
+            std::cout<<"Narrow raid: "<<roster.size()<<", restored "<<admissions<<" wave(s)"<<std::endl;
             return;
         }
         const auto state=run.save();
@@ -901,19 +938,22 @@ static void narrowRaid(bool fullBudget) {
         const auto index=raid.at("waveIndex").get<size_t>();
         if (index<admissions) continue;
         const auto &waves=raid.at("waves"), &animals=raid.at("animals");
-        if (index!=admissions || waves.size()!=2 || waves[0].size()!=8 || waves[1].size()!=1 ||
-            animals.size()!=8+index || state.at("nightPlan").at("waves")!=plan.at("waves"))
+        count=waves.size();
+        std::cerr<<"Swimmer formation "<<roster.size()<<" waves "<<count<<" admitted "<<animals.size()<<"\n";
+        if (index!=admissions || (crowd ? count!=2 || waves[0].size()!=12 || waves[1].size()!=2 : count!=1) ||
+            animals.size()!=admitted+waves.at(index).size() || state.at("nightPlan").at("waves")!=plan.at("waves"))
             throw std::runtime_error("Unexpected narrow raid split");
-        Json flat=waves.front();
-        flat.push_back(waves.back().front());
+        Json flat=Json::array();
+        for(const auto &wave:waves)for(const auto &a:wave)flat.push_back(a);
         if (flat!=roster) throw std::runtime_error("Changed strike order or budget");
         std::set<std::string> ids;
         for (size_t i=0;i<animals.size();++i) {
             const auto &a=animals[i];
             if (!ids.insert(a.at("id").get<std::string>()).second || a.at("species")!=group[i] ||
-                (i>=8*index && a.at("hitsRemaining")!=roster[i].at("hits")))
+                (i>=admitted && a.at("hitsRemaining")!=roster[i].at("hits")))
                 throw std::runtime_error("Repeated or changed narrow raid actor");
         }
+        admitted=animals.size();
         run.start(state);
         if (run.save().at("raid")!=raid) throw std::runtime_error("Changed narrow raid on resume");
         ++admissions;
@@ -2272,7 +2312,7 @@ static void checkAnimalStrikeFacts() {
     }
 }
 int main(int argc,char **argv) try {
-    if (argc==2 && std::string(argv[1])=="--narrow-raid") { narrowRaid(false); narrowRaid(true); return 0; }
+    if (argc==2 && std::string(argv[1])=="--narrow-raid") { narrowRaid(false); narrowRaid(true); narrowRaid(false,true); return 0; }
     checkAnimalStrikeFacts();
     test::farmContacts();
     test::fieldEffects();
@@ -2309,7 +2349,7 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
-    if (argc==1) { wallPreviewControl(); enclosureOnCenter(); enclosureAtFacade(); diagonalGate(); }
+    if (argc==1) { swimmerRoutes(); wallPreviewControl(); enclosureOnCenter(); enclosureAtFacade(); diagonalGate(); }
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {
         test::expansionTerrain<FarmReplay>();
@@ -2423,6 +2463,7 @@ int main(int argc,char **argv) try {
     }
     narrowRaid(false);
     narrowRaid(true);
+    narrowRaid(false,true);
     test::occupiedBoundary(Json::parse(worldSites[0][0]));
     test::collapse(Json::parse(worldSites[0][0]),false,false);
     test::collapse(Json::parse(worldSites[0][0]),true,true);

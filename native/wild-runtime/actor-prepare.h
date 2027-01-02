@@ -66,6 +66,20 @@ struct Preparation {
             poses.prepareReach(model, data, source, hoePalette, hoeReachPalette) &&
             wild::acting::stride::hemClearance(model, data, hoeReachPalette))
             poses.prepareFarewell(model,data,source,hoeReachPalette);
+        if (model!="guardian") {
+            data.waterRows.resize(data.clips.size());
+            for (size_t i=0;i<data.clips.size() && i<source.matrices.slices.size();++i) {
+                const auto &c=data.clips[i];
+                if (c.name!="Walk_Skip" && c.name!="Run" && c.name!="Idle" && c.name!="Alert" &&
+                    c.name!="Carry_Crate" && c.name!="Walking" && c.name!="Running") continue;
+                const auto count=16*(c.bones.size()+c.attachments.size())*c.frames;
+                const auto &slice=source.matrices.slices[i];
+                if (count && slice.length>=count*sizeof(float)) {
+                    data.waterRows[i].resize(count);
+                    std::memcpy(data.waterRows[i].data(),slice.data,count*sizeof(float));
+                }
+            }
+        }
         // The WGA uses scalar roughness and no metal map on these two surfaces.
         // Reuse that linear slot, with unit roughness restored in the pixel shader.
 
