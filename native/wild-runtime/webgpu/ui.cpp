@@ -1307,7 +1307,8 @@ EMSCRIPTEN_KEEPALIVE int wildFeedback(unsigned size) {
 EMSCRIPTEN_KEEPALIVE int wildFeedbackMoving() {
     // The powers menu suspends campaign ticks but not the real-time crossfade.
     return screen && screen->terrainReady &&
-           (screen->feedbackHud.animating() || screen->actors.spellOverlay().animating());
+           (screen->feedbackHud.animating() || screen->actors.spellOverlay().animating() ||
+            screen->actors.interpolating());
 }
 EMSCRIPTEN_KEEPALIVE int wildRaidMoving() {
     return screen && screen->player && screen->terrainReady && screen->raidFrame.moving();

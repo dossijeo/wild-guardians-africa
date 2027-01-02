@@ -645,6 +645,9 @@ class ActorPass {
         if (end > draws.size() || end > slots_.size() || first > end)
             return false;
         WGPURenderPipeline bound = nullptr;
+        // The palette and material are often shared across consecutive parts.
+        // Automatic layouts belong to one pipeline, even with identical bindings.
+        WGPUBindGroup palette = nullptr, material = nullptr;
         for (auto layer : wild::render::materialOrder) {
             if (!activePasses.includes(layer)) continue;
             const bool blend = layer == wild::render::MaterialPass::blended;
@@ -661,18 +664,22 @@ class ActorPass {
                 if (next != bound) {
                     wgpuRenderPassEncoderSetPipeline(pass, next);
                     bound = next;
+                    palette = material = nullptr;
+                }
+                const auto nextPalette = facial ? (d.live ? liveFaceGroups_[blend] : m.facePalette[blend])
+                                                : (d.live ? liveGroups_[blend] : m.paletteGroup[blend]);
+                if (palette != nextPalette) {
+                    palette = nextPalette;
+                    wgpuRenderPassEncoderSetBindGroup(pass, 0, palette, 0, nullptr);
                 }
                 wgpuRenderPassEncoderSetBindGroup(
-                    pass, 0,
-                    facial ? (d.live ? liveFaceGroups_[blend] : m.facePalette[blend])
-                           : (d.live ? liveGroups_[blend] : m.paletteGroup[blend]),
-                    0, nullptr);
-                wgpuRenderPassEncoderSetBindGroup(
                     pass, 1, facial ? slots_[i]->faceView[blend] : slots_[i]->viewGroup[blend], 0, nullptr);
-                wgpuRenderPassEncoderSetBindGroup(pass, 2,
-                                                  facial ? m.faceMaterials[mesh.material][blend]
-                                                         : m.materialGroups[mesh.material][blend],
-                                                  0, nullptr);
+                const auto nextMaterial = facial ? m.faceMaterials[mesh.material][blend]
+                                                 : m.materialGroups[mesh.material][blend];
+                if (material != nextMaterial) {
+                    material = nextMaterial;
+                    wgpuRenderPassEncoderSetBindGroup(pass, 2, material, 0, nullptr);
+                }
                 wgpuRenderPassEncoderSetBindGroup(
                     pass, 3, facial ? slots_[i]->faceScene[blend] : slots_[i]->sceneGroup[blend], 0, nullptr);
                 wgpuRenderPassEncoderSetVertexBuffer(pass, 0, m.vb, mesh.vo, uint64_t(mesh.vertices) * 60);

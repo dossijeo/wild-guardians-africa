@@ -5,6 +5,7 @@
 #include "../actor-sample.h"
 #include "actor-pass.h"
 #include "actor-motion.h"
+#include "actor-inbetweens.h"
 #include "tutorial-hud.h"
 #include "action-hud.h"
 #include "../guide-palette.h"
@@ -33,6 +34,7 @@ class ActorScene {
     GuardianFaceBank bank_;
     std::vector<uint8_t> pendingFace_;
     ActorView view_;
+    ActorInbetweens frames_;
     wild::render::CastSource castSource_;
     ActorMotion motion_;
 #ifdef WILD_WEB_PROBE
@@ -175,6 +177,7 @@ class ActorScene {
         if (!dirty_ && std::any_of(view_.actors.begin(), view_.actors.end(), wild::render::planting))
             projectionDirty_ = true;
     }
+    bool interpolating() const { return frames_.active(); }
     bool reducedMotion() const { return reduced_; }
     wild::GuideMenuPose menuPose;
     std::optional<wild::GuideFlight> flight;
@@ -257,6 +260,8 @@ class ActorScene {
         if (bytes != binary_.size())
             return false;
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
+        const auto previousTime=view_.elapsed;
+        const auto previousSession=view_.session;
         const bool ok = state.is_object() && view_.build(state, binary_, height, !dirty_, speed, paused, site);
         binary_.clear();
         if (!ok) return false;
@@ -285,6 +290,8 @@ class ActorScene {
             }
         }
         reduced_ = state.value("reducedMotion", false);
+        frames_.begin(view_,view_.elapsed-previousTime,speed,!dirty_ && previousSession==view_.session &&
+                      !reduced_ && !paused && !state.value("hiring",false) && !state.value("paused",false));
         dirty_ = true;
         return true;
     }
@@ -350,6 +357,7 @@ class ActorScene {
     }
     template <class Surface>
     bool prepare(wild::WorldScene &scene, const Surface &surface, const std::vector<WorldItem> &items, bool showGuide, float seconds, std::uint64_t now) {
+        if(frames_.present(view_,surface,now))dirty_=true;
         if (castSource_.faceRitual(view_.actors,scene.eyeNight[0],scene.eyeNight[2])) projectionDirty_=true;
         if (dirty_ || projectionDirty_) {
             if (!buildDraws(surface, items))

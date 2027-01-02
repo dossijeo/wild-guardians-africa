@@ -1,4 +1,5 @@
 #include "actor-view.h"
+#include "actor-inbetweens.h"
 #include <json.hpp>
 #include <cmath>
 #include <fstream>
@@ -51,6 +52,31 @@ int main(int argc, char **argv) {
             check(swim.build(state,{},height) && !find(swim,"worker-8").water.wet,"coat did not dry");
             state["immersion"]={{"worker-8",J::array({3.6,-.2})}};
             check(!swim.build(state,{},height),"invalid channel depth");
+        }
+        {
+            struct Floor { float heightAt(float x,float)const{return x*.5f;} } floor;
+            wild::webgpu::ActorInbetweens animation;
+            wild::webgpu::ActorView farm;
+            farm.next.push_back({"worker-1","youngMale","walk",2,1,1,3,.1f,1,0,{}});
+            farm.actors.push_back({"worker-1","youngMale","walk",2.4f,1.2f,1,-3,.14f,1,0,{}});
+            animation.begin(farm,.04,1,true);
+            check(animation.present(farm,floor,100) && animation.active(),"missing intermediate pose");
+            const auto &a=farm.actors.front();
+            check(std::abs(a.x-2.16f)<1e-5 && std::abs(a.time-.116f)<1e-5 &&
+                  std::abs(a.y-1.105f)<1e-5 && std::abs(a.yaw)>3,"incorrect intermediate pose");
+            check(animation.present(farm,floor,124) && !animation.active() &&
+                  farm.actors.front().x==2.4f && farm.next.front().x==2,"missed endpoint");
+            for(auto gap:{0.,-.1,.5}){
+                animation.begin(farm,gap,1,true);
+                check(!animation.active(),"interpolated a seek or pause");
+            }
+            animation.begin(farm,.04,5,true);
+            check(!animation.active(),"smoothed fast forward");
+            animation.begin(farm,.04,1,false);
+            check(!animation.active(),"smoothed hidden view");
+            farm.actors.front().water.physical=true;
+            animation.begin(farm,.04,1,true);
+            check(!animation.active(),"mixed physical owner");
         }
         for (int speed : {1, 5}) {
             wild::webgpu::ActorView farm;
