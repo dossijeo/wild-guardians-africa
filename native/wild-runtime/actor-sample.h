@@ -246,7 +246,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     Pose pose{};
     std::copy(mesh.bind.begin(), mesh.bind.end(), pose.bind);
     pose.placement[0] = entity.x;
-    pose.placement[1] = entity.y + (s.person ? (portrait ? .025f : s.stanceLift) : 0.f);
+    pose.placement[1] = entity.y + entity.water.sink + (s.person ? (portrait ? .025f : s.stanceLift) : 0.f);
     pose.placement[2] = entity.z;
     pose.placement[3] = entity.scale;
     if (groundCrate) {

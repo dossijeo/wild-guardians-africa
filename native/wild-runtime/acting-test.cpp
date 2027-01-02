@@ -4512,6 +4512,26 @@ static void swimming(const fs::path &root) {
         prepared.prepare(name,data,source);
         const auto bones=data.clips.front().bones.size();
         check(name==actors::actorNames[id] && rig.count==bones && bones<=96,"swimming rig mismatch");
+        if(id>=4) {
+            WorldActor animal{"animal-12",name,"walk",1,2,3,0,.2f,1,0,{}};
+            animal.sampleId=12;
+            std::vector<motion::JointMatrix> joints(bones);
+            for(auto &joint:joints)for(int k=0;k<4;++k)joint.v[k*5]=1;
+            motion::SampleRows rows;
+            motion::PaletteBatch batch(1,bones,0);
+            check(batch.appendPalette(12,{1,2,3},joints.data(),bones) && rows.add(0,batch),"swimmer fixture");
+            for(float depth:{.13f,1.9f}) {
+                animal.water.level=2.06f;
+                animal.water.depth=depth;
+                auto drawn=animal;
+                check(rows.apply(0,drawn),"swimmer sample");
+                render::swimActor(0,id,animal,drawn,data,prepared.poses,&rows);
+                uint32_t offset=0;
+                check(depth<.2f ? (drawn.water.sink<0 && motion::resolveRenderPalette(drawn,&batch,bones,offset)) :
+                                  (drawn.water.inlinePose && render::validInlinePose(drawn,bones)),
+                      "Broken origin while leaving the river");
+            }
+        }
         std::cerr<<"Swim "<<name;
         for(auto clip:{"walk","run","carry"}) {
             const bool box=std::string_view(clip)=="carry";

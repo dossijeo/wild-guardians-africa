@@ -19,7 +19,8 @@ inline void swimActor(size_t index,int model,const WorldActor &a,WorldActor &dra
     const float surface=a.water.level-draw.y-(model<4?.025f:0.f);
     const float sink=std::min(0.f,surface-a.water.depth);
     if(swim::weight(a.water.depth,rig.depth)<=0) {
-        draw.y+=sink;
+        // Keep the sampled origin exact for motion::resolveRenderPalette.
+        draw.water.sink=sink;
         return;
     }
     const size_t stride=16*(rig.count+(box?9:0));

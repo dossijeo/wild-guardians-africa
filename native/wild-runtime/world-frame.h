@@ -67,7 +67,7 @@ struct WorldActor {
         bool lowered = false;
     } step{};
     struct Water {
-        float level=0, depth=0, wet=0, phase=0;
+        float level=0, depth=0, wet=0, phase=0, sink=0;
         bool inlinePose=false, physical=false;
     } water{};
     float sociability() const { return (temperament & 255) / 255.f; }
