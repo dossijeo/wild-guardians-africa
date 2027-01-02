@@ -789,7 +789,9 @@ class WorldControls {
         for (bool &b : rotateKeys)
             b = false;
     }
+    int activatedTool = 0;
     void event(const SDL_Event &e, float pixelsPerUnit = 1.f) {
+        activatedTool = 0;
         if (liveEvent(e))
             return;
         if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -1922,8 +1924,11 @@ class WorldControls {
                 int id = liveArmed;
                 livePointer = false;
                 liveArmed = -1;
-                if (id >= 0 && itemAt(x, y) == id)
+                if (id >= 0 && itemAt(x, y) == id) {
                     choose(id);
+                    if (id == 13 && tool == 1) activatedTool = 1;
+                    if (id == 14 && page == 2) activatedTool = 2;
+                }
                 return true;
             }
             return true;

@@ -382,6 +382,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     },
     seedPicker(command) {
       if (closed) return 0;
+      // A pointed Cultivate may have dismissed the voice in this same frame.
+      if (command === 1) actors.present();
       const result = module._wildSeeds(command);
       refresh();
       return result;
@@ -449,6 +451,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     panelInput(id, x = 0, y = 0) {
       if (closed) return;
       const ptr = module._wildPanelInput(id, x, y);
+      if (((id >= 120 && id < 125) || id === 300) && module._wildWallMode?.())
+        placement.warmWalls();
       refresh();
       const value = ptr ? JSON.parse(module.UTF8ToString(ptr)) : null;
       if (id === 302 || id === 303 || id === 300) nextWall = null;

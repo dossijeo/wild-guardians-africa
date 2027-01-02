@@ -23,6 +23,7 @@ class ActorScene {
     };
     static constexpr size_t capacity = wild::render::ActorDemand::capacity;
     wild::render::ActorDemand demand_;
+    wild::render::ActorDemand::RetryTimes retry_{};
     bool guideNeeded() const { return tutorial.visible() || tutorial.goal || flight; }
     std::array<std::unique_ptr<Model>, capacity> models_;
     // Only the summoned guardian can have a facial expression. Keep a slot
@@ -221,7 +222,18 @@ class ActorScene {
     const ActorPackage *guardianAsset() const {
         return models_[guardianId] ? &models_[guardianId]->package : nullptr;
     }
-    int missing() const { return demand_.request(models_, guideNeeded()).id; }
+    int missing(std::uint64_t now = 0) const {
+        // Retry limits apply only while a model is speculative.
+        const auto next = demand_.request(models_,guideNeeded());
+        return demand_.speculative(next.id) && now < retry_[next.id]
+            ? demand_.request(models_,guideNeeded(),now,&retry_).id : next.id;
+    }
+    bool anticipates(int id) const { return demand_.speculative(id); }
+    void defer(unsigned id, std::uint64_t now) {
+        if (id >= capacity || !isAnimal(id)) return;
+        pending_ = {};
+        retry_[id] = now + 15000;
+    }
     bool discardObsolete(unsigned id) {
         if (demand_.wants(int(id), guideNeeded())) return false;
         pending_ = {};
@@ -252,6 +264,7 @@ class ActorScene {
             return false;
         castSource_ = wild::render::CastSource::published(view_.actors);
         demand_ = {};
+        demand_.anticipate(state.value("raidModels",0u));
         // Retain these five across long readings and the hiring sheet. A
         // farmer can begin walking on the first frame after confirmation.
         if (state.contains("hud")) {

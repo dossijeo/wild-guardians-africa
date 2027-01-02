@@ -2415,7 +2415,7 @@ bool WorldRenderer::assetWarning() const {
     return impl && impl->unavailable;
 }
 bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
-                           const std::vector<WorldItem> *items, const wild::motion::SampleRows *rows) {
+                           const std::vector<WorldItem> *items, const wild::motion::SampleRows *rows, unsigned raidModels) {
     if (!impl || !impl->loaded) {
         error = "Mundo no cargado";
         return false;
@@ -2449,6 +2449,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             error = "Actor de mundo inválido";
             return false;
         }
+    demand.anticipate(raidModels);
     impl->streamActors(demand);
     for (const auto &a : actors) {
         const auto &asset = impl->actorAssets[wild::actors::actorIndex(a.model)];

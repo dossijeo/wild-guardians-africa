@@ -1021,3 +1021,41 @@ test('a live lesson allows ticks after hiring and at night, without losing the r
     }
   } finally {globalThis.document=previous;}
 });
+
+for (const tool of ['center','plant']) {
+  test('pointed ' + tool + ' dismisses a multi-page lesson and opens once on confirmation', async () => {
+    const f = fixture(), picker = [];
+    f.hud.guideHit = () => 3;
+    f.hud.seedPicker = v => picker.push(v);
+    f.input.publish(state('basic.' + tool));
+    f.setLocal();
+    for (let i=0;i<2;++i) {
+      const touch = {button:0,pointerId:i,clientX:60,clientY:45};
+      f.canvas.emit('pointerdown', touch);
+      f.canvas.emit('pointerup', touch);
+    }
+    assert.deepEqual(f.sends, [{action:'tutorialDismiss', messageId:'basic.' + tool, variant:'v', automatic:false}]);
+    f.input.publish({tutorial:{presentation:null},day:1,center:tool==='plant',workers:0,hiring:false,
+                     placed:{plants:[]},initialPreparation:true});
+    assert.deepEqual(picker, []);
+    f.resolve();
+    await tick();
+    assert.deepEqual(picker,tool==='plant'?[1]:[]);
+    assert.deepEqual(f.sends.slice(1),tool==='center'?[{action:'tutorialGuide',toolKind:'center'}]:[]);
+    f.input.close();
+  });
+}
+test('a later lesson cannot trigger a stale shortcut', async () => {
+  const f=fixture(), touch={button:0,pointerId:4,clientX:60,clientY:45};
+  f.hud.guideHit=()=>3;
+  f.input.publish(state('basic.center'));
+  f.canvas.emit('pointerdown',touch);
+  f.canvas.emit('pointerup',touch);
+  f.input.publish(state('basic.introduction'));
+  f.resolve();
+  await tick();
+  f.canvas.emit('pointerdown',touch);
+  f.canvas.emit('pointerup',touch);
+  assert.equal(f.sends.length,1);
+  f.input.close();
+});

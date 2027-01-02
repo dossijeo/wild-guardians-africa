@@ -16,6 +16,7 @@ async function emit(files, dest, runtime = null) {
   sharp.concurrency(1);
   const manifest = Object.create(null);
   const seen = new Set();
+  let wallAtlas;
   function write(name, data) {
     const target = path.join(dest, name);
     fs.mkdirSync(path.dirname(target), {recursive: true});
@@ -27,9 +28,28 @@ async function emit(files, dest, runtime = null) {
     if (/\.(?:wga|wgf|wgl|wgu|rgba)$/.test(name) ||
         /^engine\/motion-packs\/.*\.(?:wgm2|wgs1|wgc1|bin)$/.test(name)) {
       if (runtime && /\.(wga|wgl)$/.test(name)) {
+        const original = bytes.length;
+        let atlas;
+        if (/^placed\d+\.wgl$/.test(name) && bytes.toString('ascii',24,29)==='wall:') {
+          // Keep WGL and WVG byte-identical on restoration. All five pages
+          // borrow the same lossless RGBA texture, fetched alongside the first.
+          const table = 24 + 96*bytes.readUInt32LE(8);
+          const start = bytes.readUInt32LE(table+8), size = bytes.readUInt32LE(table+12);
+          if (bytes.readUInt32LE(12)!==1 || !size || start+size!==bytes.readUInt32LE(20) ||
+              start+size>=original) throw Error('Unexpected wall page layout');
+          const texture = bytes.subarray(start,start+size);
+          if (!wallAtlas) {
+            wallAtlas = texture;
+            const data = zlib.brotliCompressSync(texture,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:6}});
+            if (!zlib.brotliDecompressSync(data).equals(texture)) throw Error('Wall atlas mismatch');
+            write('wall-atlas.bin',data);
+          } else if (!texture.equals(wallAtlas)) throw Error('Wall pages do not share their texture');
+          atlas = [start,size];
+          bytes = Buffer.concat([bytes.subarray(0,start),bytes.subarray(start+size)]);
+        }
         const br = zlib.brotliCompressSync(bytes, {params: {[zlib.constants.BROTLI_PARAM_QUALITY]: 6}});
         if (!zlib.brotliDecompressSync(br).equals(bytes)) throw Error('Brotli mismatch ' + name);
-        manifest[name] = [name + '.bin', bytes.length, 'br'];
+        manifest[name] = [name + '.bin', original, 'br', ...(atlas ?? [])];
         write(name + '.bin', br);
         continue;
       }
@@ -96,7 +116,7 @@ async function emit(files, dest, runtime = null) {
   write('web-assets.js', helper + '\nexport const readAsset = resourceReader(' +
         JSON.stringify(manifest) + ', import.meta.url);\n');
   if (full) write('brotli-worker.js', fs.readFileSync(path.join(__dirname, 'brotli-worker.mjs')));
-  return files.size + (full ? 2 : 1) + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl'), runtime) : 0);
+  return files.size + Number(!!wallAtlas) + (full ? 2 : 1) + (full ? await require('./sanctuary.cjs').pack(dest, files.get('placed0.wgl'), runtime) : 0);
 }
 
 module.exports = {emit};

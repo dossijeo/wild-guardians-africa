@@ -1,4 +1,5 @@
 #include "micro-test.h"
+#include "../actor-catalog.h"
 #include "farm-contacts-test.h"
 #include "field-effects-test.h"
 #include "crop-impact-test.h"
@@ -945,7 +946,10 @@ static void testFirstSowing(const Json &saved) {
             if (before.at(k)!=after.at(k)) throw std::runtime_error(std::string("Modified ")+k);
     };
     auto fresh=Json::parse(worldSites[4][2]);
-    open(fresh);
+    const auto intro=open(fresh);
+    if (intro.value("raidModels",0u)!=(1u<<wild::actors::actorIndex("warthog")) ||
+        run.save().at("rng")!=fresh.at("rng"))
+        throw std::runtime_error("Day one model forecast changed the campaign");
     run.send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
     run.send({{"action","recommended"}});
     wait(false);

@@ -474,6 +474,15 @@ void composition() {
         slots[wild::actors::guardianId] = &guide;
         check(demand.request(slots, true).pending == 1 && demand.expired(slots, true, 250) < 0,
               "several actors share a resident");
+        ActorDemand future;
+        future.anticipate((1u<<5) | (1u<<7) | (1u<<9));
+        check(future.speculative(5) && !future.speculative(9) && future.request(slots,false).id==5 &&
+              !future.request(slots,false).pending, "forecast is background-only and excludes non-animals");
+        future.add(2);
+        check(future.request(slots,false).id==2 && future.request(slots,false).pending==1,
+              "current worker precedes forecast");
+        future.add(5);
+        check(!future.speculative(5) && future.request(slots,false).id==5, "real raid takes priority");
         ActorDemand empty;
         check(empty.expired(slots, true, 15249) < 0 && empty.expired(slots, true, 15250) == 4 &&
               guide.lastSeen == 15250, "15 second grace refreshes guide even on retirement");

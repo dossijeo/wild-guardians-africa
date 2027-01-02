@@ -15,6 +15,8 @@
 #include "hud-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
+#include "raid-plan.h"
+#include "../actor-catalog.h"
 #include "worker-contact.h"
 #include "encounter.h"
 #include "tutorial.h"
@@ -117,6 +119,42 @@ struct NativeSession::State {
     presentation::HudEvents hudEvents;
     workforce::WorkRoutes routes;
     raids::Wave wave;
+    // Rendering hint only. The authoritative draw still happens at nightfall.
+    // The recipe fixes counts from the day, attraction and pressure history.
+    // A private Draws in prepare() can change order, never those counts.
+    int forecastDay = -1;
+    double forecastValue = -1;
+    unsigned forecast = 0;
+    unsigned raidModels() {
+        if (game.value("postgame",false)) return 0;
+        unsigned mask = 0;
+        auto add = [&](const Json &species) {
+            if (!species.is_string()) return;
+            const auto id = actors::actorIndex(species.get_ref<const std::string &>());
+            if (actors::isAnimal(id)) mask |= 1u << id;
+        };
+        auto collect = [&](const Json &plan) {
+            if (plan.contains("group")) for (const auto &s : plan.at("group")) add(s);
+            if (plan.contains("waves")) for (const auto &group : plan.at("waves"))
+                for (const auto &a : group) if (a.contains("species")) add(a.at("species"));
+        };
+        if (workforce::present(game,"nightPlan")) {
+            collect(game.at("nightPlan"));
+        } else {
+            const int day = game.at("day");
+            const double value = raids::attraction(game.at("plants"));
+            if (day != forecastDay || value != forecastValue) {
+                collect(raids::prepare(game).plan);
+                forecastDay = day;
+                forecastValue = value;
+                forecast = mask;
+            }
+            mask = forecast;
+        }
+        if (workforce::present(game,"dayPlan") && !game.at("dayPlan").value("done",false))
+            collect(game.at("dayPlan"));
+        return mask;
+    }
     micro::Director director{routes};
     presentation::ReceiverEffects receivers;
     std::uint64_t nextBody = 1, sequence = 0;
@@ -505,6 +543,7 @@ struct NativeSession::State {
             director.reconcile(game,note.empty() && action!="start" && action!="advance" &&
                 action!="tutorialUpdate" && action!="microSchedule" && action!="microSettle" && action!="microDisable");
         auto reply=workdayView(game,std::move(actors));
+        if (const auto models = raidModels()) reply["raidModels"] = models;
         if (reply.at("hiring")==true) reply["hiringReserve"]=dawn::startupCost(game);
         auto &defense=reply.at("defense");
         defense["fieldGestures"]=true;

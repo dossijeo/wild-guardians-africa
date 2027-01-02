@@ -196,3 +196,27 @@ test('Brotli worker receives compressed data, verifies size and shuts down with 
   assert.equal(closed, 1);
   assert.equal(requests, 2);
 });
+
+test('wall pages restore exact bytes with one texture across concurrent material choices', async t => {
+  const {resourceReader} = await import('./web-fetch.mjs');
+  const orig = Object.getOwnPropertyDescriptor(globalThis,'Worker');
+  globalThis.Worker = class {
+    postMessage({id,packed}) {
+      const bytes = zlib.brotliDecompressSync(packed);
+      queueMicrotask(()=>this.onmessage({data:{id,bytes}}));
+    }
+    terminate() {}
+  };
+  t.after(()=>orig ? Object.defineProperty(globalThis,'Worker',orig) : delete globalThis.Worker);
+  const hits=[], blobs={'wall-atlas.bin':'rgba','a.bin':'AAaa','b.bin':'BBbb'};
+  const read=resourceReader({'a.wgl':['a.bin',8,'br',2,4],'b.wgl':['b.bin',8,'br',2,4]},base,url=>{
+    const name=url.pathname.split('/').pop();
+    hits.push(name);
+    return new Response(zlib.brotliCompressSync(Buffer.from(blobs[name])));
+  });
+  try {
+    const pages = await Promise.all(['a','b'].map(async name=>(await read(new URL(name+'.wgl',base))).text()));
+    assert.deepEqual(pages,['AArgbaaa','BBrgbabb']);
+    assert.deepEqual(hits.sort(),Object.keys(blobs).sort());
+  } finally { read.preload.clear(); }
+});

@@ -30,24 +30,55 @@ export function placementStream(module, refresh, request = fetch) {
     if (!module._wildCommitPlacement()) throw Error('Placement upload failed');
     previous = view;
   }
+  const walls = new Map();
+  async function download(id) {
+    const response = await request(new URL('./placed' + id + '.wgl', import.meta.url), {signal: cancel.signal});
+    if (closed) return;
+    if (!response.ok) throw Error('Placement HTTP ' + response.status);
+    const limit = 48 * 1024 * 1024;
+    if (Number(response.headers.get('Content-Length')) > limit) throw Error('Oversized placement page');
+    const data = await response.arrayBuffer();
+    if (data.byteLength > limit) throw Error('Oversized placement page');
+    return data;
+  }
+  function install(id, data) {
+    const ptr = module._wildReserve(data.byteLength);
+    if (!ptr) throw Error('Placement page staging unavailable');
+    module.HEAPU8.set(new Uint8Array(data), ptr);
+    if (!module._wildLoadPage(id)) throw Error('Invalid placement page ' + id);
+    bytes += data.byteLength;
+    ++pages;
+  }
+  // Speculation never stages a purchase or delays another publication. If
+  // a purchase overtakes the fetch, the normal commit owns the upload.
+  function warmWalls() {
+    if (closed || !initialized) return;
+    const id = module._wildWallPage?.() ?? -1;
+    if (id < 0 || walls.has(id) || module._wildPage() === id) return;
+    const job = {ready: download(id).catch(() => null)};
+    walls.set(id, job);
+    job.ready.then(data => {
+      if (closed || walls.get(id) !== job) return;
+      if (data && active) return;
+      walls.delete(id);
+      if (data) {
+        try { install(id, data); } catch { /* Retry through the normal demand path. */ }
+      }
+    });
+  }
   async function fetchPages(view, villages, onPage) {
     for (;;) {
       const id = module._wildPage();
       if (id < 0) break;
-      const response =
-          await request(new URL('./placed' + id + '.wgl', import.meta.url), {signal: cancel.signal});
+      let data;
+      if (walls.has(id)) {
+        data = await walls.get(id).ready;
+        walls.delete(id);
+        if (closed) return;
+      }
+      data ??= await download(id);
       if (closed) return;
-      if (!response.ok) throw Error('Placement HTTP ' + response.status);
-      if (Number(response.headers.get('Content-Length')) > 48 * 1024 * 1024)
-        throw Error('Oversized placement page');
-      const data = await response.arrayBuffer();
-      if (closed) return;
-      const ptr = module._wildReserve(data.byteLength);
-      if (!ptr) throw Error('Placement page staging unavailable');
-      module.HEAPU8.set(new Uint8Array(data), ptr);
-      if (!module._wildLoadPage(id)) throw Error('Invalid placement page ' + id);
-      bytes += data.byteLength;
-      ++pages;
+      install(id, data);
       onPage?.(pages);
       // The new page has no visible instances until all pages for a view are ready.
       if (latest) {
@@ -105,10 +136,12 @@ export function placementStream(module, refresh, request = fetch) {
     publish(view) {
       if (initialized && !closed && view) latest = view;
     },
+    warmWalls,
     present,
     settle,
     close() {
       closed = true;
+      walls.clear();
       cancel.abort();
       latest = previous = null;
     }

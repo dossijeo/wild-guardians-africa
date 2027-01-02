@@ -343,7 +343,7 @@ class PropPass {
                 WGPUSampler shadowSampler, const std::vector<PropMesh> &meshes,
                 const std::vector<PropTexture> &textures, const std::vector<geometry::Payload> &geometryData,
                 const BiomePage *page = nullptr,
-                const MovingPage *moving = nullptr) {
+                const MovingPage *moving = nullptr, size_t sharedAtlas = SIZE_MAX) {
         if (geometryData.size() != meshes.size() ||
             (moving && (moving_ || page || !moving->atlas || !moving->sampler || textures.size() != 1)))
             return false;
@@ -451,6 +451,12 @@ class PropPass {
             if (moving) {
                 wgpuTextureViewReference(moving->atlas);
                 batch.textures_[0].view = moving->atlas;
+            } else if (sharedAtlas != SIZE_MAX) {
+                if (sharedAtlas >= pages_.size() || textures.size()!=1 ||
+                    pages_[sharedAtlas]->textures_.size()!=1) return false;
+                const auto view = pages_[sharedAtlas]->textures_.front().view;
+                wgpuTextureViewReference(view);
+                batch.textures_[0].view = view;
             } else {
                 for (size_t i = 0; i < textures.size(); i++)
                     if (!uploadTexture(textures[i], batch.textures_[i], scratch)) return false;

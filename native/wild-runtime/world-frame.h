@@ -130,6 +130,7 @@ struct WorldFrame {
         }
     } shore;
     std::vector<WorldItem> items;
+    unsigned raidModels = 0;
     uint64_t landscapeRevision = 0;
     wild::CameraObstacles cameraObstacles;
     float heightAt(float px, float pz) const;

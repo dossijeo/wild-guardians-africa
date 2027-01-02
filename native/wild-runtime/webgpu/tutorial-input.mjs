@@ -130,6 +130,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (current?.hiring && hud.hireLeaving?.()) return v === 82 || v === 83 ? v : 0;
     if (current?.hiring)
       return v === 84 || (v >= 60 && v < 64) || (v >= 70 && v < 74) || v === 80 || v === 160 || v === 161 ? v : 0;
+    if (v === 3 && (current.id === 'basic.center' || current.id === 'basic.plant')) return 3;
     return v === 1 || v === 2 ? v : 0;
   }
   hud.onGuideEnd?.((id, variant, text) => {
@@ -152,16 +153,19 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     const command = kind === 2 ?
         {action: 'tutorialSkip'} :
         {action: 'tutorialDismiss', messageId: view.id, variant: view.variant || null, automatic};
-    submit(command);
+    // A pointed button advances just this message, even on a split caption.
+    // Wait for the worker's published state before opening the guided tool.
+    submit(command, kind === 3 ? (view.id === 'basic.center' ? 'center' : 'plant') : null);
   }
-  function submit(command) {
+  function submit(command, follow = null) {
     releasePointer();
     pending = true;
     try {
       hud.interruptGuide();
-      Promise.resolve(send(command)).catch(() => {}).finally(() => {
+      Promise.resolve(send(command)).then(() => {
         pending = false;
-      });
+        if (follow && !closed && !current && tool === follow && !active && !choosing) place(3);
+      }, () => { pending = false; });
     } catch (_) {
       pending = false;
     }

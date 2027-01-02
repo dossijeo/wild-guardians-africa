@@ -35,6 +35,7 @@ class ActorDemand {
     std::array<size_t, std::size(actors::actorNames)> users_{};
     std::array<int, std::size(actors::actorNames)> order_{};
     size_t count_ = 0;
+    unsigned warm_ = 0;
 
   public:
     static constexpr size_t capacity = std::size(actors::actorNames);
@@ -46,8 +47,12 @@ class ActorDemand {
         if (!users_[id]++) order_[count_++] = id;
         return true;
     }
+    void anticipate(unsigned mask) { warm_ = mask; }
+    bool speculative(int id) const {
+        return actors::isAnimal(id) && !users_[id] && (warm_ & (1u << id));
+    }
     bool wants(int id, bool guide) const {
-        return id >= 0 && size_t(id) < capacity && (users_[id] || (guide && id == actors::guardianId));
+        return id >= 0 && size_t(id) < capacity && (users_[id] || speculative(id) || (guide && id == actors::guardianId));
     }
     template<class Slots>
     ActorRequest request(const Slots &resident, bool guide, std::uint64_t now = 0,
@@ -61,6 +66,13 @@ class ActorDemand {
         };
         for (size_t i = 0; i < count_; ++i) visit(order_[i], users_[order_[i]]);
         if (guide) visit(actors::guardianId, 1);
+        // Never delay an on-screen actor or count a forecast in load progress.
+        if (result.id < 0 && warm_)
+            for (int id=0; id<int(capacity); ++id)
+                if (speculative(id) && !resident[id] && (!retry || now >= (*retry)[id])) {
+                    result.id = id;
+                    break;
+                }
         return result;
     }
 

@@ -1,5 +1,6 @@
 #include "../wild-ui.h"
 #include "../campaign/native-slot.h"
+#include "../campaign/worker-view.h"
 #include "../hud-header.h"
 #include "../hud-feedback.h"
 #include "ui-pass.h"
@@ -127,10 +128,28 @@ struct Screen {
         return -1;
     }
 
+    size_t wallAtlas = SIZE_MAX;
+    static bool wall(const Page &p) {
+        return !p.names.empty() && p.names.front().rfind("wall:",0)==0;
+    }
+    bool loaded(unsigned id) const {
+        return std::any_of(resident.begin(),resident.end(),[&](const auto &r){return r.id==id;});
+    }
+    int wallPage() const {
+        if (!placementReady || !actors.actions.wallMode()) return -1;
+        const auto &materials = wild::campaign::workforce::model::wallMaterials;
+        const auto m = size_t(actors.actions.wallMaterial());
+        if (m >= std::size(materials)) return -1;
+        const auto prefix = std::string("wall:")+materials[m].id+"_";
+        for (const auto &p : current.pages)
+            if (wall(p) && p.names.front().rfind(prefix,0)==0 && !loaded(p.id)) return int(p.id);
+        return -1;
+    }
+
     bool addPage(unsigned id, const uint8_t *src, size_t size) {
-        if (missing() < 0 || id != unsigned(missing()))
+        const auto *p = page(staged ? incoming : current, id);
+        if (!p || loaded(id) || (staged ? missing()!=int(id) : !placementReady || !wall(*p)))
             return false;
-        const auto *p = page(incoming, id);
         std::vector<wild::webgpu::PropMesh> meshes;
         std::vector<wild::webgpu::PropTexture> textures;
         std::vector<wild::geometry::Payload> geometry;
@@ -139,8 +158,10 @@ struct Screen {
         const size_t slot = objects.batchCount();
         // Keep the last complete placement visible while other pages are in flight.
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
-                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures, geometry))
+                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures, geometry,
+                            nullptr, nullptr, wall(*p) ? wallAtlas : SIZE_MAX))
             return false;
+        if (wall(*p) && wallAtlas == SIZE_MAX) wallAtlas = slot;
         for (size_t i = 0; i < meshes.size(); ++i)
             solids.catalog.add(p->names[i], meshes[i].vertices, meshes[i].vertexCount);
         resident.push_back({id, slot});
@@ -388,8 +409,32 @@ struct Screen {
     const std::vector<WorldEffect> *prepareDefense() {
         const auto *aim = player ? actors.actions.previewControls() : nullptr;
         const auto *flight = actors.flight ? &*actors.flight : nullptr;
-        effectMesh.publish(wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
-            flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); }));
+        const auto &effects = wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
+            flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); });
+        // Only a confirmed placement waiting on geometry raises dust. The
+        // preview and a cancelled or rejected stroke never enter this plan.
+        auto *building = staged && placementReady ? page(incoming,unsigned(missing())) : nullptr;
+        if (building && wall(*building)) {
+            const auto &names = building->names;
+            const auto waiting = [&](const WorldItem &item) {
+                return item.mesh.find("_hoja")==std::string::npos &&
+                       std::find(names.begin(),names.end(),item.mesh)!=names.end();
+            };
+            if (&effects != &guideEffects) guideEffects = effects;
+            const auto &items = incoming.items();
+            const auto walls = std::count_if(items.begin(),items.end(),waiting);
+            const auto stride = std::max<std::size_t>(1,(walls+23)/24);
+            const float clock = float(actorNow()%1200)*.001f;
+            unsigned n = 0;
+            for (const auto &i : items) {
+                if (guideEffects.size() >= WorldEffect::limit) break;
+                if (!waiting(i) || n++%stride) continue;
+                const float t = actors.reducedMotion() ? .22f : std::fmod(clock+.37f*(n/stride),1.2f);
+                const float length = float(wild::campaign::workforce::model::wallUnit)*i.scale*i.scaleX;
+                guideEffects.push_back({"field-build",i.x,i.y,i.z,length,t,1.2f,i.yaw});
+            }
+            effectMesh.publish(guideEffects);
+        } else effectMesh.publish(effects);
         if (effectMesh.prepare(wild::TerrainSurface{tiles}, actors.markers(), actors.guardian(),
                                actors.guardianAsset(), drawnCamera,width,height) && !defense.update(effectMesh.vertices())) {
             effectMesh.invalidate();
@@ -506,6 +551,7 @@ struct Screen {
         low = span = 0;
         tiles.clear();
         resident.clear();
+        wallAtlas = SIZE_MAX;
         solids = {};
         villages.clear();
         current = {};
@@ -1030,7 +1076,11 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveMotion(unsigned motion, unsigned suppor
     return screen ? screen->actors.reserveMotion(motion, support, collider, recovery, manifest, clips) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE int wildInstallMotion(unsigned id) { return screen && screen->actors.installMotion(id); }
-EMSCRIPTEN_KEEPALIVE int wildMissingActor() { return screen ? screen->actors.missing() : -1; }
+EMSCRIPTEN_KEEPALIVE int wildMissingActor() { return screen ? screen->actors.missing(screen->actorNow()) : -1; }
+EMSCRIPTEN_KEEPALIVE int wildForecastActor(int id) { return screen && screen->actors.anticipates(id); }
+EMSCRIPTEN_KEEPALIVE void wildDeferActor(unsigned id) {
+    if (screen) screen->actors.defer(id,screen->actorNow());
+}
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveActor(unsigned n) {
     return screen ? screen->actors.reserve(n) : nullptr;
 }
@@ -1039,6 +1089,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveFace(unsigned n) {
 }
 EMSCRIPTEN_KEEPALIVE int wildInstallActor(unsigned id) { return screen ? screen->installActor(id) : 0; }
 EMSCRIPTEN_KEEPALIVE int wildPlace(unsigned size) { return screen ? screen->place(size) : -1; }
+EMSCRIPTEN_KEEPALIVE int wildWallPage() { return screen ? screen->wallPage() : -1; }
 EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
 EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyPlacement(); }
 #ifdef WILD_WEB_PROBE
@@ -1134,8 +1185,13 @@ EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int sugges
 }
 static int hitHud(float x, float y) {
     if (!screen) return 0;
-    if (!screen->player && screen->actors.tutorial.reading())
-        return screen->actors.tutorial.hit(x, y);
+    if (!screen->player && screen->actors.tutorial.reading()) {
+        const auto &tutorial = screen->actors.tutorial;
+        const int panel = tutorial.hit(x,y);
+        if (panel) return panel;
+        const auto scale=screen->hudSpace.scale;
+        return tutorial.guidedHit(x/scale,y/scale) ? 3 : 0;
+    }
     x /= screen->hudSpace.scale;
     y /= screen->hudSpace.scale;
     if (screen->player && screen->drawnWidth >= 320 && screen->drawnHeight >= 240)
@@ -1428,7 +1484,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     screen->actors.played(layout, voiceSeconds);
     if (!layout.reading) tutorial.drawControls(ui, sw, sh, money);
     space.apply(ui);
-    if (layout.reading) tutorial.drawReading(ui);
+    if (layout.reading) tutorial.drawReading(ui, sw, sh);
     if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene, world)) return 0;
     screen->drawnWidth = width;
     screen->drawnHeight = height;

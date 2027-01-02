@@ -69,7 +69,7 @@ class WorldRenderer {
     void tutorialFace(const GuardianFaceFrame &);
 #endif
     bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr,
-                const wild::motion::SampleRows *rows = nullptr);
+                const wild::motion::SampleRows *rows = nullptr, unsigned raidModels = 0);
     // update() publishes only fully uploaded models. Missing resources never
     // delay the clock, camera or the actors that are already available.
     size_t pendingActors() const;

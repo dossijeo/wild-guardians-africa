@@ -16,6 +16,7 @@ function harness(request) {
       return rows.length;
     },
     _wildPage: () => rows.find(id => !resident.has(id)) ?? -1,
+    _wildWallPage: () => resident.has(2) ? -1 : 2,
     _wildReserve: () => 1024,
     _wildLoadPage(id) {
       resident.add(id);
@@ -102,4 +103,47 @@ test('a missing page fails visibly without committing a partial view', async () 
   assert.throws(h.stream.present, /HTTP 404/);
   assert.deepEqual(h.draws, [[]]);
   h.stream.close();
+});
+
+test('wall selection uploads once, without showing a wall before purchase', async () => {
+  let calls=0;
+  const h=harness(()=>{ ++calls; return page(); });
+  await h.stream.load({villages:[]},view());
+  h.stream.warmWalls();
+  h.stream.warmWalls();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual([...h.resident],[2]);
+  assert.deepEqual(h.draws,[[]]);
+  h.stream.publish(view(2));
+  await h.stream.settle();
+  assert.equal(calls,1);
+  assert.deepEqual(h.draws,[[],[2]]);
+  h.stream.close();
+});
+test('purchase joins pending wall fetch, retrying a failed speculative request', async () => {
+  for (const fail of [true,false]) {
+    let finish, calls=0;
+    const h=harness(()=>++calls===1 ? new Promise(resolve=>finish=resolve) : page());
+    await h.stream.load({villages:[]},view());
+    h.stream.warmWalls();
+    h.stream.publish(view(2));
+    h.stream.present();
+    assert.deepEqual(h.draws,[[]]);
+    finish(fail ? new Response(null,{status:503}) : page());
+    assert.equal((await h.stream.settle()).pages,1);
+    assert.deepEqual(h.draws,[[],[2]]);
+    assert.equal(calls,fail?2:1);
+    h.stream.close();
+  }
+});
+test('leaving the map aborts a speculative wall upload', async () => {
+  let signal, finish;
+  const h=harness((_,opt)=>{ signal=opt.signal; return new Promise(resolve=>finish=resolve); });
+  await h.stream.load({villages:[]},view());
+  h.stream.warmWalls();
+  h.stream.close();
+  assert.ok(signal.aborted);
+  finish(page());
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(h.resident.size,0);
 });

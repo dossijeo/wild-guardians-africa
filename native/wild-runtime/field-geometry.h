@@ -21,6 +21,43 @@ void fieldGeometry(const WorldEffect &e,const Terrain &terrain,Vertex vertex,Tri
             tri(p,q,f); tri(f,q,g); p=f; q=g;
         }
     };
+    if (e.kind=="field-build") {
+        // Stay aligned to the accepted span, including slopes and narrow ends.
+        // Small banks of dust rise in succession over a lit foundation.
+        auto point=[&](float u,float v,float lift,float a) {
+            const float x=e.x+u*cs+v*sn, z=e.z-u*sn+v*cs;
+            return vertex(x,height(x,z)+lift,z,1.f,.72f,.32f,a);
+        };
+        const float h=.5f*e.radius;
+        for (float side : {-.24f,.24f}) {
+            auto a=point(-h,0,.19f,.86f),b=point(h,0,.19f,.86f),
+                 c=point(-h,side,.16f,0),d=point(h,side,.16f,0);
+            tri(a,b,c); tri(b,c,d);
+        }
+        for (int i=0;i<7;++i) {
+            const float u=std::fmod(e.age/1.2f+i*.381966f,1.f);
+            const float along=h*(i-3)/3.f, across=(i%2?1.f:-1.f)*(.065f+.21f*u);
+            const float x=e.x+along*cs+across*sn, z=e.z-along*sn+across*cs;
+            const float y=height(x,z)+.23f+u*(.48f+.19f*(i%3));
+            const float radius=.28f+.24f*u;
+            const float opacity=.71f*std::sin(u*3.14159265f);
+            auto center=vertex(x,y,z,1.f,.84f,.56f,opacity);
+            for (int plane=0;plane<3;++plane) {
+                auto rim=[&](float angle) {
+                    const float a=radius*std::cos(angle),b=radius*std::sin(angle);
+                    return vertex(x+(plane==1?0:a),y+(plane==0?0:b),z+(plane==1?a:plane==0?b:0),
+                                  .81f,.54f,.31f,0);
+                };
+                auto prev=rim(0);
+                for (int j=1;j<=6;++j) {
+                    auto next=rim(tau*j/6);
+                    tri(center,prev,next);
+                    prev=next;
+                }
+            }
+        }
+        return;
+    }
     if (e.kind=="field-ripple") {
         const float u=e.age/.85f;
         ring(e.x,e.y+.015f,e.z,.06f+.43f*u,.48f*(1-u)*(1-u),24);

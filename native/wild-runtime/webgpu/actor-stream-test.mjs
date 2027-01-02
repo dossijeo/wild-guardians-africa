@@ -474,3 +474,46 @@ test('a zero-coin field success survives two publications before paint', () => {
   assert.equal(calls[1].state.elapsed,1.10);
   assert.deepEqual(calls[1].state.hud.defense,{});
 });
+
+test('forecast skips opening barrier, downloads serially and defers a network failure', async () => {
+  let attempts=0, deferred;
+  const {s,m,calls,setMissing}=fixture(async()=>{ ++attempts; return new Response(null,{status:503}); });
+  m._wildForecastActor=id=>id===5;
+  m._wildDeferActor=id=>{ deferred=id; setMissing(-1); };
+  setMissing(5);
+  s.publish({...state(1,5),actors:[],raidModels:32});
+  await s.settle();
+  assert.equal(attempts,0);
+  assert.equal(calls[0].state.raidModels,32);
+  assert.deepEqual(calls[0].state.actors,[]);
+  s.present();
+  s.present();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(attempts,1);
+  assert.equal(deferred,5);
+  s.present();
+  s.close();
+});
+
+test('a visible farmer preempts a slow forecast without invoking network backoff', async () => {
+  const downloads=[], installed=[];
+  const {s,m,setMissing}=fixture((url,{signal,priority})=>{
+    downloads.push([url.pathname.split('/').pop(),priority]);
+    if (priority==='low') return new Promise((_,reject)=>
+      signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+    return new Response(new Uint8Array(32));
+  });
+  m._wildInstallActor=id=>{installed.push(id);setMissing(-1);return 1;};
+  m._wildForecastActor=id=>id===5;
+  let deferred=0;
+  m._wildDeferActor=()=>++deferred;
+  setMissing(5);
+  s.present();
+  assert.equal((await s.settle()).models,0);
+  setMissing(1);
+  await s.settle();
+  assert.deepEqual(downloads,[['model5.wga','low'],['model1.wga',undefined]]);
+  assert.deepEqual(installed,[1]);
+  assert.equal(deferred,0);
+  s.close();
+});

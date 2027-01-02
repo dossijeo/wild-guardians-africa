@@ -161,8 +161,12 @@ class TutorialHud {
         if (tool_ && !visible() && w >= 320 && h >= 240)
             drawTools(ui, w, h);
     }
-    void drawReading(WildUI &ui) {
-        column_.reset();
+    bool guidedHit(float x, float y) const {
+        const int tool = panel_.menuTool();
+        return drawn_ && reading() && column_ && tool && column_->hit(x,y)==HudActions::guidedAction(tool);
+    }
+    void drawReading(WildUI &ui, int width, int height) {
+        column_.emplace(width,height,false);
         drawn_ = true;
         const auto start = ui.vertices.size();
         panel_.draw(ui);

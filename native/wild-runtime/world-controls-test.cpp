@@ -115,6 +115,15 @@ static void scaledHud() {
             }
             c.event(e);
         };
+        if (i != 0) {
+            WorldControls saved = c;
+            c.live.canCenter = i<0;
+            c.live.center = i>0;
+            const auto guided = wild::HudActions(w,h,false).rect(i<0?13:14);
+            tap(guided.x+guided.w*.5f,guided.y+guided.h*.5f);
+            check(c.activatedTool==(i<0?1:2),"pointed tool identifies a completed click");
+            c=std::move(saved);
+        }
         auto energy=wild::HudActions(w,h,false).rect(23);
         tap(energy.x+energy.w*.5f,energy.y+energy.h*.5f);
         check(c.sessionHit(x,y)==6,"plant is on selectable ground");

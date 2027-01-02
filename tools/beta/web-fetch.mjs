@@ -6,14 +6,40 @@ export function resourceReader(manifest, base, request = globalThis.fetch) {
   // selector, garden, labs or campaign actually needs an asset.
   const queue = menuQueue(assets, base, request);
   const decoder = backgroundDecoder(base);
+  let atlas;
+  function wallTexture(size, options) {
+    // All materials of a placement stream share its abort signal.
+    if (atlas && !atlas.signal?.aborted) return atlas.ready;
+    const job = atlas = {signal:options?.signal};
+    job.ready = (async () => {
+      const r = await queue.get(new URL('wall-atlas.bin',base),options);
+      if (!r.ok) throw Error('Wall texture HTTP ' + r.status);
+      const pixels = await decoder.decode(await r.blob(),size,options?.signal);
+      if (pixels.length !== size) throw Error('Incomplete wall texture');
+      job.signal = undefined;
+      return pixels;
+    })();
+    job.ready.catch(()=>{ if (atlas===job) atlas=undefined; });
+    return job.ready;
+  }
   const read = async function read(url, options) {
     const asset = assets.get(String(url));
     if (!asset) return queue.get(url, options);
     const [target, length] = asset;
+    const texture = asset[4] && wallTexture(asset[4],options);
     const response = await queue.get(new URL(target, base), options);
     if (!response.ok || !length) return response;
     if (asset[2] === 'br') {
-      const bytes = await decoder.decode(await response.blob(), length, options?.signal);
+      const [bytes, pixels] = await Promise.all([
+        decoder.decode(await response.blob(), length-(asset[4] ?? 0), options?.signal), texture
+      ]);
+      if (pixels) {
+        const offset = asset[3];
+        if (offset > bytes.length || pixels.length !== asset[4] || bytes.length+pixels.length !== length)
+          throw Error('Invalid wall page');
+        return new Response(new Blob([bytes.subarray(0,offset),pixels,bytes.subarray(offset)]),
+                            {headers: {'Content-Length':String(length)}});
+      }
       if (bytes.length !== length) throw Error('Incomplete model');
       return new Response(bytes, {headers: {'Content-Length': String(length)}});
     }
@@ -31,6 +57,7 @@ export function resourceReader(manifest, base, request = globalThis.fetch) {
     return new Response(body, {headers: {'Content-Length': String(length)}});
   };
   read.preload = {...queue, clear() {
+    atlas = undefined;
     queue.clear();
     decoder.close();
   }};

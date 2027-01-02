@@ -576,6 +576,12 @@ class WorldView {
             return;
         }
         controls.event(ev, space.scale);
+        if (tutorialVisible && controls.activatedTool && controls.activatedTool == tutorial.panel().menuTool()) {
+            if (auto d = live.reading.dismiss(false)) {
+                if (narrator) narrator->manualAdvance(live.reading);
+                live.requestTutorial(*d);
+            }
+        }
         if (controls.action == "hire" && narrator && live.reading.view() &&
             live.reading.view()->id == "basic.hiring")
             narrator->manualAdvance(live.reading);
@@ -786,7 +792,7 @@ class WorldView {
             }
         }
 #endif
-        if (!renderer.update(actors, frame->night, itemsChanged ? &frame->items : nullptr, rows))
+        if (!renderer.update(actors, frame->night, itemsChanged ? &frame->items : nullptr, rows, frame->raidModels))
             return false;
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, pixelWidth, pixelHeight, card.graphics.reduced ? 0.f : elapsed,

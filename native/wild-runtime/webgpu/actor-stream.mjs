@@ -6,9 +6,11 @@ export function actorStream(
   const cancel = new AbortController(), encoder = new TextEncoder();
   const maxBytes = 96 * 1024 * 1024;
   let latest, active, failure, closed = false, started = false, bytes = 0, models = 0, motionBytes = 0, faceBytes = 0;
+  let background;
+  const options = () => background ? {signal:background.controller.signal, priority:'low'} : {signal:cancel.signal};
   const installed = new Set(), species = new Set(['buffalo', 'hyena', 'lion', 'rhino', 'warthog']);
   async function motionFile(name, suffix, limit) {
-    const response = await request(new URL(name + suffix, motionBase), {signal: cancel.signal});
+    const response = await request(new URL(name + suffix, motionBase), options());
     if (closed) return null;
     if (!response.ok) throw Error('Motion HTTP ' + response.status + ' ' + name);
     const declared = response.headers.get('Content-Length');
@@ -133,7 +135,7 @@ export function actorStream(
     if (species.has(name) && !installed.has(name)) await loadMotion(id, name);
     if (closed) return;
     const response =
-        await request(new URL('./actors/' + name + '.wga', import.meta.url), {signal: cancel.signal});
+        await request(new URL('./actors/' + name + '.wga', import.meta.url), options());
     if (closed) return;
     if (!response.ok) throw Error('Actor HTTP ' + response.status + ' ' + name);
     const len = Number(response.headers.get('Content-Length'));
@@ -173,19 +175,33 @@ export function actorStream(
     if (status !== 2) ++models; // 2 means the latest publication withdrew this model.
     bytes += size;
   }
-  function present() {
+  function present(requiredOnly = false) {
     if (closed || !started) return;
     if (failure) throw failure;
     submit();
-    if (active) return;
+    if (active) {
+      // Only one WASM staging buffer. Yield a speculative download to a
+      // newly visible character, unless that very model just came on screen.
+      if (background) {
+        const urgent = module._wildMissingActor();
+        if (urgent >= 0 && urgent !== background.id && !module._wildForecastActor(urgent))
+          background.controller.abort();
+      }
+      return;
+    }
     const id = module._wildMissingActor();
     if (id < 0) return;
+    const forecast = !!module._wildForecastActor?.(id);
+    if (forecast && requiredOnly) return;
+    if (forecast) background = {id, controller:new AbortController()};
     active = load(id)
                  .catch(error => {
-                   if (!closed) failure = error;
+                   if (closed || background?.controller.signal.aborted) return;
+                   if (forecast) module._wildDeferActor(id);
+                   else failure = error;
                  })
                  .finally(() => {
-                   active = null;
+                   background = active = null;
                    if (!closed) refresh();
                  });
   }
@@ -195,7 +211,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, emotions, village, fieldFx, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, workers, placed, note}, binary, english = false, openingModels) {
+    publish({actors, emotions, village, fieldFx, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, raidModels, workers, placed, note}, binary, english = false, openingModels) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -218,6 +234,7 @@ export function actorStream(
       const state = {actors, emotions, village, exchange, rests, elapsed, impactOwners,
                      effects: defense?.effects, gesture};
       if (openingModels?.length) state.openingModels = openingModels;
+      if (Number.isInteger(raidModels) && raidModels > 0) state.raidModels = raidModels;
       if (fieldFx?.length) state.fieldFx = fieldFx;
       if (placed?.crates?.length) state.crates = placed.crates.map(({id,profile,x,z})=>({id,profile,x,z}));
       if (pauses?.length) state.paused = true;
@@ -247,8 +264,10 @@ export function actorStream(
     present,
     async settle(onModel) {
       while (!closed) {
-        present();
-        if (!active) return {...{models, bytes}, ...(motionBytes ? {motionBytes} : {}), ...(faceBytes ? {faceBytes} : {})};
+        present(true);
+        const optional = background && !background.controller.signal.aborted &&
+            module._wildForecastActor(background.id);
+        if (!active || optional) return {...{models, bytes}, ...(motionBytes ? {motionBytes} : {}), ...(faceBytes ? {faceBytes} : {})};
         await active;
         if (!closed) onModel?.(models);
       }
@@ -257,6 +276,7 @@ export function actorStream(
     close() {
       closed = true;
       latest = null;
+      background?.controller.abort();
       cancel.abort();
     }
   };

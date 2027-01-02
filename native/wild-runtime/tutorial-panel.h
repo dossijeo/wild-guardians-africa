@@ -207,13 +207,12 @@ class TutorialPanel {
     TutorialLayout prepare(int width, int height, float dockLeft, bool obscured) {
         resize(width, height, dockLeft);
         const bool reading = !obscured && width >= 320 && height >= 240 && hasReading();
-        int tool = 0;
-        if (reading) {
-            const auto &id = presentation_.view()->id;
-            if (id == "basic.center") tool = 1;
-            if (id == "basic.plant") tool = 2;
-        }
-        return {guardian(), reading, tool, reading ? presentation_.generation() : 0};
+        return {guardian(), reading, reading ? menuTool() : 0, reading ? presentation_.generation() : 0};
+    }
+    int menuTool() const {
+        if (!hasReading()) return 0;
+        const auto &id = presentation_.view()->id;
+        return id == "basic.center" ? 1 : id == "basic.plant" ? 2 : 0;
     }
     bool canSkip() const { return presentation_.view() && presentation_.view()->canSkip; }
     bool hasReading() const { return presentation_.view().has_value(); }

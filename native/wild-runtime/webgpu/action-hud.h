@@ -107,6 +107,7 @@ class ActionHud {
         else if (phase==2) field.move(x,y);
     }
     bool wallReply(unsigned revision,int edge) { return controls.acceptWallProbe(revision,edge); }
+    int wallMaterial() const { return controls.material; }
     bool wallMode() const { return drawn && controls.wallMode(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void hold(int id) { controls.sessionHold(id); }

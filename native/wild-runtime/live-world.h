@@ -303,6 +303,7 @@ class LiveWorld {
         game.day = j.at("day");
         game.time = j.at("time");
         game.nights = j.at("nights");
+        frame.raidModels = j.value("raidModels",0u);
         game.money = int(j.at("money").get<double>());
         h.energy = j.at("energy");
         game.workers = j.at("workers");
