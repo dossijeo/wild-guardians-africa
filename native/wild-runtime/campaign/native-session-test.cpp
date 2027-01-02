@@ -2277,10 +2277,17 @@ static void harvestGroup() {
 
 static void checkAnimalStrikeFacts() {
     using wild::campaign::presentation::AnimalStrikes;
+    auto river=[](float x,float){return x< -1.35f ? 3.28f : 0.f;};
+    auto inlet=[](float x,float z){return x< -.9f && z>.3f ? 2.f : 0.f;};
+    const auto bank=AnimalStrikes::dryRun(0,0,0,4,river);
+    const auto side=AnimalStrikes::dryRun(0,0,0,4,inlet);
+    if(bank>1.35f || bank<1 || side>.9f || side<.5f ||
+       AnimalStrikes::dryRun(-2,0,0,4,river)!=0 || AnimalStrikes::dryRun(0,0,0,.7f,river)!=.7f ||
+       AnimalStrikes::dryRun(0,0,0,-1,river)!=0)throw std::runtime_error("Charge crossed shore");
     for (const auto &art:wild::strike::definitions) {
         const auto id="attack-23";
         const Json target={{"kind","wall"},{"id","wall-1"},{"x",0.},{"z",0.},{"status","intact"}};
-        const Json a={{"species",std::string(art.species)},{"x",4.},{"z",0.},{"heading",0.},
+        const Json a={{"species",std::string(art.species)},{"x",4.},{"z",0.},{"heading",-1.5707963267948966},
                       {"attackId",id},{"targetId","wall-1"},{"status","attacking"},{"hitApplied",false},
                       {"hitsRemaining",2},{"attackDuration",2.},{"attackRemaining",1.}};
         Json game={{"elapsed",10.},{"raid",{{"animals",Json::array({a})}}},
@@ -2295,6 +2302,9 @@ static void checkAnimalStrikeFacts() {
         if (warning.size()!=1 || warning[0][5]!=art.contact*.5 || warning!=sample(restored) ||
             std::abs(warning[0][2].get<double>()-1.2)>1e-8)
             throw std::runtime_error("Missing or repeated warning on restore");
+        if ((art.species=="warthog" || art.species=="rhino") &&
+            (warning[0].size()!=8 || std::abs(warning[0][7].get<double>()-2.8)>1e-6))
+            throw std::runtime_error("Charge extends behind attacker");
         game["raid"]=nullptr;
         if (!sample(s,Json::array({Json{{"type","AnimalLogicalMiss"}}})).empty())
             throw std::runtime_error("Phantom animal impact");

@@ -17,6 +17,10 @@ inline constexpr Definition definitions[] = {
     {"warthog", "beast-warthog", 1.27,4.1, .80f,1.03f,0,2.64000065f},
     {"hyena",   "beast-hyena",   1.25,3.9, .84f,1.1f,0,2.03000101f},
 };
+// Ground warnings stop at the impact point. Their rear edge is the
+// attacker's position or the nearest bank along the attack axis.
+inline float halfWidth(float length) { return length<2.f ? .18f+.13f*length : .44f; }
+
 inline const Definition *find(std::string_view species) {
     for (const auto &d : definitions) if (species == d.species) return &d;
     return nullptr;

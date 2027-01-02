@@ -46,7 +46,7 @@ class EffectMesh {
 
     static auto fields(const WorldEffect &e) {
         return std::tie(e.kind, e.x, e.y, e.z, e.radius, e.age, e.duration, e.toX, e.toY, e.toZ,
-                        e.reducedMotion, e.strikeYaw, e.blocked,
+                        e.reducedMotion, e.strikeYaw, e.blocked, e.chargeLength,
                         e.blessingSeed,e.blessingHeight,e.blessingWeight);
     }
   public:

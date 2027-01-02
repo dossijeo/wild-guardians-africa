@@ -57,8 +57,10 @@ void draw(const WorldEffect &e, const Terrain &terrain, std::vector<Vertex> &out
         const float k=width*.5f/std::max(.001f,std::hypot(bx-ax,bz-az)),x=k*(bz-az),z=k*(ax-bx);
         quad({ax-x,.03f,az-z},{ax+x,.03f,az+z},{bx+x,.03f,bz+z},{bx-x,.03f,bz-z},warning,alpha,true);
     };
-    auto lane=[&](float a,float b,float w,float progress) {
-        if (progress>1) return;
+    auto lane=[&](float progress) {
+        if (progress>1 || e.chargeLength<.22f || e.radius<=0) return;
+        const float b=art->x-.02f/e.radius, a=art->x-(e.chargeLength-.02f)/e.radius;
+        const float w=halfWidth(e.chargeLength)/e.radius;
         quad({a,.024f,-w},{b,.024f,-w},{b,.024f,w},{a,.024f,w},warning,.085f,true);
         line(a,-w,b,-w,.028f,.62f);
         line(a,w,b,w,.028f,.62f);
@@ -66,9 +68,12 @@ void draw(const WorldEffect &e, const Terrain &terrain, std::vector<Vertex> &out
         if (e.reducedMotion) return;
         const float x=a+(b-a)*progress;
         quad({a,.026f,-w},{x,.026f,-w},{x,.026f,w},{a,.026f,w},warning,.08f,true);
-        for (int j=0;j<6;++j) {
-            const float p=j/6.f, start=a+.15f+(b-a-.35f)*p, alpha=.23f+.6f*smooth(p,p+.15f,progress);
-            for (float sign:{-1.f,1.f}) line(start,sign*.46f*w,start+.18f,0,.035f,alpha);
+        const int arrows=std::clamp(int(e.chargeLength/.7f),1,6);
+        const float step=(b-a)/arrows, width=std::min(.28f/e.radius,step*.55f);
+        for (int j=0;j<arrows;++j) {
+            const float p=float(j)/arrows, start=a+step*(j+.5f)-width*.5f;
+            const float alpha=.23f+.6f*smooth(p,p+.15f,progress);
+            for (float sign:{-1.f,1.f}) line(start,sign*.55f*w,start+width,0,.048f/e.radius,alpha);
         }
     };
     auto warningArc=[&](float x,float r,float half,float progress) {
@@ -88,10 +93,10 @@ void draw(const WorldEffect &e, const Terrain &terrain, std::vector<Vertex> &out
         }
     };
     const auto id=art->species;
-    if (id=="rhino") lane(-2.7f,1.38f,.57f,t/.91f);
+    if (id=="rhino") lane(t/.91f);
     if (id=="lion") warningArc(-.84f,1.7f,.54f,t/.77f);
     if (id=="buffalo") warningArc(-.2f,1.65f,pi,t/1.25f);
-    if (id=="warthog") lane(-2.35f,1.32f,.4f,t/.83f);
+    if (id=="warthog") lane(t/.83f);
     if (id=="hyena") warningArc(.72f,.66f,pi,t/.89f);
     const V contact{art->x,art->y,art->z};
     if (e.reducedMotion) {

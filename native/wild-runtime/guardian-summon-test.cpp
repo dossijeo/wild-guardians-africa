@@ -189,6 +189,26 @@ static void animalPresentation() {
             return a.size();
         };
         check(publish(.1)>0,"warning");
+        if(d.species=="rhino" || d.species=="warthog") {
+            json row=json::array({"attack-7",std::string(d.species),2.,3.,1.4,.1,false,1.25});
+            std::vector<WorldEffect> clipped;
+            check(readAnimalStrikes(json{{"hud",{{"defense",{{"animalStrikes",json::array({row})}}}}}},ground,clipped)
+                  && clipped.size()==1 && clipped.front().chargeLength==1.25f,"charge length transport");
+            for(bool reduced:{false,true}) {
+                clipped.front().reducedMotion=reduced;
+                const auto mesh=defenseGeometry(clipped,{});
+                check(!mesh.empty(),"dry charge missing");
+                for(const auto &v:mesh) {
+                    const float forward=(v.x-2)*std::cos(1.4f)-(v.z-3)*std::sin(1.4f);
+                    check(forward>=-1.251f && forward<=.001f,"charge outside dry segment");
+                }
+            }
+            clipped.front().chargeLength=0;
+            check(defenseGeometry(clipped,{}).empty(),"charge across water");
+            row[7]=-1;
+            check(!readAnimalStrikes(json{{"defense",{{"animalStrikes",json::array({row})}}}},ground,clipped),
+                  "invalid charge length");
+        }
         for (int speed:{1,5}) {
             for (int frame=0;frame<3;++frame)
                 check(publish(d.contact+(frame+.5)*speed/30.,true)>0,"missed confirmed strike");

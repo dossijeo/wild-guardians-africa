@@ -609,7 +609,7 @@ struct NativeSession::State {
         const Json empty;
         const auto &events=batch==game.end()?empty:*batch;
         presentation::updateGesture(gesture,events,game.at("elapsed"),spatial_surface_anywhere);
-        animalStrikes.publish(reply.at("defense"),game,events);
+        animalStrikes.publish(reply.at("defense"),game,events,spatial_fluid_level_anywhere);
         blessingLights.publish(reply.at("defense").at("effects"),events,game.at("elapsed"));
         reply["gesture"]=gesture;
         presentation::publish(reply,game,events,sequence+1,action=="start",

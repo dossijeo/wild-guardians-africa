@@ -109,6 +109,7 @@ struct WorldEffect {
     unsigned blessingSeed = 0;
     float blessingHeight = 0, blessingWeight = 1;
     std::shared_ptr<const wild::roots::Plan> roots{};
+    float chargeLength = 1.2f; // metres of dry approach in front of the attacker
 };
 struct WorldFrame {
     uint32_t seed = 0;

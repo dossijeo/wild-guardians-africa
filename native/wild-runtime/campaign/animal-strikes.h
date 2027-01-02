@@ -63,7 +63,22 @@ class AnimalStrikes {
         return nullptr;
     }
   public:
-    void publish(J &defense, const J &game, const J &events) {
+    using Water = float(*)(float,float);
+    static float dryRun(float x,float z,float yaw,float reach,Water water) {
+        const float span=std::clamp(reach,0.f,8.f);
+        if (!water || span<=0) return span;
+        const float dx=std::cos(yaw), dz=-std::sin(yaw);
+        const float edge=strike::halfWidth(span)+.025f;
+        const int steps=1+int(span/.2f);
+        for (int i=0;i<=steps;++i) {
+            const float d=span*i/steps;
+            for (float lateral : {0.f,-edge,edge})
+                if (water(x-dx*d-dz*lateral,z-dz*d+dx*lateral)>0)
+                    return std::max(0.f,d-.25f);
+        }
+        return span;
+    }
+    void publish(J &defense, const J &game, const J &events,Water water=nullptr) {
         const double now=game.at("elapsed");
         tails.erase(std::remove_if(tails.begin(),tails.end(),[&](const Plan &p) {
             return now<p.at || p.art->contact+(now-p.at)>=p.art->duration;
@@ -107,7 +122,15 @@ class AnimalStrikes {
                 }
             }
             const double t=std::clamp(1.-a.at("attackRemaining").get<double>()/duration,0.,1.);
-            emit(frame(id,art,a,*target,blocked,now),std::min(art->contact-1e-5,t*art->contact));
+            const auto plan=frame(id,art,a,*target,blocked,now);
+            const double age=std::min(art->contact-1e-5,t*art->contact);
+            emit(plan,age);
+            if ((art->species=="warthog" && age<=.83) || (art->species=="rhino" && age<=.91)) {
+                const double dx=plan.x-a.at("x").get<double>(), dz=plan.z-a.at("z").get<double>();
+                const float reach=float(dx*std::cos(plan.yaw)-dz*std::sin(plan.yaw));
+                defense["animalStrikes"].back().push_back(dryRun(float(plan.x),float(plan.z),
+                                                               float(plan.yaw),reach,water));
+            }
             ++count;
         }
     }
